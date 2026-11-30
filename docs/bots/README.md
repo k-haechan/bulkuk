@@ -2,19 +2,22 @@
 
 이 디렉터리는 **‘벌컥(Bulkuk)’** 디스코드 관리자 관제실 5개 채널에 추후 연결할 **기능별 독립 AI 봇(Orca Bot / OpenClaw 등 상주형 AI 에이전트, Layer 2)**의 페르소나, 역할 분기 규칙, 보안 가드레일, 그리고 **복사·붙여넣기용 System Prompt**를 Docs-as-Code로 관리합니다.
 
-* **아키텍처 참고:** [`docs/context.md`](../context.md#6-통합-역할별-접근-권한-매트릭스-rbac-단일본) (Layer 1 무서버 Webhook/HTTP Interactions vs Layer 2 선택형 외부 상주 AI 봇)
+* **아키텍처·보안 참고:** [`docs/context.md` 1절 아키텍처](../context.md#1-시스템-전체-아키텍처) · [7절 보안·격리 원칙](../context.md#7-공통-보안--rls--시크릿-관리)
 
 ---
 
-## 1. 5종 봇 인덱스
+## 1. 디스코드 관리자 관제실 채널 × 독립 봇 매핑 (단일본)
 
-| 봇 이름 | 담당 채널 | 도입 | 자동 반응 정책 | 열람 권한 | 문서 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **`벌컥 서포트봇`** | `#개발자-문의` | M1 (상세) | `INQUIRY_CREATED` 접수 시 자동 스레드 응답 + `@멘션` | `OWNER`, `DEVELOPER` *(선택: `MANAGER`)* | [support-bot.md](support-bot.md) |
-| **`벌컥 근태봇`** | `#근태-시프트` | M1 (상세) | `@멘션` 시에만 응답 (단건 출퇴근 로그 침묵) | `OWNER`, `MANAGER` | [attendance-bot.md](attendance-bot.md) |
-| **`벌컥 운영봇`** | `#오픈-마감` | M1→M2 (상세) | `@멘션` 시에만 응답 (일일 오픈·마감 로그 침묵) | `OWNER`, `MANAGER` | [operations-bot.md](operations-bot.md) |
-| **`벌컥 발주봇`** | `#발주-매입` | M3 (초안) | `@멘션` 시에만 응답 | `OWNER`, `MANAGER` | [order-bot.md](order-bot.md) |
-| **`벌컥 세무봇`** | `#경영-세무` | M4 (초안) | `@멘션` 시에만 응답 | **`OWNER` 단독 비공개** | [tax-bot.md](tax-bot.md) |
+디스코드 서버는 **`OWNER` + `MANAGER` + `DEVELOPER` 전용 관리자 관제실**로 운영합니다(`CREW` 미참여, 앱 전용).  
+M1은 채널별 Webhook(`username`/`avatar_url` 페르소나 지정) + 공용 `notify-discord` 어댑터로 **Layer 1(무서버·월 0원 알림)**을 제공하고, 추후 **Layer 2(Orca Bot / OpenClaw 등 선택형 외부 상주 AI 에이전트)**를 채널별로 결합합니다.
+
+| 채널 | 담당 봇 (페르소나) | 도입 | Layer 1 (앱 무서버 알림·제어) | Layer 2 (상주 AI 봇 역할 · 반응 정책) | 열람 권한 | 프롬프트 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`#근태-시프트`** | **`벌컥 근태봇`** | M1 (상세) | 출근 체크, 퇴근 체크, 관리자 근태 보정(`ADJUSTED`), 시프트 대타·변경 요청, 시프트 결재 | 주간 근태·보정·대타 패턴 요약 (`@멘션` 전용, 단건 로그 침묵) | `OWNER`, `MANAGER` | [attendance-bot.md](attendance-bot.md) |
+| **`#오픈-마감`** | **`벌컥 운영봇`** | M1→M2 (상세) | 매장 오픈(전일 전달사항 확인), 일일 마감(출퇴근 확인·보정 건수 + 전달사항), *(M2: 매출·재고 실사 요약)* | 영업일 기준 인수인계 검색 및 운영 요약 (`@멘션` 전용, 일일 로그 침묵) | `OWNER`, `MANAGER` | [operations-bot.md](operations-bot.md) |
+| **`#개발자-문의`** | **`벌컥 서포트봇`** | M1 (상세) | 앱 내 문의 접수(`BUG`/`FEATURE`/`HOWTO`/`URGENT`), 진단 메타·스크린샷, `URGENT` 개발자 멘션 | `INQUIRY_CREATED` 접수 시 **자동 스레드 분기** (`BUG` 트리아지·Issue/PR 초안, `FEATURE` 로드맵 대조, `HOWTO` 사용법 답변, `URGENT` 긴급 체크리스트) + `@멘션` | `OWNER`, `DEVELOPER` *(선택: `MANAGER`)* | [support-bot.md](support-bot.md) |
+| **`#발주-매입`** | **`벌컥 발주봇`** | M3 (초안) | 안전재고 미달 발주 초안, 발주 확정, 매입 단가 인상 배지 알림 *(추후 HTTP Interactions 버튼 확정)* | 도매처 단가 변동 추이 요약 및 발주 검토 보조 (`@멘션` 전용) | `OWNER`, `MANAGER` | [order-bot.md](order-bot.md) |
+| **`#경영-세무`** | **`벌컥 세무봇`** | M4 (초안) | 월간 손익·부가세 브리핑, 영수증 등록/Gemini 429 폴백, 구글 시트 동기화 결과 | Google Sheets MCP(PII 제외) 기반 세무 점검·분류 초안·월말 브리핑 (`@멘션` 전용) | **`OWNER` 단독 비공개** | [tax-bot.md](tax-bot.md) |
 
 ---
 
