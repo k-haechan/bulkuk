@@ -63,12 +63,13 @@ supabase --workdir backend functions deploy <fn_name>      # Edge Function을 de
 
 ## 4. 절대 금지 사항 (No-Go Rules)
 
-1. **시크릿 커밋 금지:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_*`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY` 등 민감 키는 절대 Git에 커밋하지 않습니다.
+1. **시크릿 커밋 금지:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_*`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `BOT_QUERY_TOKEN_*` 등 민감 키는 절대 Git에 커밋하지 않습니다.
 2. **스키마 수동 변경 금지:** Supabase 대시보드에서 테이블/RLS/View를 직접 수정하고 끝내지 않습니다. 모든 DB 변경은 반드시 `backend/supabase/migrations/*.sql` 파일로 커밋합니다.
 3. **RLS 미적용 테이블 생성 금지:** 모든 도메인 테이블은 `ENABLE ROW LEVEL SECURITY` 및 역할·`store_id` 기반 정책을 함께 작성합니다.
 4. **제로 코스트 원칙 위반 금지:** 유료 플랜을 강제하는 외부 서비스(예: Firebase Spark 외 유료 전환 필요 서비스, 별도 유료 OCR 서버, 상시 유료 WebSocket 봇 호스팅)를 앱 본체 필수 의존성으로 도입하지 않습니다.
-5. **세무 법적 경계 및 외부 AI 에이전트 격리 위반 금지:**
-   - 세무 에이전트 및 디스코드 채널 상주형 AI 에이전트(Orca Bot / OpenClaw 등)에게 운영 DB 접속 키나 Supabase 직접 접근(MCP 등)을 부여하지 않습니다.
+5. **세무 법적 경계 및 외부 AI 에이전트 경량 CQRS 격리 위반 금지:**
+   - 세무 에이전트 및 디스코드 채널 상주형 AI 에이전트(Orca Bot / OpenClaw 등)에게 운영 DB 접속 키(`DB_PASSWORD`, `SUPABASE_SERVICE_ROLE_KEY`), Supabase 공식 MCP, 코어 테이블 직접 접근·쓰기(Command) 권한을 절대 부여하지 않습니다.
+   - 실시간 운영·서포트 봇은 **전용 Read-Only Edge Function(`bot-query`, 봇별 Scoped Token + Allowlist 액션)**을 통해 PII가 제거된 본인 전용 `v_bot_*` View만 조회하며, 세무 봇은 **Google Sheets MCP(물리 분리 Read Store)**만 사용합니다.
    - 홈택스 자동 신고 대행 기능은 구현하지 않습니다.
    - 모든 세무·손익 합계 계산은 LLM이 아닌 PostgreSQL 집계 View에서 결정론적으로 계산합니다.
 6. **외부 연동 장애 시 흐름 차단 금지:**

@@ -21,5 +21,5 @@
 * **안전재고 기반 초안 생성:** M2 마감 완료 시 `daily_inventory_counts.counted_qty < inventory_items.safety_stock` 조건을 만족하는 품목으로 `purchase_orders(status = 'DRAFT')` 생성.
 * **단가 이력 갱신:** 발주 `CONFIRMED` 시 `purchase_price_history`에 이력을 추가하고 `inventory_items`의 최근 확정 매입 단가를 동기화한다.
 * **RLS:** `MANAGER`는 `DRAFT` 조회·작성 가능, `CONFIRMED` 전이는 `OWNER`만 허용.
-* **디스코드 발주봇 연동 (`notify-discord` → `PURCHASE_ORDERS`):** M1의 `DiscordTransportAdapter`를 통해 `DISCORD_WEBHOOK_ORDERS` 또는 독립 Bot(`BotRestTransportAdapter` + `DISCORD_BOT_ORDER_TOKEN`)으로 발송한다. 추후 버튼 확정 시 무서버 Edge Function(`discord-bot-order`, Ed25519 서명 검증)으로 HTTP Interactions를 처리해 월 0원을 유지한다.
+* **디스코드 발주봇 연동 (`notify-discord` & `bot-query` → `ORDERS`):** 알림 발송은 M1 `DiscordTransportAdapter`를 통해 `DISCORD_WEBHOOK_ORDERS` 또는 독립 Bot(`BotRestTransportAdapter` + `DISCORD_BOT_ORDER_TOKEN`)으로 처리한다. 추후 상주 발주봇의 단가 추이·발주 검토 조회는 PII 제외 Read Model(`v_bot_orders`)을 `bot-query` Edge Function(`BOT_QUERY_TOKEN_ORDERS` 스코프)으로 읽기 전용 제공하며, 버튼 확정 시 무서버 Edge Function(`discord-bot-order`, Ed25519 서명 검증)으로 HTTP Interactions를 처리해 월 0원을 유지한다.
 * **M4 연계:** 확정된 발주/매입 데이터는 `v_monthly_purchases` 집계 View의 원본 소스로 활용된다.

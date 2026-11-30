@@ -148,9 +148,17 @@
 | `resolved_at` | `timestamptz` | NULLABLE | 해결 완료 시각 |
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
 
-### 1.3 M1 공용 조회 View (`v_store_members`)
-* **목적:** `MANAGER`와 `CREW`가 시프트 배정·대타 후보 선택·오픈/마감 담당자 표시에 필요한 동료 목록을 조회할 때, `profiles`의 민감 컬럼(`hourly_wage`, `pay_rules`, `phone`, `bank_account`) 노출을 DB 레벨에서 원천 차단한다.
-* **노출 컬럼:** `id`, `store_id`, `name`, `role`, `is_active` (소속 `store_id` 스코프 필터 강제).
+### 1.3 M1 경량 CQRS Read-Only Views (PII 완전 제외)
+쓰기(Command)는 코어 테이블에 대한 서버 인터페이스만 수행하며, 소비자(앱 동료 조회 및 Layer 2 상주 AI 봇)별 읽기(Query)는 아래 PII 제외 전용 View로 물리적 격리한다.
+
+| View 이름 | 소비자 | 노출 컬럼 (PII·시급·급여·토큰·초대코드 제외) | 접근 경로 |
+| :--- | :--- | :--- | :--- |
+| **`v_store_members`** | 앱 (`OWNER`/`MANAGER`/`CREW`) | `id`, `store_id`, `name`, `role`, `is_active` | Supabase PostgREST (`store_id` 필터 강제) |
+| **`v_bot_attendance`** | `벌컥 근태봇` (`#근태-시프트`) | 영업일(`business_date`), 직원명·역할, 출근/퇴근 시각, `NORMAL`/`ADJUSTED`, 보정 관리자명·보정 사유, 시프트 예정·대타 결재 상태 | `bot-query` Edge Function (`ATTENDANCE` 스코프 전용) |
+| **`v_bot_operations`** | `벌컥 운영봇` (`#오픈-마감`) | 영업일, `status`, 오픈/마감 시각·담당자명, 전일 전달사항 확인 시각, 마감 전달사항·특이사항 없음 여부, 당일 보정 건수 *(M2: 일일 매출·안전재고 미달 수 확장)* | `bot-query` Edge Function (`OPERATIONS` 스코프 전용) |
+| **`v_bot_support`** | `벌컥 서포트봇` (`#개발자-문의`) | `support_inquiries` 이력(`id`, `category`, `title`, `description`, `status`, `resolution_note`, 비식별 `device_context`, 작성자명·역할, 생성/해결 시각) + 비식별 매장 진단 스냅샷(최근 영업일 `OPENED`/`CLOSED` 상태, `allowed_radius_m`, 최근 7일 비식별 GPS 거리 통계, 작성자 당일 출근/오픈시프트 여부 boolean) | `bot-query` Edge Function (`SUPPORT` 스코프 전용) |
+
+* **`v_bot_*` 접근 잠금:** `v_bot_attendance`, `v_bot_operations`, `v_bot_support`는 `anon`·`authenticated` 역할에서 `REVOKE ALL`로 직접 조회를 차단하고, 오직 `bot-query` Edge Function에서만 스코프 검증 후 읽기 전용으로 조회한다.
 
 ### 1.4 Supabase Storage 버킷 (`inquiry-screenshots`)
 * **성격:** 비공개(Private) 버킷, 허용 MIME(`image/jpeg`, `image/png`, `image/webp`), 최대 파일 크기 **5MB**.
@@ -168,6 +176,7 @@
 | `stores` | 소속 매장 SELECT / UPDATE | 소속 매장 SELECT | 소속 매장 SELECT (좌표·반경 표시용 최소 컬럼 권장) |
 | `profiles` | 소속 매장 전체 CRUD | 본인 행 SELECT (타인 시급·PII 차단) | 본인 행 SELECT |
 | `v_store_members` | 소속 매장 SELECT | 소속 매장 SELECT (이름·역할·재직 여부만) | 소속 매장 SELECT (이름·역할·재직 여부만) |
+| `v_bot_*` (3종) | 직접 조회 차단 (`bot-query` 전용) | 직접 조회 차단 (`bot-query` 전용) | 직접 조회 차단 (`bot-query` 전용) |
 | `invite_codes` | 소속 매장 CRUD | 접근 불가 | 코드 검증은 Security Definer RPC/Edge Function 경유 |
 | `shifts` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(결재) | 본인 행 SELECT (직접 UPDATE 금지 — 전용 `request_shift_change` RPC만 허용) |
 | `daily_operations` | 소속 매장 전체 CRUD | 소속 매장 SELECT (오픈·마감 쓰기는 서버 RPC/Action 경유) | 당일 `is_open_shift = true`인 경우 직전 마감 `closing_handover_memo` SELECT 허용 (오픈 쓰기는 서버 RPC/Action 경유) |
@@ -253,6 +262,19 @@
 | `confirm_payroll` | `OWNER` | 월별 확정 출퇴근 기준 불변 `payroll_snapshots` 일괄 INSERT (`confirmed_at = now()`) | *(급여 PII 보호 — 디스코드 미발송)* |
 | `create_support_inquiry` | `OWNER`, `MANAGER`, `CREW` | `support_inquiries` INSERT(`status = 'OPEN'`, `device_context` 비식별 검증) | `INQUIRY_CREATED` (`#개발자-문의`) |
 
+### 3.5 `bot-query` (경량 CQRS 봇 전용 Read-Only Edge Function)
+* **목적:** Layer 2 상주 AI 봇(Orca Bot / OpenClaw 등)에게 운영 DB 비밀번호나 코어 테이블 접근 권한을 주지 않고, **봇별 Scoped Token으로 본인에게 허가된 `v_bot_*` View 1개만 읽기 전용(Allowlist 액션)으로 실시간 조회**하도록 DB·API 레벨에서 강제한다.
+* **인증 및 스코프 매핑 (`Authorization: Bearer <BOT_QUERY_TOKEN_*>`):**
+  * `BOT_QUERY_TOKEN_ATTENDANCE` → `ATTENDANCE` 스코프 (`v_bot_attendance`만 조회)
+  * `BOT_QUERY_TOKEN_OPERATIONS` → `OPERATIONS` 스코프 (`v_bot_operations`만 조회)
+  * `BOT_QUERY_TOKEN_SUPPORT` → `SUPPORT` 스코프 (`v_bot_support`만 조회)
+  * `BOT_QUERY_TOKEN_ORDERS` *(M3)* → `ORDERS` 스코프 (`v_bot_orders`만 조회)
+  * *(`벌컥 세무봇` M4는 Google Sheets 물리 분리 Read Store만 사용하므로 `bot-query` 토큰 미발급)*
+* **보안 강제 원칙:**
+  * **임의 SQL(Raw SQL) 실행 금지:** 허용된 정형 파라미터(`from_date`, `to_date`, `keyword`, `status`, `category`, `limit <= 100`)를 받는 Allowlist 액션만 실행한다.
+  * **쓰기(Command) 0%:** 모든 핸들러는 읽기(`SELECT`) 전용이며 `statement_timeout = 3s` 제한을 둔다.
+  * **물리적 PII 차단:** 조회 대상이 `v_bot_*` View로 고정되므로 Prompt Injection이 발생해도 시급·급여·계좌번호·연락처·초대코드·코어 테이블 접근이 불가능하다.
+
 ---
 
 ## 4. PWA · 프론트엔드 및 배치 인프라 명세
@@ -265,7 +287,7 @@
   * `accent-amber: #F59E0B`
 
 ### 4.2 GitHub Actions 워크플로우
-* `deploy-dev.yml` (`dev` 브랜치 푸시): `supabase --workdir backend db push` + `supabase --workdir backend functions deploy` (`dev` 프로젝트 대상 전체 Edge Function 배포 — M1: `verify-attendance-gps`, `notify-discord`).
+* `deploy-dev.yml` (`dev` 브랜치 푸시): `supabase --workdir backend db push` + `supabase --workdir backend functions deploy` (`dev` 프로젝트 대상 전체 Edge Function 배포 — M1: `verify-attendance-gps`, `notify-discord`, `bot-query`).
 * `deploy-prod.yml` (`main` 브랜치 머지): `supabase --workdir backend db push` + `supabase --workdir backend functions deploy` (`prod` 프로젝트 대상 전체 Edge Function 배포).
 * `daily-maintenance-sync.yml` (`cron: '0 21 * * *'` UTC = **매일 06:00 KST**): M1에서는 Supabase `prod` 경량 Keep-Alive 쿼리 실행으로 7일 미사용 휴면 원천 방지 (M4에서 구글 시트 동기화 트리거 통합).
 

@@ -33,7 +33,7 @@
 - [ ] GitHub Actions 워크플로우 구성 (`deploy-dev.yml`, `deploy-prod.yml`, `daily-maintenance-sync.yml` 06:00 KST Keep-Alive)
 
 ### Phase 1. M1 데이터베이스 스키마 & RLS (`backend/supabase/migrations/`)
-- [ ] 초기 마이그레이션 작성: `stores`, `profiles`, `invite_codes`, `shifts`, `daily_operations`, `attendance_logs`(`operation_id` NULLABLE + `business_date`), `payroll_snapshots`, `support_inquiries`, PII 제외 공용 View(`v_store_members`)
+- [ ] 초기 마이그레이션 작성: `stores`, `profiles`, `invite_codes`, `shifts`, `daily_operations`, `attendance_logs`(`operation_id` NULLABLE + `business_date`), `payroll_snapshots`, `support_inquiries`, 경량 CQRS Read-Only Views(`v_store_members`, `v_bot_attendance`, `v_bot_operations`, `v_bot_support`)
 - [ ] 제약 조건 및 인덱스 검증 (`daily_operations`의 `(store_id, business_date)` Unique, `attendance_logs`의 `(store_id, business_date, profile_id)` Unique, `stores.allowed_radius_m` 30~50m 범위 등)
 - [ ] 전 테이블 RLS, 전용 RPC(`redeem_invite_code`, `request_shift_change`) 및 `inquiry-screenshots` Storage 정책 작성 (`OWNER`, `MANAGER`, `CREW`)
 - [ ] `dev` 테스트용 시드 데이터(`backend/supabase/seed.sql`) 작성 및 `supabase --workdir backend db push` 반영·검증
@@ -63,9 +63,10 @@
 - [ ] 확정 출퇴근 기록 기반 실시간 예상 급여 계산기 구현 (시급, 휴게시간, 야간·주휴수당 반영)
 - [ ] 사장님 [이번 달 급여 확정] 불변 스냅샷(`payroll_snapshots`) 생성 및 크루·매니저 확정 명세 조회 구현
 
-### Phase 6. 개발자 문의하기(`M1-F7`), 관리 탭(`/admin`) & 현장 검증 · 선물 준비
+### Phase 6. 개발자 문의하기(`M1-F7`), 봇 읽기 API(`bot-query`), 관리 탭(`/admin`) & 현장 검증
 - [ ] 전 직원 공통 `[개발자 문의하기]` 화면(`/support`) 구현: 4유형(`BUG`/`FEATURE`/`HOWTO`/`URGENT`) 선택, 자동 진단 메타 수집, 스크린샷 리사이즈·Storage 업로드, `support_inquiries` 저장 + `#개발자-문의` 비동기 알림(`URGENT` 시 개발자 멘션)
 - [ ] 앱 내 `[내 문의 내역]` 처리 상태(`OPEN`/`IN_PROGRESS`/`RESOLVED`) 및 답변 메모 조회 구현 (`OWNER`는 전체 문의 조회·상태 갱신)
+- [ ] 봇 전용 Read-Only Edge Function `bot-query` 구현 (봇별 `BOT_QUERY_TOKEN_*` 스코프 검증, 임의 SQL 차단·Allowlist 읽기 액션만 허용, `v_bot_attendance` / `v_bot_operations` / `v_bot_support` 격리 조회)
 - [ ] `/admin` 3대 서브 섹션 완성: 직원·초대 코드 관리 / 월말 급여 정산 & 확정 / 매장 기본 설정([현재 내 위치로 매장 좌표 설정], GPS 허용 반경 30~50m 슬라이더)
 - [ ] 송리단길 매장 실기기 테스트 (`dev` 환경): iOS/Android PWA 설치, 실내 GPS 30~50m 정확도 점검, 카카오 로그인·새벽 마감·디스코드 8종 알림(`#근태-시프트`, `#오픈-마감`, `#개발자-문의`) 및 장애 비차단 검증
 - [ ] `prod` 배포 및 [`context.md`](context.md#8-소유권-무중단-이관-runbook) 기준 소유권 이관 준비 완료
@@ -76,12 +77,12 @@
 
 ### M2 — 일일 마감 고도화 (매출·재고 실사)
 - [ ] M1 현장 운영 피드백 수렴 및 [`milestones/m2/prd.md`](milestones/m2/prd.md) 상세화
-- [ ] `inventory_items`, `daily_sales_logs`, `daily_inventory_counts` 마이그레이션, 마감 스텝 통합 및 `#오픈-마감` 마감 알림 매출·재고 요약 확장
+- [ ] `inventory_items`, `daily_sales_logs`, `daily_inventory_counts` 마이그레이션, 마감 스텝 통합, `v_bot_operations` 및 `#오픈-마감` 마감 알림 매출·재고 요약 확장
 
 ### M3 — 발주·매입 관리
 - [ ] 친구와 실제 거래처 발주 방식 확인 후 [`milestones/m3/prd.md`](milestones/m3/prd.md) 상세화
-- [ ] `purchase_orders`, `purchase_order_items`, `purchase_price_history` 구현, 안전재고 초안·단가 상승 배지 및 `#발주-매입` 발주봇 연동
+- [ ] `purchase_orders`, `purchase_order_items`, `purchase_price_history`, `v_bot_orders` 구현, 안전재고 초안·단가 상승 배지 및 `#발주-매입` 발주봇(`bot-query` `ORDERS` 스코프) 연동
 
 ### M4 — 경영 대시보드·세무 자동화
 - [ ] [`milestones/m4/prd.md`](milestones/m4/prd.md) 및 [`milestones/m4/trd.md`](milestones/m4/trd.md) 상세화
-- [ ] 고정비 템플릿, 영수증 Storage + `parse-receipt-gemini`(429 수동 폴백), 집계 View 5종, 앱 내 경영 대시보드, `sync-tax-google-sheets` 및 `#경영-세무` 세무봇 연동 (선택형 상주 AI 에이전트 Orca Bot / OpenClaw 등 외부 레이어 결합)
+- [ ] 고정비 템플릿, 영수증 Storage + `parse-receipt-gemini`(429 수동 폴백), 집계 View 5종, 앱 내 경영 대시보드, `sync-tax-google-sheets` 및 `#경영-세무` 세무봇(Google Sheets 물리 분리 Read Store) 연동

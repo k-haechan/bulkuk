@@ -18,14 +18,17 @@
   │   ├─ M2: inventory_items, daily_sales_logs, daily_inventory_counts
   │   ├─ M3: purchase_orders, purchase_order_items, purchase_price_history
   │   └─ M4: fixed_cost_templates, monthly_fixed_costs, expense_receipts
-  ├─ PostgreSQL Aggregation Views (M4)
-  │   └─ Deterministic financial aggregations (PII Excluded) -> Direct App Dashboard Read
+  ├─ PostgreSQL Read Models (Lightweight CQRS, PII Excluded)
+  │   ├─ M1: v_store_members, v_bot_attendance, v_bot_operations, v_bot_support
+  │   ├─ M3: v_bot_orders
+  │   └─ M4: v_monthly_* Aggregation Views (5종) -> Direct App Dashboard Read & Google Sheets Sync
   ├─ Supabase Storage
   │   ├─ M1: inquiry-screenshots (Developer support screenshots)
   │   └─ M4: expense-receipts (Expense receipt images)
   └─ Edge Functions
       ├─ verify-attendance-gps (M1: Haversine 30~50m Distance Check & Stamp)
       ├─ notify-discord (M1: Channel-routed Non-Blocking Discord Alerts, Webhook -> Bot Adapter)
+      ├─ bot-query (M1+: Scoped Read-Only Allowlist API for Layer 2 Bots -> v_bot_* Views, No Writes)
       ├─ parse-receipt-gemini (M4: Image Tokenization -> Structured JSON)
       ├─ sync-tax-google-sheets (M4: Aggregation Views -> Google Sheets Overwrite)
       └─ discord-bot-* (Future M3~M4: Serverless HTTP Interactions for Buttons/Slash Commands)
@@ -34,7 +37,9 @@
   ├─ Kakao Developers OAuth (M1: Personal Biz App)
   ├─ Discord Admin Control Room (OWNER / MANAGER / DEVELOPER)
   │   ├─ Layer 1 (Serverless, ₩0): Channel Webhooks (M1: #근태-시프트, #오픈-마감, #개발자-문의) -> Domain Bots REST/HTTP Interactions (M3~M4)
-  │   └─ Layer 2 (Optional External): Resident AI Agent Bots (e.g., Orca Bot / OpenClaw) reading Channel History + GitHub Repo / Google Sheets MCP (No Prod DB Access)
+  │   └─ Layer 2 (Optional External): Resident AI Agent Bots (e.g., Orca Bot / OpenClaw)
+  │       ├─ Ops & Support Bots -> bot-query (Scoped Read-Only v_bot_* Views) + Channel History (+ GitHub Repo for Support)
+  │       └─ Tax Bot (M4)       -> Google Sheets MCP (Physical CQRS Read Store + Workspace Tabs, No Prod DB Access)
   ├─ Gemini API Free Tier (M4: Receipt OCR & Extraction, Fallback to Manual)
   └─ Google Sheets (M4: Tax Bridge & Backup)
       ├─ Automated Aggregation Tabs (Read-only for Users, Overwritten by Sync)
@@ -58,9 +63,9 @@
 | Hosting | Cloudflare Pages (대안: Vercel) | 무료 티어 대역폭 넉넉함, GitHub 브랜치별 프리뷰(`dev`) 및 실서비스(`main`) 자동 배포 |
 | BaaS / DB | Supabase (PostgreSQL, Auth, Storage, Edge Functions) | 관계형 데이터(급여·재고·손익 집계 View)와 RLS 보안에 최적. 무료 조직 권한 이양으로 소유권 이전 용이 |
 | Auth | Supabase Auth + Kakao OAuth | 국내 현장 크루 진입 장벽 최소화. 개인 개발자 비즈 앱으로 사업자등록증 없이 초기 세팅 가능 |
-| Notification / Ops Bot | Discord Webhook (M1) + HTTP Interactions (M3~M4) + 선택형 상주 AI 봇(Orca Bot 등) | iOS PWA 웹 푸시 제약을 월 0원으로 보완. `notify-discord` 어댑터 추상화로 추후 독립 Bot 확장 용이. 상주 AI 봇은 외부 레이어로 분리해 무중단 운영 보장 |
+| Notification / Ops Bot | Discord Webhook (M1) + HTTP Interactions (M3~M4) + 선택형 상주 AI 봇(Orca Bot 등) | iOS PWA 웹 푸시 제약을 월 0원으로 보완. `notify-discord` 어댑터 추상화로 추후 독립 Bot 확장 용이. 상주 AI 봇은 경량 CQRS Read Model(`bot-query` / Google Sheets)로 격리해 무중단·최소 권한 보장 |
 | OCR / AI (M4) | Gemini API 무료 티어 (착수 시점 최신 Gemini Flash / Flash-Lite 모델) | 전용 OCR 서버 불필요. 사진 1회 호출로 텍스트 인식 + JSON 구조화 + 계정과목 추천 동시 해결 |
-| Tax Bridge (M4) | Google Sheets API + Google Sheets MCP | 운영 DB와 세무 에이전트 완전 격리, 커스텀 MCP 개발 공수 제거, 무료 버전 히스토리 자동 백업 효과 |
+| Tax Bridge (M4) | Google Sheets API + Google Sheets MCP | 운영 DB와 세무 에이전트 물리 격리, 커스텀 MCP 개발 공수 제거, 무료 버전 히스토리 자동 백업 효과 |
 | CI/CD & Batch | GitHub Actions | 스키마·함수 자동 배포, 매일 새벽 배치 동기화 및 Supabase 무료 플랜 7일 휴면 방지 통합 처리 |
 | 미채택 기술 | Firebase (Spark) | 무료 플랜에서 Cloud Functions 배포 불가, Cloud Storage 결제 계정 필수화(2026.02~), ML Kit PWA 미지원, 이관 플랫폼 증가 사유로 제외 |
 
@@ -100,6 +105,7 @@ bulkuk/
 │       ├── functions/
 │       │   ├── verify-attendance-gps/   # M1: GPS 거리 검증 및 출퇴근 체크
 │       │   ├── notify-discord/          # M1: 디스코드 채널별 Non-Blocking 발송 (Webhook -> Bot 어댑터)
+│       │   ├── bot-query/               # M1+: 봇별 Scoped Read-Only Allowlist 조회 API (v_bot_* 전용)
 │       │   ├── parse-receipt-gemini/    # M4: 영수증 AI 파싱
 │       │   └── sync-tax-google-sheets/  # M4: 구글 시트 단방향 덮어쓰기 동기화
 │       ├── config.toml
@@ -149,7 +155,11 @@ stores (매장 기준 좌표·허용 반경)
  │    ├── purchase_orders / purchase_order_items (M3: DRAFT/CONFIRMED)
  │    └── purchase_price_history (M3: 직전 단가 대비 변동률)
  └── fixed_cost_templates / monthly_fixed_costs / expense_receipts (M4)
-      └── Aggregation Views (M4: PII 제외 5종) -> App Dashboard & Google Sheets
+
+[Lightweight CQRS Read Models (PII Excluded Views)]
+ ├── M1 앱 공용: v_store_members
+ ├── M1~M3 실시간 운영·서포트 봇 (bot-query 전용): v_bot_attendance, v_bot_operations, v_bot_support, v_bot_orders(M3)
+ └── M4 경영·세무 집계 (5종): v_monthly_sales ~ v_monthly_pnl_summary -> App Dashboard & Google Sheets
 ```
 
 ---
@@ -177,8 +187,8 @@ stores (매장 기준 좌표·허용 반경)
 
 * 디스코드 서버는 **`OWNER` + `MANAGER` + `DEVELOPER` 전용 관리자 관제실**로 운영한다(`CREW` 미참여, 앱 전용).
 * **Layer 1 (앱 무서버 · 월 0원):** M1 채널별 Webhook(`notify-discord` 어댑터 추상화) → 추후 M3~M4 독립 Bot REST / HTTP Interactions 확장.
-* **Layer 2 (선택형 외부 상주 AI 봇):** Orca Bot / OpenClaw 등 상주형 에이전트는 앱 본체와 분리된 외부 레이어로 결합한다.
-* **5개 채널(`#근태-시프트`, `#오픈-마감`, `#개발자-문의`, `#발주-매입`, `#경영-세무`) × 독립 봇 매핑·반응 정책·열람 권한·프롬프트 단일본:** [`docs/bots/README.md`](bots/README.md) 참조.
+* **Layer 2 (선택형 외부 상주 AI 봇 — 경량 CQRS 격리):** Orca Bot / OpenClaw 등 상주형 에이전트는 앱 본체와 분리된 외부 레이어로 결합한다. 실시간 운영·서포트 봇은 `bot-query` Read-Only API(`v_bot_*` View)만 조회하고, 세무 봇은 Google Sheets 물리 분리 Read Store만 사용한다.
+* **5개 채널(`#근태-시프트`, `#오픈-마감`, `#개발자-문의`, `#발주-매입`, `#경영-세무`) × 독립 봇 매핑·CQRS 경로·반응 정책·열람 권한·프롬프트 단일본:** [`docs/bots/README.md`](bots/README.md) 참조.
 
 ---
 
@@ -191,10 +201,12 @@ stores (매장 기준 좌표·허용 반경)
 * **`MANAGER`:** 매장 전체 `daily_operations`, `attendance_logs`, `shifts`, 재고(M2), 발주 초안(M3) 접근 허용. `support_inquiries`는 본인 작성 행 조회·작성. 타인 급여·PII 조회/수정 및 경영 손익 대시보드·고정비 조회(M4) 차단.
 * **`OWNER`:** 소속 매장(`store_id`) 전체 데이터(`support_inquiries` 상태 갱신 포함) 및 집계 View 접근 허용.
 
-### 시크릿 격리 및 외부 AI 에이전트 보안 경계
-* **시크릿 격리:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, `DISCORD_DEVELOPER_USER_ID`, 추후 `DISCORD_WEBHOOK_ORDERS`, `DISCORD_WEBHOOK_TAX`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY` 등은 Git 커밋을 금지(`.gitignore`)하고 GitHub Actions Secrets, Supabase Edge Function Secrets, Cloudflare Pages 환경 변수에만 저장한다.
+### 시크릿 격리 및 외부 AI 에이전트 경량 CQRS 보안 경계
+* **시크릿 격리:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, `DISCORD_DEVELOPER_USER_ID`, `BOT_QUERY_TOKEN_ATTENDANCE`, `BOT_QUERY_TOKEN_OPERATIONS`, `BOT_QUERY_TOKEN_SUPPORT`, 추후 `DISCORD_WEBHOOK_ORDERS`, `DISCORD_WEBHOOK_TAX`, `BOT_QUERY_TOKEN_ORDERS`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY` 등은 Git 커밋을 금지(`.gitignore`)하고 GitHub Actions Secrets, Supabase Edge Function Secrets, Cloudflare Pages 환경 변수에만 저장한다.
 * **디스코드 PII 및 환경 격리:** 직원의 시급·월급여액·계좌번호·연락처·JWT 토큰 등 민감정보(PII)는 디스코드 어떤 채널에도 전송하지 않는다(`support_inquiries.device_context` 포함). `dev` 프로젝트 Secrets에는 테스트 전용 채널(또는 테스트 서버) Webhook URL만 연결해 실운영 채널 오염을 방지한다.
-* **세무 및 채널 상주 AI 에이전트 격리:** 세무 에이전트와 디스코드 채널에 상주하는 외부 AI 에이전트 봇(Orca Bot / OpenClaw 등, `#개발자-문의` 서포트봇 포함)에게는 운영 DB 접속 키나 Supabase 공식 MCP를 절대 부여하지 않으며, 허용된 외부 인터페이스(GitHub 레포지토리, PII가 제거된 구글 시트 MCP, 디스코드 채널 히스토리)만 접근하도록 격리한다.
+* **외부 AI 에이전트 경량 CQRS 격리:** 어떤 AI 에이전트 봇(Orca Bot / OpenClaw 등)에도 운영 DB 비밀번호, `SUPABASE_SERVICE_ROLE_KEY`, Supabase 공식 MCP, 코어 테이블 직접 접근·쓰기(Command) 권한을 절대 부여하지 않는다.
+  * **실시간 운영·서포트 봇 (`근태봇`/`운영봇`/`서포트봇`/`발주봇`):** `bot-query` Read-Only Edge Function(봇별 `BOT_QUERY_TOKEN_*` + 허용된 Allowlist 읽기 액션만 실행, 임의 SQL 금지)을 통해 PII가 제외된 본인 전용 `v_bot_*` View 1개만 조회한다.
+  * **세무 봇 (`세무봇`, M4):** 운영 DB 접근 경로 자체가 0이며, PII가 제거된 Google Sheets 물리 분리 Read Store(Google Sheets MCP)에만 접근한다.
 
 ---
 
