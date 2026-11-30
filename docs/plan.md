@@ -11,62 +11,63 @@
 
 | 마일스톤 | 목표 | 핵심 포함 범위 | 제외 / 보류 범위 | 명세 문서 | 상태 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **M1** | 1차 선물 버전 (근태·오픈/마감·급여) | 카카오 로그인 + 6자리 초대 코드, GPS(30~50m) 출퇴근 체크, 일일 오픈·마감(출퇴근 필수 확인·보정 + 인수인계), `business_date` 통합, 시프트 결재·급여 스냅샷, **디스코드 관리자 관제실 알림(`#근태-시프트`, `#오픈-마감`, `#개발자-문의`)**, **앱 내 개발자 문의하기(`support_inquiries`·스크린샷·처리 상태 조회)**, 다크 PWA, 7일 휴면 방지 Cron | 동적 QR 보조 출근(보류), 퇴근 미체크 웹 푸시(제외 — 디스코드 알림으로 대체) | [BRD](milestones/m1/brd.md) · [PRD](milestones/m1/prd.md) · [TRD](milestones/m1/trd.md) | 🟡 진행 예정 |
-| **M2** | 일일 마감 고도화 (매출·재고 실사) | M1 마감 흐름에 일일 매출 입력 및 생맥주 케그·안주·부자재 재고 실사 통합, `#오픈-마감` 마감 알림에 매출·재고 요약 확장 | 병·캔맥주 재고(미판매), 케그 자동 게이지(제외), 로스·서비스 별도 기록(제외) | [BRD](milestones/m2/brd.md) · [PRD](milestones/m2/prd.md) · [TRD](milestones/m2/trd.md) | ⚪ 대기 |
-| **M3** | 발주·매입 관리 | 안전재고 미달 반자동 발주 초안→사장 확정, 직전 매입가 대비 단가 변동 알림 배지, `#발주-매입` 독립 발주봇 연동 | 카톡/문자 발주서 복사·거래처 전송 연동(선물 후 도매처 방식 확인 뒤 결정) | [BRD](milestones/m3/brd.md) · [PRD](milestones/m3/prd.md) · [TRD](milestones/m3/trd.md) | ⚪ 대기 |
-| **M4** | 경영 대시보드·세무 자동화 | 월간 고정비 템플릿, 영수증 촬영 + Gemini AI 인식(수동 폴백), 앱 내 경영 손익/부가세 대시보드, DB View → 구글 시트 단방향 동기화, `#경영-세무` 독립 세무봇(사장 전용 비공개) + 선택형 상주 AI 에이전트(Orca Bot 등) 연계 | PDF/ZIP 하드코딩 추출(제외), 홈택스 자동 신고 대행(제외) | [BRD](milestones/m4/brd.md) · [PRD](milestones/m4/prd.md) · [TRD](milestones/m4/trd.md) | ⚪ 대기 |
+| **M1** | 1차 선물 버전 (근태·오픈/마감·급여) | 카카오 로그인 + 6자리 초대 코드, GPS(30~50m) 출퇴근 체크, 일일 오픈·마감(출퇴근 필수 확인·보정 + 인수인계), `business_date` 통합, 시프트 결재·급여 스냅샷, **디스코드 관리자 관제실 Layer 1 알림(`#근태-시프트`, `#오픈-마감`, `#개발자-문의`)**, **앱 내 개발자 문의하기(`support_inquiries`·스크린샷·처리 상태 조회)**, 다크 PWA, 7일 휴면 방지 Cron | 동적 QR 보조 출근(보류), 퇴근 미체크 웹 푸시(제외 — 디스코드 알림으로 대체), Layer 2 상주 AI 봇 조회 인프라(M1.5 분리) | [BRD](milestones/m1/brd.md) · [PRD](milestones/m1/prd.md) · [TRD](milestones/m1/trd.md) | 🟡 진행 예정 |
+| **M1.5** | Bot Add-on *(선택 확장)* | Orca Bot / OpenClaw 등 Layer 2 상주 AI 봇 연동용 경량 CQRS 읽기 API(`POST /api/bot-query`), 정규화 `v_bot_*` Read Views 5종, 봇별 `X-Bot-Query-Token` 격리 | 운영 DB 직접 접근·쓰기(Command) 0%, 세무 봇(M4 Google Sheets MCP) | [Bot Guide & Spec](bots/README.md) | ⚪ 대기 |
+| **M2** | 일일 마감 고도화 (매출·재고 실사) | M1 마감 흐름에 일일 매출 입력 및 생맥주 케그·안주·부자재 재고 실사 통합, `#오픈-마감` 마감 알림 및 `v_bot_daily_operations` 요약 확장 | 병·캔맥주 재고(미판매), 케그 자동 게이지(제외), 로스·서비스 별도 기록(제외) | [BRD](milestones/m2/brd.md) · [PRD](milestones/m2/prd.md) · [TRD](milestones/m2/trd.md) | ⚪ 대기 |
+| **M3** | 발주·매입 관리 | 안전재고 미달 반자동 발주 초안→사장 확정, 직전 매입가 대비 단가 변동 알림 배지, `#발주-매입` 발주봇 연동 | 카톡/문자 발주서 복사·거래처 전송 연동(선물 후 도매처 방식 확인 뒤 결정) | [BRD](milestones/m3/brd.md) · [PRD](milestones/m3/prd.md) · [TRD](milestones/m3/trd.md) | ⚪ 대기 |
+| **M4** | 경영 대시보드·세무 자동화 | 월간 고정비 템플릿, 영수증 촬영 + Gemini AI 인식(수동 폴백), 앱 내 경영 손익/부가세 대시보드, DB View → 구글 시트 단방향 동기화, `#경영-세무` 세무봇(사장 전용 비공개) + 선택형 상주 AI 에이전트 연계 | PDF/ZIP 하드코딩 추출(제외), 홈택스 자동 신고 대행(제외) | [BRD](milestones/m4/brd.md) · [PRD](milestones/m4/prd.md) · [TRD](milestones/m4/trd.md) | ⚪ 대기 |
 
 ---
 
 ## 2. M1 단계별 실행 계획 (Step-by-step Checklist)
 
-> 상세 요구사항은 [`milestones/m1/prd.md`](milestones/m1/prd.md), 스키마 및 API 계약은 [`milestones/m1/trd.md`](milestones/m1/trd.md)를 기준으로 구현한다.
+> 상세 요구사항은 [`milestones/m1/prd.md`](milestones/m1/prd.md), 스키마 및 서버 인터페이스는 [`milestones/m1/trd.md`](milestones/m1/trd.md)를 기준으로 구현한다.
 
 ### Phase 0. 프로젝트 부트스트랩 & 2단계 환경(`dev` / `prod`) 세팅
-- [ ] `frontend/`에 Next.js (App Router, TypeScript) + Tailwind CSS 프로젝트 초기화 및 다크 테마 토큰(`#0F1115`, `#1A1D24`, `#F59E0B`) 설정
+- [ ] `frontend/`에 Next.js (App Router, TypeScript) + Tailwind CSS + `@opennextjs/cloudflare` 설정 및 다크 테마 토큰(`#0F1115`, `#1A1D24`, `#F59E0B`) 구성
 - [ ] 벌컥(Bulkuk) 전용 PWA 설정 (`frontend/public/manifest.json`, 아이콘, 다크 스플래시, 메타 태그)
 - [ ] `backend/`에 Supabase CLI 초기화 (`backend/supabase/config.toml`, `backend/supabase/seed.sql`) 및 `dev` 프로젝트 연결(`supabase --workdir backend link`)
 - [ ] Supabase 클라우드 `dev`(개발자 개인 조직) 및 `prod`(‘벌컥’ 전용 무료 조직) 프로젝트 생성 + Storage 비공개 버킷(`inquiry-screenshots`) 생성
-- [ ] 카카오 디벨로퍼스 앱 생성 → 개인 개발자 비즈 앱 전환(이메일 필수 동의) 및 Supabase Auth Kakao OAuth 연결
-- [ ] 디스코드 관리자 관제실 서버 생성 (`#근태-시프트`, `#오픈-마감`, `#개발자-문의` + `dev` 테스트 전용 채널 분리) 및 Webhook URL을 Supabase Secrets(`DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, 선택 `DISCORD_DEVELOPER_USER_ID`) 등록
-- [ ] Cloudflare Pages(또는 Vercel) `dev`/`main` 브랜치 연동 배포 설정 (Root directory: `frontend`)
-- [ ] GitHub Actions 워크플로우 구성 (`deploy-dev.yml`, `deploy-prod.yml`, `daily-maintenance-sync.yml` 06:00 KST Keep-Alive)
+- [ ] 카카오 디벨로퍼스 앱 생성 → 개인 개발자 비즈 앱 전환(이메일 필수 동의) 및 Supabase Auth Kakao OAuth(`@supabase/ssr`) 연결
+- [ ] 디스코드 관리자 관제실 서버 생성 (`#근태-시프트`, `#오픈-마감`, `#개발자-문의` + `dev` 테스트 전용 채널 분리) 및 Webhook URL·`CRON_SECRET`을 Cloudflare 환경 변수 Secrets(`dev`/`prod` 분리)에 등록
+- [ ] Cloudflare Workers/Pages `dev`/`main` 브랜치 연동 배포 설정 (Root directory: `frontend`, `@opennextjs/cloudflare`)
+- [ ] GitHub Actions 워크플로우 구성 (`deploy-dev.yml`, `deploy-prod.yml` DB `db push` + `daily-maintenance-sync.yml` 06:00 KST `/api/cron/daily-sync` Keep-Alive 호출)
 
 ### Phase 1. M1 데이터베이스 스키마 & RLS (`backend/supabase/migrations/`)
-- [ ] 초기 마이그레이션 작성: `stores`, `profiles`, `invite_codes`, `shifts`, `daily_operations`, `attendance_logs`(`operation_id` NULLABLE + `business_date`), `payroll_snapshots`, `support_inquiries`, 경량 CQRS Read-Only Views(`v_store_members`, `v_bot_attendance`, `v_bot_operations`, `v_bot_support`)
-- [ ] 제약 조건 및 인덱스 검증 (`daily_operations`의 `(store_id, business_date)` Unique, `attendance_logs`의 `(store_id, business_date, profile_id)` Unique, `stores.allowed_radius_m` 30~50m 범위 등)
-- [ ] 전 테이블 RLS, 전용 RPC(`redeem_invite_code`, `request_shift_change`) 및 `inquiry-screenshots` Storage 정책 작성 (`OWNER`, `MANAGER`, `CREW`)
+- [ ] 초기 마이그레이션 작성: `stores`, `profiles`(공용 신원·PII 0%), `employee_pay_profiles`(급여·연락처·계좌 PII 1:1 격리), `invite_codes`, `shifts`, `daily_operations`, `attendance_logs`(`operation_id` NULLABLE + `business_date`), `payroll_snapshots`, `support_inquiries`
+- [ ] 제약 조건 및 인덱스 검증 (`profiles(id, store_id)` Unique + `employee_pay_profiles` 복합 FK, `daily_operations`의 `(store_id, business_date)` Unique 및 단일 `OPENED` 부분 유니크 인덱스, `attendance_logs`의 `(store_id, business_date, profile_id)` Unique, `stores.allowed_radius_m` 30~50m 범위 등)
+- [ ] 전 테이블 RLS, 원자적 RPC(`create_staff_profile`, `redeem_invite_code`, `open_store`, `request_shift_change`, `confirm_payroll`) 및 `inquiry-screenshots` Storage 정책 작성 (`OWNER`, `MANAGER`, `CREW`)
 - [ ] `dev` 테스트용 시드 데이터(`backend/supabase/seed.sql`) 작성 및 `supabase --workdir backend db push` 반영·검증
 
 ### Phase 2. 인증 & 6자리 초대 코드 온보딩 (`M1-F1`)
 - [ ] 진입/온보딩 화면(`/auth`) 구현: 다크 스플래시 → [카카오로 3초 시작하기]
-- [ ] 사장님 직원 등록 + 6자리 초대 코드 발급(만료/1회 사용 제한) + [카톡 공유용 복사] 구현
-- [ ] 최초 접속 직원 6자리 코드 검증 → 이름·직급 확인 → `profiles` 계정 즉시 매핑 플로우 구현
+- [ ] 사장님 직원 등록(`profiles` + `employee_pay_profiles` 동시 생성) + 6자리 초대 코드 발급(만료/1회 사용 제한) + [카톡 공유용 복사] 구현
+- [ ] 최초 접속 직원 6자리 코드 검증 → 이름·직급 확인 → `redeem_invite_code` RPC 즉시 매핑 플로우 구현
 - [ ] 역할별 하단 탭 네비게이션 레이아웃 구성 (크루 3탭 / 매니저 4탭 / 사장 4탭)
 
-### Phase 3. GPS 위치 기반 출퇴근 체크 & 디스코드 공용 발송 모듈 (`M1-F2`, `M1-F6`)
-- [ ] 공용 디스코드 발송 Edge Function `notify-discord` 구현 (`DiscordTransportAdapter` / `WebhookTransportAdapter`, 3초 타임아웃, Non-Blocking 에러 격리, PII 미포함 Embed 빌더)
-- [ ] Supabase Edge Function `verify-attendance-gps` 구현 (JWT 검증, Haversine 거리 계산, 매장 허용 반경 비교, 서버 타임스탬프 출퇴근 기록 + `#근태-시프트` `CLOCK_IN`/`CLOCK_OUT` 비동기 알림 연동)
+### Phase 3. GPS 위치 기반 출퇴근 체크 & 디스코드 내부 발송 모듈 (`M1-F2`, `M1-F6`)
+- [ ] 서버 전용 디스코드 발송 내부 모듈 `frontend/src/lib/discord/notify.ts` 구현 (`'server-only'`, 채널별 Webhook `fetch()`, 3초 타임아웃, Next.js `after()` Non-Blocking 에러 격리, PII 미포함 Embed 빌더)
+- [ ] Next.js Route Handler `POST /api/attendance/verify-gps` 구현 (`@supabase/ssr` 세션 검증, Haversine 거리 계산, 매장 허용 반경 비교, 서버 타임스탬프 출퇴근 기록 + `after(() => notifyDiscord(...))` `#근태-시프트` 알림 연동)
 - [ ] 클라이언트 고정밀 Geolocation(`enableHighAccuracy: true`, `maximumAge: 0`) 및 정확도 불량 시 재측정 UX 구현
 - [ ] 홈 화면 출근·퇴근 원터치 카드 및 상태 표시 구현
 
 ### Phase 4. 일일 오픈 & 관리자 일일 마감 사이클 (`M1-F3`, `M1-F4`, `M1-F6`)
-- [ ] 오픈 화면 구현: 전일 마감 전달사항 고정 노출 → [전달사항 확인 완료] 체크 선행 → [매장 오픈 시작하기] 활성화 (`#오픈-마감` `STORE_OPENED` 비동기 알림 연동)
+- [ ] 오픈 화면 및 `openStore` Server Action 구현: 전일 마감 전달사항 고정 노출 → [전달사항 확인 완료] 체크 선행 → [매장 오픈 시작하기] 활성화 (`#오픈-마감` `STORE_OPENED` 비동기 알림 연동)
 - [ ] 역할별 오픈 권한 분기 (사장: 출근 체크 없이 GPS 반경 내 오픈 가능 / 매니저: 출근 체크 후 / 크루: 당일 `is_open_shift` 배정 & 출근 체크 후 홈 카드 노출)
 - [ ] 전일 마감 누락 경고 배너 및 중복 오픈·마감 차단 로직 구현
-- [ ] 관리자 일일 마감 STEP 1: 금일 출퇴근 현황 확인, 미체크 건 빨간 배지 강조 및 마감 차단, [퇴근 시간 직접 기입] 바텀시트 + `ADJUSTED` 감사 로그 구현 (`#근태-시프트` `ATTENDANCE_ADJUSTED` 비동기 알림 연동)
-- [ ] 관리자 일일 마감 STEP 2: 내일 오픈 전달사항 입력 또는 [전달할 특이사항 없음] 원터치 체크 → `CLOSED` 종결 (자정 경과 새벽 마감 포함, `#오픈-마감` `STORE_CLOSED` 비동기 알림 연동)
+- [ ] 관리자 일일 마감 STEP 1: 금일 출퇴근 현황 확인, 미체크 건 빨간 배지 강조 및 마감 차단, [퇴근 시간 직접 기입] 바텀시트 + `adjustAttendance` Server Action(`ADJUSTED` 감사 로그, `#근태-시프트` `ATTENDANCE_ADJUSTED` 비동기 알림 연동)
+- [ ] 관리자 일일 마감 STEP 2: 내일 오픈 전달사항 입력 또는 [전달할 특이사항 없음] 원터치 체크 → `closeStore` Server Action으로 `CLOSED` 종결 (자정 경과 새벽 마감 포함, `#오픈-마감` `STORE_CLOSED` 비동기 알림 연동)
 
 ### Phase 5. 시프트 결재 & 맞춤형 급여 정산 (`M1-F5`, `M1-F6`)
-- [ ] 시프트 캘린더/리스트 조회 (`is_open_shift` 표시) 및 크루 대타·시간 변경 요청 구현 (`#근태-시프트` `SHIFT_REQUESTED` 비동기 알림 연동)
-- [ ] 사장·매니저 원터치 시프트 결재(승인/반려) 구현 (`#근태-시프트` `SHIFT_REVIEWED` 비동기 알림 연동)
-- [ ] 확정 출퇴근 기록 기반 실시간 예상 급여 계산기 구현 (시급, 휴게시간, 야간·주휴수당 반영)
-- [ ] 사장님 [이번 달 급여 확정] 불변 스냅샷(`payroll_snapshots`) 생성 및 크루·매니저 확정 명세 조회 구현
+- [ ] 시프트 캘린더/리스트 조회 (`is_open_shift` 표시) 및 크루 대타·시간 변경 요청(`requestShiftChange` Server Action, `#근태-시프트` `SHIFT_REQUESTED` 비동기 알림 연동)
+- [ ] 사장·매니저 원터치 시프트 결재(`reviewShift` Server Action, `#근태-시프트` `SHIFT_REVIEWED` 비동기 알림 연동)
+- [ ] 확정 출퇴근 기록 + `employee_pay_profiles` 기반 실시간 예상 급여 계산기 구현 (시급, 휴게시간, 야간·주휴수당 반영)
+- [ ] 사장님 [이번 달 급여 확정] `confirmPayroll` Server Action(불변 `payroll_snapshots` 생성) 및 크루·매니저 확정 명세 조회 구현
 
-### Phase 6. 개발자 문의하기(`M1-F7`), 봇 읽기 API(`bot-query`), 관리 탭(`/admin`) & 현장 검증
-- [ ] 전 직원 공통 `[개발자 문의하기]` 화면(`/support`) 구현: 4유형(`BUG`/`FEATURE`/`HOWTO`/`URGENT`) 선택, 자동 진단 메타 수집, 스크린샷 리사이즈·Storage 업로드, `support_inquiries` 저장 + `#개발자-문의` 비동기 알림(`URGENT` 시 개발자 멘션)
+### Phase 6. 개발자 문의하기(`M1-F7`), 관리 탭(`/admin`), Keep-Alive & 현장 검증
+- [ ] 전 직원 공통 `[개발자 문의하기]` 화면(`/support`) 및 `createSupportInquiry` Server Action 구현: 4유형(`BUG`/`FEATURE`/`HOWTO`/`URGENT`) 선택, 자동 진단 메타 수집, 스크린샷 리사이즈·Storage 업로드, `support_inquiries` 저장 + `#개발자-문의` 비동기 알림(`URGENT` 시 개발자 멘션)
 - [ ] 앱 내 `[내 문의 내역]` 처리 상태(`OPEN`/`IN_PROGRESS`/`RESOLVED`) 및 답변 메모 조회 구현 (`OWNER`는 전체 문의 조회·상태 갱신)
-- [ ] 봇 전용 Read-Only Edge Function `bot-query` 구현 (봇별 `BOT_QUERY_TOKEN_*` 스코프 검증, 임의 SQL 차단·Allowlist 읽기 액션만 허용, `v_bot_attendance` / `v_bot_operations` / `v_bot_support` 격리 조회)
+- [ ] `POST /api/cron/daily-sync` Route Handler (`X-Cron-Secret` 검증 + Supabase Keep-Alive 쿼리) 구현 및 GitHub Actions 스케줄 검증
 - [ ] `/admin` 3대 서브 섹션 완성: 직원·초대 코드 관리 / 월말 급여 정산 & 확정 / 매장 기본 설정([현재 내 위치로 매장 좌표 설정], GPS 허용 반경 30~50m 슬라이더)
 - [ ] 송리단길 매장 실기기 테스트 (`dev` 환경): iOS/Android PWA 설치, 실내 GPS 30~50m 정확도 점검, 카카오 로그인·새벽 마감·디스코드 8종 알림(`#근태-시프트`, `#오픈-마감`, `#개발자-문의`) 및 장애 비차단 검증
 - [ ] `prod` 배포 및 [`context.md`](context.md#8-소유권-무중단-이관-runbook) 기준 소유권 이관 준비 완료
@@ -75,14 +76,19 @@
 
 ## 3. 향후 마일스톤 착수 체크리스트 (요약)
 
+### M1.5 — Bot Add-on *(선택 확장: 상주 AI 봇 연결 시)*
+- [ ] 정규화 Read-Only Views 5종 마이그레이션 (`v_bot_attendance_logs`, `v_bot_shifts`, `v_bot_daily_operations`, `v_bot_support_inquiries`, `v_bot_store_diagnostics` + `REVOKE ALL` 잠금)
+- [ ] Next.js Route Handler `POST /api/bot-query` 구현 (`X-Bot-Query-Token` 봇별 스코프 검증, Allowlist 읽기 액션, `statement_timeout = 3s`, 임의 SQL·쓰기 0%)
+- [ ] [`docs/bots/README.md`](bots/README.md) 체크리스트 기준 Orca Bot / OpenClaw 3봇(`서포트봇`·`근태봇`·`운영봇`) 페르소나 연동
+
 ### M2 — 일일 마감 고도화 (매출·재고 실사)
 - [ ] M1 현장 운영 피드백 수렴 및 [`milestones/m2/prd.md`](milestones/m2/prd.md) 상세화
-- [ ] `inventory_items`, `daily_sales_logs`, `daily_inventory_counts` 마이그레이션, 마감 스텝 통합, `v_bot_operations` 및 `#오픈-마감` 마감 알림 매출·재고 요약 확장
+- [ ] `inventory_items`, `daily_sales_logs`, `daily_inventory_counts` 마이그레이션, 마감 스텝 통합, `v_bot_daily_operations` 및 `#오픈-마감` 마감 알림 매출·재고 요약 확장
 
 ### M3 — 발주·매입 관리
 - [ ] 친구와 실제 거래처 발주 방식 확인 후 [`milestones/m3/prd.md`](milestones/m3/prd.md) 상세화
-- [ ] `purchase_orders`, `purchase_order_items`, `purchase_price_history`, `v_bot_orders` 구현, 안전재고 초안·단가 상승 배지 및 `#발주-매입` 발주봇(`bot-query` `ORDERS` 스코프) 연동
+- [ ] `purchase_orders`, `purchase_order_items`, `purchase_price_history`, `v_bot_purchase_orders`, `v_bot_price_history` 구현, 안전재고 초안·단가 상승 배지 및 `#발주-매입` 발주봇(`/api/bot-query` `ORDERS` 스코프, 선택적 `/api/discord/interactions`) 연동
 
 ### M4 — 경영 대시보드·세무 자동화
 - [ ] [`milestones/m4/prd.md`](milestones/m4/prd.md) 및 [`milestones/m4/trd.md`](milestones/m4/trd.md) 상세화
-- [ ] 고정비 템플릿, 영수증 Storage + `parse-receipt-gemini`(429 수동 폴백), 집계 View 5종, 앱 내 경영 대시보드, `sync-tax-google-sheets` 및 `#경영-세무` 세무봇(Google Sheets 물리 분리 Read Store) 연동
+- [ ] 고정비 템플릿, 영수증 Storage + `POST /api/receipts/parse` (Gemini 429 수동 폴백), 집계 View 5종, 앱 내 경영 대시보드, `/api/cron/daily-sync` 구글 시트 단방향 동기화 통합 및 `#경영-세무` 세무봇(Google Sheets 물리 분리 Read Store) 연동

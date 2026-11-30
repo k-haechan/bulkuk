@@ -38,7 +38,7 @@
 #### 사용자 시나리오
 1. 크루·매니저(및 필요 시 사장)가 홈 화면에서 `[출근하기]` 또는 `[퇴근하기]` 버튼을 탭한다.
 2. 브라우저 Geolocation API(`enableHighAccuracy: true`, `maximumAge: 0`)로 현재 위도·경도·정확도(`accuracy`)를 취득한다.
-3. 취득 좌표를 서버(Supabase Edge Function `verify-attendance-gps`)로 전송해 매장 기준 좌표와의 거리(Haversine 공식)를 검증한다.
+3. 취득 좌표를 Next.js 서버(`POST /api/attendance/verify-gps`)로 전송해 매장 기준 좌표와의 거리(Haversine 공식)를 검증한다.
 4. 거리가 매장 허용 반경(`30~50m`, 기본 `40m`) 이내이면 서버 타임스탬프 기준으로 출근/퇴근 시각, 측정 좌표·거리, 상태(`NORMAL`)를 현재 영업일(`daily_operations`) 레코드에 연결해 저장한다.
 
 #### 인수 기준 (Acceptance Criteria)

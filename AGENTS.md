@@ -14,27 +14,26 @@
 4. 현재 대상 마일스톤 명세 (기본: **M1**)
    - [`docs/milestones/m1/brd.md`](docs/milestones/m1/brd.md) (비즈니스 범위·KPI)
    - [`docs/milestones/m1/prd.md`](docs/milestones/m1/prd.md) (기능·UX·예외·IA)
-   - [`docs/milestones/m1/trd.md`](docs/milestones/m1/trd.md) (DB 스키마·RLS·Edge Function·NFR)
+   - [`docs/milestones/m1/trd.md`](docs/milestones/m1/trd.md) (DB 스키마·RLS·서버 인터페이스·NFR)
 
 ---
 
 ## 2. 기술 스택 및 표준 명령어
 
-- **Frontend (`frontend/`):** Next.js (App Router, TypeScript), Tailwind CSS, PWA (`frontend/public/manifest.json`)
-- **Backend / DB (`backend/`):** Supabase (PostgreSQL, Auth + Kakao OAuth, Storage, Edge Functions — `backend/supabase/`)
-- **Hosting / CI:** Cloudflare Pages (Root directory: `frontend`, 대안: Vercel), GitHub Actions
+- **App & Server (`frontend/`):** Next.js (App Router, TypeScript — UI + Server Actions + `/api/*` Route Handlers), Tailwind CSS, PWA (`frontend/public/manifest.json`)
+- **Database & BaaS (`backend/`):** Supabase (PostgreSQL, Auth + Kakao OAuth, Storage — `backend/supabase/`, **Edge Functions 미사용**)
+- **Hosting / CI:** Cloudflare Workers / Pages (`@opennextjs/cloudflare`, Root directory: `frontend`, 상업 이용 무료 허용), GitHub Actions
 
 ```bash
-# 프론트엔드 (스캐폴딩 완료 후 frontend/ 기준 실행)
+# 앱 & 서버 (스캐폴딩 완료 후 frontend/ 기준 실행)
 npm --prefix frontend run dev           # Next.js 개발 서버 실행 (Supabase dev 연결)
 npm --prefix frontend run build         # 프로덕션 빌드 검증
 npm --prefix frontend run lint          # ESLint 검사
 npm --prefix frontend exec tsc -- --noEmit  # TypeScript 타입 검사
 
-# Supabase 개발 및 마이그레이션 (backend/ 워크디렉터리 · dev 프로젝트 연결 기준)
+# Supabase DB 마이그레이션 (backend/ 워크디렉터리 · dev 프로젝트 연결 기준)
 supabase --workdir backend migration new <migration_name>  # 새 마이그레이션 SQL 파일 생성
 supabase --workdir backend db push                         # 미적용 마이그레이션을 연결된 dev DB에 반영
-supabase --workdir backend functions deploy <fn_name>      # Edge Function을 dev 프로젝트에 배포·검증
 ```
 
 ---
@@ -43,12 +42,14 @@ supabase --workdir backend functions deploy <fn_name>      # Edge Function을 de
 
 ### 코드 작성 규칙
 - TypeScript `strict` 모드를 전제로 하며 `any` 남용을 금지합니다.
-- 모든 시간 기록(출근·퇴근·오픈·마감·보정)은 클라이언트 시계가 아닌 **서버 타임스탬프(`now()` / Edge Function 서버 시각)**를 기준으로 저장합니다.
+- 모든 서버 비즈니스 로직·외부 API 호출(GPS 검증, 디스코드 발송, 봇 조회 API, M4 AI/구글 시트 연동)은 **Next.js App Router 서버(Server Actions / `/api/*` Route Handlers)** 단일 런타임으로 통합하며, 별도 Deno Edge Function을 추가하지 않습니다.
+- 모든 시간 기록(출근·퇴근·오픈·마감·보정)은 클라이언트 시계가 아닌 **서버 타임스탬프(PostgreSQL `now()` / Next.js 서버 시각)**를 기준으로 저장합니다.
 - 자정을 넘긴 새벽 마감도 전날 오픈한 영업일(`daily_operations.business_date`) 1건에 귀속되도록 처리합니다. 날짜 문자열로 임의 분리하지 마세요.
-- GPS 거리 계산(Haversine)과 출퇴근 허용 반경(30~50m, 기본 40m) 검증은 반드시 서버(Edge Function `verify-attendance-gps`)에서 수행합니다.
+- GPS 거리 계산(Haversine)과 출퇴근 허용 반경(30~50m, 기본 40m) 검증은 반드시 Next.js 서버(`/api/attendance/verify-gps`)에서 수행합니다.
+- 직원 신원(`profiles`)과 민감 급여·연락처·계좌(`employee_pay_profiles`)는 별도 테이블로 분리 유지하며, `profiles`에 PII를 추가하지 않습니다.
 - 급여 확정 데이터(`payroll_snapshots`)는 생성 후 수정하지 않는 **불변 스냅샷**으로 취급합니다.
 - 관리자가 근태를 보정할 때는 반드시 상태(`ADJUSTED`), 보정자(`adjusted_by`), 보정 시각(`adjusted_at`), 보정 사유(`adjustment_reason`) 감사 로그를 함께 남깁니다.
-- 디스코드 알림 발송은 반드시 공용 어댑터 모듈(`notify-discord`)을 경유하며, DB 트랜잭션 완료 후 **비동기(Non-Blocking / Best-Effort)**로 호출합니다.
+- 디스코드 알림 발송은 반드시 서버 전용 내부 모듈(`frontend/src/lib/discord/notify.ts`의 `notifyDiscord`)을 경유하며, 공개 HTTP 엔드포인트로 노출하지 않고 DB 커밋 완료 후 Next.js `after()`(Cloudflare `ctx.waitUntil`)로 **비동기(Non-Blocking / Best-Effort)** 호출합니다.
 
 ### UI/UX 규칙
 - **다크 모드 퍼스트:** 어두운 타치노미 매장 환경을 고려해 아래 기본 팔레트를 유지합니다.
@@ -63,13 +64,13 @@ supabase --workdir backend functions deploy <fn_name>      # Edge Function을 de
 
 ## 4. 절대 금지 사항 (No-Go Rules)
 
-1. **시크릿 커밋 금지:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_*`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `BOT_QUERY_TOKEN_*` 등 민감 키는 절대 Git에 커밋하지 않습니다.
+1. **시크릿 커밋 금지:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `CRON_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_*`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `BOT_QUERY_TOKEN_*` 등 민감 키는 절대 Git에 커밋하지 않습니다.
 2. **스키마 수동 변경 금지:** Supabase 대시보드에서 테이블/RLS/View를 직접 수정하고 끝내지 않습니다. 모든 DB 변경은 반드시 `backend/supabase/migrations/*.sql` 파일로 커밋합니다.
 3. **RLS 미적용 테이블 생성 금지:** 모든 도메인 테이블은 `ENABLE ROW LEVEL SECURITY` 및 역할·`store_id` 기반 정책을 함께 작성합니다.
-4. **제로 코스트 원칙 위반 금지:** 유료 플랜을 강제하는 외부 서비스(예: Firebase Spark 외 유료 전환 필요 서비스, 별도 유료 OCR 서버, 상시 유료 WebSocket 봇 호스팅)를 앱 본체 필수 의존성으로 도입하지 않습니다.
+4. **제로 코스트 원칙 위반 금지:** 유료 플랜을 강제하거나 상업 매장 운영이 약관상 제한되는 무료 플랜(예: Vercel Hobby 비상업 전용, Firebase Spark 외 유료 전환 필요 서비스, 별도 유료 OCR 서버, 상시 유료 WebSocket 봇 호스팅)을 앱 본체 필수 의존성으로 도입하지 않습니다.
 5. **세무 법적 경계 및 외부 AI 에이전트 경량 CQRS 격리 위반 금지:**
    - 세무 에이전트 및 디스코드 채널 상주형 AI 에이전트(Orca Bot / OpenClaw 등)에게 운영 DB 접속 키(`DB_PASSWORD`, `SUPABASE_SERVICE_ROLE_KEY`), Supabase 공식 MCP, 코어 테이블 직접 접근·쓰기(Command) 권한을 절대 부여하지 않습니다.
-   - 실시간 운영·서포트 봇은 **전용 Read-Only Edge Function(`bot-query`, 봇별 Scoped Token + Allowlist 액션)**을 통해 PII가 제거된 본인 전용 `v_bot_*` View만 조회하며, 세무 봇은 **Google Sheets MCP(물리 분리 Read Store)**만 사용합니다.
+   - 실시간 운영·서포트 봇(M1.5 Bot Add-on)은 **전용 Read-Only API(`POST /api/bot-query`, `X-Bot-Query-Token` + Allowlist 액션)**를 통해 PII가 제거된 본인 스코프 전용 정규화 `v_bot_*` View만 조회하며, 세무 봇(M4)은 **Google Sheets MCP(물리 분리 Read Store)**만 사용합니다.
    - 홈택스 자동 신고 대행 기능은 구현하지 않습니다.
    - 모든 세무·손익 합계 계산은 LLM이 아닌 PostgreSQL 집계 View에서 결정론적으로 계산합니다.
 6. **외부 연동 장애 시 흐름 차단 금지:**

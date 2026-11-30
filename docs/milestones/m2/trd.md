@@ -22,6 +22,6 @@ M2 테이블은 M1의 `stores` 및 `daily_operations`에 종속되도록 마이�
 ## 2. RLS 및 M3/M4 연계 포인트
 
 * **RLS:** [`context.md` 7절](../../context.md#7-공통-보안--rls--시크릿-관리) 원칙에 따라 `OWNER`·`MANAGER`만 소속 매장(`store_id`)의 재고·매출 데이터에 접근하며 `CREW`는 차단한다.
-* **디스코드 및 경량 CQRS 확장:** `STORE_CLOSED` 알림 페이로드와 `v_bot_operations` Read Model View에 `daily_sales_total`, `low_stock_count` 필드를 추가해 `#오픈-마감` 운영봇(`bot-query` `OPERATIONS` 스코프)이 매출·재고 요약을 실시간 조회할 수 있게 확장한다(Non-Blocking 유지).
+* **디스코드 및 경량 CQRS 확장:** `STORE_CLOSED` 알림 페이로드와 `v_bot_daily_operations` Read Model View(M1.5 Bot Add-on)에 `daily_sales_total`, `low_stock_count` 필드를 추가해 `#오픈-마감` 운영봇(`/api/bot-query` `OPERATIONS` 스코프)이 매출·재고 요약을 실시간 조회할 수 있게 확장한다(Non-Blocking 유지).
 * **M3 연계:** `daily_inventory_counts` 마감 완료 시 `inventory_items`의 안전재고 기준과 비교해 발주 초안(`DRAFT`)을 생성할 수 있도록 구조를 유지한다.
 * **M4 연계:** `daily_sales_logs`는 추후 `v_monthly_sales` 집계 View의 원본 소스로 활용된다.

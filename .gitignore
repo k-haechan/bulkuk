@@ -2,12 +2,15 @@
 .env
 .env.*
 !.env.example
+.dev.vars
 
 # Dependencies
 node_modules/
 
-# Next.js / Build
+# Next.js / Cloudflare OpenNext Build
 .next/
+.open-next/
+.wrangler/
 out/
 build/
 dist/
