@@ -94,6 +94,7 @@ bulkuk/
 │   │   ├── components/              # 도메인/공통 UI 컴포넌트
 │   │   └── lib/                     # Supabase 클라이언트, 비즈니스 로직, 유틸
 │   ├── public/                      # PWA 정적 자산 (Next.js 규약 경로)
+│   │   ├── brand/                   # 벌컥(Bulkuk) 원본 및 다크 모드용 SVG 로고 자산
 │   │   ├── manifest.json            # PWA 매니페스트
 │   │   ├── icon.png                 # 벌컥 브랜드 아이콘
 │   │   └── splash.png               # 다크 스플래시 이미지
