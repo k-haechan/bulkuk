@@ -1,0 +1,85 @@
+# AGENTS.md — 벌컥(Bulkuk) AI 코딩 에이전트 규칙
+
+이 파일은 **‘벌컥(Bulkuk)’** 레포지토리에서 작업하는 모든 AI 코딩 에이전트가 따라야 하는 단일 원본(Source of Truth) 규칙입니다.
+
+---
+
+## 1. 작업 전 필수 문서 읽기 순서
+
+작업을 시작하기 전 아래 순서대로 문서를 확인하고, 현재 작업 중인 마일스톤 범위 밖의 기능을 임의로 선구현하지 마세요.
+
+1. [`docs/intent.md`](docs/intent.md) — 왜 만드는가(Why), 매장 현장 특성, 절대 원칙(제로 코스트·소유권 이관·세무 경계)
+2. [`docs/context.md`](docs/context.md) — 전체 시스템 아키텍처, 기술 스택, 디렉터리 구조, 2단계 환경(`dev`/`prod`), 통합 RBAC/RLS, 이관 Runbook
+3. [`docs/plan.md`](docs/plan.md) — 전체 마일스톤 로드맵 및 현재 진행 단계 체크리스트
+4. 현재 대상 마일스톤 명세 (기본: **M1**)
+   - [`docs/milestones/m1/brd.md`](docs/milestones/m1/brd.md) (비즈니스 범위·KPI)
+   - [`docs/milestones/m1/prd.md`](docs/milestones/m1/prd.md) (기능·UX·예외·IA)
+   - [`docs/milestones/m1/trd.md`](docs/milestones/m1/trd.md) (DB 스키마·RLS·Edge Function·NFR)
+
+---
+
+## 2. 기술 스택 및 표준 명령어
+
+- **Frontend:** Next.js (App Router, TypeScript), Tailwind CSS, PWA (`public/manifest.json`)
+- **Backend / DB:** Supabase (PostgreSQL, Auth + Kakao OAuth, Storage, Edge Functions)
+- **Hosting / CI:** Cloudflare Pages (대안: Vercel), GitHub Actions
+
+```bash
+# 프론트엔드 (스캐폴딩 완료 후 사용)
+npm run dev          # Next.js 개발 서버 실행 (Supabase dev 연결)
+npm run build        # 프로덕션 빌드 검증
+npm run lint         # ESLint 검사
+npx tsc --noEmit     # TypeScript 타입 검사
+
+# Supabase 개발 및 마이그레이션 (dev 프로젝트 연결 기준)
+supabase migration new <migration_name>  # 새 마이그레이션 SQL 파일 생성
+supabase db push                         # 미적용 마이그레이션을 연결된 dev DB에 반영
+supabase functions deploy <fn_name>      # Edge Function을 dev 프로젝트에 배포·검증
+```
+
+---
+
+## 3. 코딩 및 UI/UX 컨벤션
+
+### 코드 작성 규칙
+- TypeScript `strict` 모드를 전제로 하며 `any` 남용을 금지합니다.
+- 모든 시간 기록(출근·퇴근·오픈·마감·보정)은 클라이언트 시계가 아닌 **서버 타임스탬프(`now()` / Edge Function 서버 시각)**를 기준으로 저장합니다.
+- 자정을 넘긴 새벽 마감도 전날 오픈한 영업일(`daily_operations.business_date`) 1건에 귀속되도록 처리합니다. 날짜 문자열로 임의 분리하지 마세요.
+- GPS 거리 계산(Haversine)과 출퇴근 허용 반경(30~50m, 기본 40m) 검증은 반드시 서버(Edge Function `verify-attendance-gps`)에서 수행합니다.
+- 급여 확정 데이터(`payroll_snapshots`)는 생성 후 수정하지 않는 **불변 스냅샷**으로 취급합니다.
+- 관리자가 근태를 보정할 때는 반드시 상태(`ADJUSTED`), 보정자(`adjusted_by`), 보정 시각(`adjusted_at`), 보정 사유(`adjustment_reason`) 감사 로그를 함께 남깁니다.
+- 디스코드 알림 발송은 반드시 공용 어댑터 모듈(`notify-discord`)을 경유하며, DB 트랜잭션 완료 후 **비동기(Non-Blocking / Best-Effort)**로 호출합니다.
+
+### UI/UX 규칙
+- **다크 모드 퍼스트:** 어두운 타치노미 매장 환경을 고려해 아래 기본 팔레트를 유지합니다.
+  - Background: `#0F1115`
+  - Card / Surface: `#1A1D24`
+  - Primary Accent (맥주 앰버): `#F59E0B`
+- 모바일 세로 화면(PWA)을 우선 설계하고, 바쁜 오픈·마감 동선에서 탭 횟수와 입력 부담을 최소화합니다.
+- 역할(`OWNER` / `MANAGER` / `CREW`)에 따라 노출 가능한 화면과 액션을 엄격히 분기하며, UI 분기 외에 DB RLS로 2차 강제합니다.
+- **도메인 표준 용어(Ubiquitous Language):** UI 문구·문서·주석에서 `출퇴근 체크`(`출근 체크` / `퇴근 체크` / `퇴근 미체크`) 표현을 일관되게 사용합니다.
+
+---
+
+## 4. 절대 금지 사항 (No-Go Rules)
+
+1. **시크릿 커밋 금지:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_*`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY` 등 민감 키는 절대 Git에 커밋하지 않습니다.
+2. **스키마 수동 변경 금지:** Supabase 대시보드에서 테이블/RLS/View를 직접 수정하고 끝내지 않습니다. 모든 DB 변경은 반드시 `supabase/migrations/*.sql` 파일로 커밋합니다.
+3. **RLS 미적용 테이블 생성 금지:** 모든 도메인 테이블은 `ENABLE ROW LEVEL SECURITY` 및 역할·`store_id` 기반 정책을 함께 작성합니다.
+4. **제로 코스트 원칙 위반 금지:** 유료 플랜을 강제하는 외부 서비스(예: Firebase Spark 외 유료 전환 필요 서비스, 별도 유료 OCR 서버, 상시 유료 WebSocket 봇 호스팅)를 앱 본체 필수 의존성으로 도입하지 않습니다.
+5. **세무 법적 경계 및 외부 AI 에이전트 격리 위반 금지:**
+   - 세무 에이전트 및 디스코드 채널 상주형 AI 에이전트(Orca Bot / OpenClaw 등)에게 운영 DB 접속 키나 Supabase 직접 접근(MCP 등)을 부여하지 않습니다.
+   - 홈택스 자동 신고 대행 기능은 구현하지 않습니다.
+   - 모든 세무·손익 합계 계산은 LLM이 아닌 PostgreSQL 집계 View에서 결정론적으로 계산합니다.
+6. **외부 연동 장애 시 흐름 차단 금지:**
+   - Gemini API(M4) 429 한도 초과 또는 오류 시 에러 화면으로 중단하지 말고 반드시 수동 입력 폼으로 폴백합니다.
+   - 디스코드 API 장애·타임아웃·429 Rate Limit 시에도 출퇴근 체크·오픈·마감·시프트 저장은 절대 실패하지 않고 정상 완료되어야 합니다.
+7. **디스코드 PII 전송 금지:** 직원의 시급·월급여액·계좌번호·연락처 등 민감정보(PII)는 디스코드 어떤 채널에도 전송하지 않습니다.
+
+---
+
+## 5. 작업 완료 및 문서 동기화 규칙
+
+- 기능·스키마·인프라 작업이 완료될 때마다 [`docs/plan.md`](docs/plan.md)의 체크리스트 상태를 갱신합니다.
+- 요구사항이나 스키마가 변경되면 코드만 수정하지 말고 해당 마일스톤의 `prd.md` 또는 `trd.md`를 함께 업데이트합니다.
+- 공통 원칙·아키텍처·보안·이관 절차가 바뀌면 `docs/intent.md` 또는 `docs/context.md`의 단일본만 수정하여 중복 불일치를 방지합니다.

@@ -1,0 +1,23 @@
+# 벌컥 (Bulkuk)
+
+타치노미 맥주집 **‘벌컥(Bulkuk)’**을 위한 통합 매장 관리 및 세무 자동화 PWA 플랫폼 레포지토리입니다.
+
+---
+
+## 문서 구조
+
+### 1. AI 코딩 에이전트 & 프로젝트 컨텍스트
+- [`AGENTS.md`](AGENTS.md) — AI 코딩 에이전트 규칙 단일 원본 (컨벤션, 명령어, 금지 사항, 문서 탐색 순서)
+- [`CLAUDE.md`](CLAUDE.md) — `AGENTS.md` 참조 진입 파일
+- [`docs/intent.md`](docs/intent.md) — 프로젝트 의도(Why), 매장 현장 특성, 이해관계자, 비협상 원칙
+- [`docs/context.md`](docs/context.md) — 시스템 아키텍처, 기술 스택, 2단계 환경 분리(`dev`/`prod`), 통합 RBAC/RLS, 보안, 소유권 이관 Runbook
+- [`docs/plan.md`](docs/plan.md) — 전체 마일스톤 로드맵 및 현재 마일스톤(M1) 단계별 실행 체크리스트
+
+### 2. 마일스톤별 기획 · 기술 명세 (Docs-as-Code)
+
+| 마일스톤 | 핵심 범위 | BRD | PRD | TRD |
+| :--- | :--- | :--- | :--- | :--- |
+| **M1** | 1차 선물 버전 — 카카오 로그인 + 6자리 초대 코드, GPS(30~50m) 출퇴근 체크, 일일 오픈·마감, 시프트 결재, 급여 스냅샷, 디스코드 관리자 관제실 알림 및 개발자 문의하기 | [M1 BRD](docs/milestones/m1/brd.md) | [M1 PRD](docs/milestones/m1/prd.md) | [M1 TRD](docs/milestones/m1/trd.md) |
+| **M2** | 일일 마감 고도화 — 매출 및 생맥주 케그·안주·부자재 재고 실사, 마감 디스코드 요약 확장 | [M2 BRD](docs/milestones/m2/brd.md) | [M2 PRD](docs/milestones/m2/prd.md) | [M2 TRD](docs/milestones/m2/trd.md) |
+| **M3** | 발주·매입 관리 — 안전재고 기반 반자동 발주 승인, 매입 단가 변동 알림, `#발주-매입` 발주봇 연동 | [M3 BRD](docs/milestones/m3/brd.md) | [M3 PRD](docs/milestones/m3/prd.md) | [M3 TRD](docs/milestones/m3/trd.md) |
+| **M4** | 경영 대시보드·세무 자동화 — 고정비 템플릿, 영수증 AI 인식(Gemini), 경영 손익/부가세 대시보드, 구글 시트 세무 브릿지, `#경영-세무` 세무봇(선택형 상주 AI 봇 연계) | [M4 BRD](docs/milestones/m4/brd.md) | [M4 PRD](docs/milestones/m4/prd.md) | [M4 TRD](docs/milestones/m4/trd.md) |
