@@ -23,20 +23,20 @@
 > 상세 요구사항은 [`milestones/m1/prd.md`](milestones/m1/prd.md), 스키마 및 API 계약은 [`milestones/m1/trd.md`](milestones/m1/trd.md)를 기준으로 구현한다.
 
 ### Phase 0. 프로젝트 부트스트랩 & 2단계 환경(`dev` / `prod`) 세팅
-- [ ] Next.js (App Router, TypeScript) + Tailwind CSS 프로젝트 초기화 및 다크 테마 토큰(`#0F1115`, `#1A1D24`, `#F59E0B`) 설정
-- [ ] 벌컥(Bulkuk) 전용 PWA 설정 (`public/manifest.json`, 아이콘, 다크 스플래시, 메타 태그)
-- [ ] Supabase CLI 초기화 (`supabase/config.toml`, `supabase/seed.sql`) 및 `dev` 프로젝트 연결(`supabase link`)
+- [ ] `frontend/`에 Next.js (App Router, TypeScript) + Tailwind CSS 프로젝트 초기화 및 다크 테마 토큰(`#0F1115`, `#1A1D24`, `#F59E0B`) 설정
+- [ ] 벌컥(Bulkuk) 전용 PWA 설정 (`frontend/public/manifest.json`, 아이콘, 다크 스플래시, 메타 태그)
+- [ ] `backend/`에 Supabase CLI 초기화 (`backend/supabase/config.toml`, `backend/supabase/seed.sql`) 및 `dev` 프로젝트 연결(`supabase --workdir backend link`)
 - [ ] Supabase 클라우드 `dev`(개발자 개인 조직) 및 `prod`(‘벌컥’ 전용 무료 조직) 프로젝트 생성 + Storage 비공개 버킷(`inquiry-screenshots`) 생성
 - [ ] 카카오 디벨로퍼스 앱 생성 → 개인 개발자 비즈 앱 전환(이메일 필수 동의) 및 Supabase Auth Kakao OAuth 연결
 - [ ] 디스코드 관리자 관제실 서버 생성 (`#근태-시프트`, `#오픈-마감`, `#개발자-문의` + `dev` 테스트 전용 채널 분리) 및 Webhook URL을 Supabase Secrets(`DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, 선택 `DISCORD_DEVELOPER_USER_ID`) 등록
-- [ ] Cloudflare Pages(또는 Vercel) `dev`/`main` 브랜치 연동 배포 설정
+- [ ] Cloudflare Pages(또는 Vercel) `dev`/`main` 브랜치 연동 배포 설정 (Root directory: `frontend`)
 - [ ] GitHub Actions 워크플로우 구성 (`deploy-dev.yml`, `deploy-prod.yml`, `daily-maintenance-sync.yml` 06:00 KST Keep-Alive)
 
-### Phase 1. M1 데이터베이스 스키마 & RLS (`supabase/migrations/`)
+### Phase 1. M1 데이터베이스 스키마 & RLS (`backend/supabase/migrations/`)
 - [ ] 초기 마이그레이션 작성: `stores`, `profiles`, `invite_codes`, `shifts`, `daily_operations`, `attendance_logs`(`operation_id` NULLABLE + `business_date`), `payroll_snapshots`, `support_inquiries`, PII 제외 공용 View(`v_store_members`)
 - [ ] 제약 조건 및 인덱스 검증 (`daily_operations`의 `(store_id, business_date)` Unique, `attendance_logs`의 `(store_id, business_date, profile_id)` Unique, `stores.allowed_radius_m` 30~50m 범위 등)
 - [ ] 전 테이블 RLS, 전용 RPC(`redeem_invite_code`, `request_shift_change`) 및 `inquiry-screenshots` Storage 정책 작성 (`OWNER`, `MANAGER`, `CREW`)
-- [ ] `dev` 테스트용 시드 데이터(`supabase/seed.sql`) 작성 및 `supabase db push` 반영·검증
+- [ ] `dev` 테스트용 시드 데이터(`backend/supabase/seed.sql`) 작성 및 `supabase --workdir backend db push` 반영·검증
 
 ### Phase 2. 인증 & 6자리 초대 코드 온보딩 (`M1-F1`)
 - [ ] 진입/온보딩 화면(`/auth`) 구현: 다크 스플래시 → [카카오로 3초 시작하기]

@@ -7,7 +7,7 @@
 
 ---
 
-## 1. M1 데이터베이스 스키마 (`supabase/migrations/`)
+## 1. M1 데이터베이스 스키마 (`backend/supabase/migrations/`)
 
 모든 시간 컬럼은 `timestamptz`를 사용하며, 매장 영업일 기준 타임존은 `Asia/Seoul` (KST)로 해석한다.
 
@@ -258,15 +258,15 @@
 ## 4. PWA · 프론트엔드 및 배치 인프라 명세
 
 ### 4.1 PWA 및 다크 모드 토큰
-* `public/manifest.json`: `name: "벌컥 (Bulkuk)"`, `short_name: "벌컥"`, `display: "standalone"`, `background_color: "#0F1115"`, `theme_color: "#0F1115"`.
+* `frontend/public/manifest.json`: `name: "벌컥 (Bulkuk)"`, `short_name: "벌컥"`, `display: "standalone"`, `background_color: "#0F1115"`, `theme_color: "#0F1115"`.
 * Tailwind 커스텀 토큰:
   * `bg-base: #0F1115`
   * `bg-surface: #1A1D24`
   * `accent-amber: #F59E0B`
 
 ### 4.2 GitHub Actions 워크플로우
-* `deploy-dev.yml` (`dev` 브랜치 푸시): `supabase db push` + `supabase functions deploy verify-attendance-gps notify-discord` (`dev` 프로젝트 대상).
-* `deploy-prod.yml` (`main` 브랜치 머지): `supabase db push` + `supabase functions deploy verify-attendance-gps notify-discord` (`prod` 프로젝트 대상).
+* `deploy-dev.yml` (`dev` 브랜치 푸시): `supabase --workdir backend db push` + `supabase --workdir backend functions deploy` (`dev` 프로젝트 대상 전체 Edge Function 배포 — M1: `verify-attendance-gps`, `notify-discord`).
+* `deploy-prod.yml` (`main` 브랜치 머지): `supabase --workdir backend db push` + `supabase --workdir backend functions deploy` (`prod` 프로젝트 대상 전체 Edge Function 배포).
 * `daily-maintenance-sync.yml` (`cron: '0 21 * * *'` UTC = **매일 06:00 KST**): M1에서는 Supabase `prod` 경량 Keep-Alive 쿼리 실행으로 7일 미사용 휴면 원천 방지 (M4에서 구글 시트 동기화 트리거 통합).
 
 ---

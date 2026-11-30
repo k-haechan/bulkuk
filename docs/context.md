@@ -83,23 +83,27 @@ bulkuk/
 │       ├── m2/                      # brd.md, prd.md, trd.md (매출·재고 실사)
 │       ├── m3/                      # brd.md, prd.md, trd.md (발주·매입 관리)
 │       └── m4/                      # brd.md, prd.md, trd.md (경영 대시보드·세무 자동화)
-├── src/
-│   ├── app/                         # Next.js App Router 페이지 및 레이아웃
-│   ├── components/                  # 도메인/공통 UI 컴포넌트
-│   └── lib/                         # Supabase 클라이언트, 비즈니스 로직, 유틸
-├── public/
-│   ├── manifest.json                # PWA 매니페스트
-│   ├── icon.png                     # 벌컥 브랜드 아이콘
-│   └── splash.png                   # 다크 스플래시 이미지
-├── supabase/
-│   ├── migrations/                  # 모든 스키마·RLS·View 변경 단일 원본 SQL
-│   ├── functions/
-│   │   ├── verify-attendance-gps/   # M1: GPS 거리 검증 및 출퇴근 체크
-│   │   ├── notify-discord/          # M1: 디스코드 채널별 Non-Blocking 발송 (Webhook -> Bot 어댑터)
-│   │   ├── parse-receipt-gemini/    # M4: 영수증 AI 파싱
-│   │   └── sync-tax-google-sheets/  # M4: 구글 시트 단방향 덮어쓰기 동기화
-│   ├── config.toml
-│   └── seed.sql
+├── frontend/                        # Next.js PWA 프론트엔드 (Cloudflare Pages Root directory)
+│   ├── src/
+│   │   ├── app/                     # Next.js App Router 페이지 및 레이아웃
+│   │   ├── components/              # 도메인/공통 UI 컴포넌트
+│   │   └── lib/                     # Supabase 클라이언트, 비즈니스 로직, 유틸
+│   ├── public/                      # PWA 정적 자산 (Next.js 규약 경로)
+│   │   ├── manifest.json            # PWA 매니페스트
+│   │   ├── icon.png                 # 벌컥 브랜드 아이콘
+│   │   └── splash.png               # 다크 스플래시 이미지
+│   ├── package.json
+│   └── next.config.ts
+├── backend/                         # Supabase 백엔드 (CLI --workdir backend 기준)
+│   └── supabase/
+│       ├── migrations/              # 모든 스키마·RLS·View 변경 단일 원본 SQL
+│       ├── functions/
+│       │   ├── verify-attendance-gps/   # M1: GPS 거리 검증 및 출퇴근 체크
+│       │   ├── notify-discord/          # M1: 디스코드 채널별 Non-Blocking 발송 (Webhook -> Bot 어댑터)
+│       │   ├── parse-receipt-gemini/    # M4: 영수증 AI 파싱
+│       │   └── sync-tax-google-sheets/  # M4: 구글 시트 단방향 덮어쓰기 동기화
+│       ├── config.toml
+│       └── seed.sql
 └── .github/
     └── workflows/
         ├── deploy-dev.yml
@@ -113,14 +117,14 @@ bulkuk/
 
 | 환경 | 실행 위치 | 소유 계정 | 용도 | 데이터 성격 |
 | :--- | :--- | :--- | :--- | :--- |
-| `dev` | Supabase 클라우드 프로젝트 | 개발자 개인 무료 계정 | 일상 스키마·RLS·Edge Function 개발(`npm run dev` 연동), 스마트폰 실기기 GPS(30~50m) 및 카카오 OAuth HTTPS 검증 | 테스트 데이터 (`supabase/seed.sql`) |
+| `dev` | Supabase 클라우드 프로젝트 | 개발자 개인 무료 계정 | 일상 스키마·RLS·Edge Function 개발(`npm --prefix frontend run dev` 연동), 스마트폰 실기기 GPS(30~50m) 및 카카오 OAuth HTTPS 검증 | 테스트 데이터 (`backend/supabase/seed.sql`) |
 | `prod` | Supabase 클라우드 프로젝트 | ‘벌컥(Bulkuk)’ 전용 무료 조직 (선물 시 친구 Owner) | 실제 매장 운영 서비스 | 실제 출퇴근·매출·재고·급여 데이터 |
 
 ### 스키마 버전 동기화 원칙
-* **단일 원본(Source of Truth):** 모든 테이블, 인덱스, RLS 정책, 집계 View 변경은 반드시 `supabase/migrations/*.sql` 파일로 작성해 Git에 커밋한다. (`dev` 대시보드에서 직접 수동 변경 금지)
+* **단일 원본(Source of Truth):** 모든 테이블, 인덱스, RLS 정책, 집계 View 변경은 반드시 `backend/supabase/migrations/*.sql` 파일로 작성해 Git에 커밋한다. (`dev` 대시보드에서 직접 수동 변경 금지)
 * **동기화 명령 흐름:**
-  1. 마이그레이션 SQL 작성: `supabase migration new <migration_name>` 후 SQL 작성
-  2. `dev` 반영 및 검증: `supabase db push` (또는 `dev` 브랜치 푸시 시 GitHub Actions 자동 `db push` 및 `functions deploy`)로 `dev` 프로젝트에 반영해 실기기 검증
+  1. 마이그레이션 SQL 작성: `supabase --workdir backend migration new <migration_name>` 후 SQL 작성
+  2. `dev` 반영 및 검증: `supabase --workdir backend db push` (또는 `dev` 브랜치 푸시 시 GitHub Actions 자동 `db push` 및 `functions deploy`)로 `dev` 프로젝트에 반영해 실기기 검증
   3. 운영 배포: `main` 브랜치 머지 시 GitHub Actions가 `prod` 프로젝트에 미적용 마이그레이션 및 Edge Function을 순차 반영
 * **스키마와 데이터 분리:** `db push`는 스키마 구조만 동기화하며 실제 운영 행 데이터는 복사하지 않는다.
 

@@ -8,7 +8,7 @@
 
 ## 1. M2 확장 데이터 모델 개요
 
-M2 테이블은 M1의 `stores` 및 `daily_operations`에 종속되도록 마이그레이션(`supabase/migrations/`)으로 확장한다.
+M2 테이블은 M1의 `stores` 및 `daily_operations`에 종속되도록 마이그레이션(`backend/supabase/migrations/`)으로 확장한다.
 
 * **`inventory_items`:**
   * 품목 마스터 (`store_id`, 카테고리: 생맥주 케그 / 안주 / 부자재, 품목명, 단위, 안전재고 기준, 최근 확정 매입 단가)

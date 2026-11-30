@@ -20,21 +20,21 @@
 
 ## 2. 기술 스택 및 표준 명령어
 
-- **Frontend:** Next.js (App Router, TypeScript), Tailwind CSS, PWA (`public/manifest.json`)
-- **Backend / DB:** Supabase (PostgreSQL, Auth + Kakao OAuth, Storage, Edge Functions)
-- **Hosting / CI:** Cloudflare Pages (대안: Vercel), GitHub Actions
+- **Frontend (`frontend/`):** Next.js (App Router, TypeScript), Tailwind CSS, PWA (`frontend/public/manifest.json`)
+- **Backend / DB (`backend/`):** Supabase (PostgreSQL, Auth + Kakao OAuth, Storage, Edge Functions — `backend/supabase/`)
+- **Hosting / CI:** Cloudflare Pages (Root directory: `frontend`, 대안: Vercel), GitHub Actions
 
 ```bash
-# 프론트엔드 (스캐폴딩 완료 후 사용)
-npm run dev          # Next.js 개발 서버 실행 (Supabase dev 연결)
-npm run build        # 프로덕션 빌드 검증
-npm run lint         # ESLint 검사
-npx tsc --noEmit     # TypeScript 타입 검사
+# 프론트엔드 (스캐폴딩 완료 후 frontend/ 기준 실행)
+npm --prefix frontend run dev           # Next.js 개발 서버 실행 (Supabase dev 연결)
+npm --prefix frontend run build         # 프로덕션 빌드 검증
+npm --prefix frontend run lint          # ESLint 검사
+npm --prefix frontend exec tsc -- --noEmit  # TypeScript 타입 검사
 
-# Supabase 개발 및 마이그레이션 (dev 프로젝트 연결 기준)
-supabase migration new <migration_name>  # 새 마이그레이션 SQL 파일 생성
-supabase db push                         # 미적용 마이그레이션을 연결된 dev DB에 반영
-supabase functions deploy <fn_name>      # Edge Function을 dev 프로젝트에 배포·검증
+# Supabase 개발 및 마이그레이션 (backend/ 워크디렉터리 · dev 프로젝트 연결 기준)
+supabase --workdir backend migration new <migration_name>  # 새 마이그레이션 SQL 파일 생성
+supabase --workdir backend db push                         # 미적용 마이그레이션을 연결된 dev DB에 반영
+supabase --workdir backend functions deploy <fn_name>      # Edge Function을 dev 프로젝트에 배포·검증
 ```
 
 ---
@@ -64,7 +64,7 @@ supabase functions deploy <fn_name>      # Edge Function을 dev 프로젝트에 
 ## 4. 절대 금지 사항 (No-Go Rules)
 
 1. **시크릿 커밋 금지:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_*`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY` 등 민감 키는 절대 Git에 커밋하지 않습니다.
-2. **스키마 수동 변경 금지:** Supabase 대시보드에서 테이블/RLS/View를 직접 수정하고 끝내지 않습니다. 모든 DB 변경은 반드시 `supabase/migrations/*.sql` 파일로 커밋합니다.
+2. **스키마 수동 변경 금지:** Supabase 대시보드에서 테이블/RLS/View를 직접 수정하고 끝내지 않습니다. 모든 DB 변경은 반드시 `backend/supabase/migrations/*.sql` 파일로 커밋합니다.
 3. **RLS 미적용 테이블 생성 금지:** 모든 도메인 테이블은 `ENABLE ROW LEVEL SECURITY` 및 역할·`store_id` 기반 정책을 함께 작성합니다.
 4. **제로 코스트 원칙 위반 금지:** 유료 플랜을 강제하는 외부 서비스(예: Firebase Spark 외 유료 전환 필요 서비스, 별도 유료 OCR 서버, 상시 유료 WebSocket 봇 호스팅)를 앱 본체 필수 의존성으로 도입하지 않습니다.
 5. **세무 법적 경계 및 외부 AI 에이전트 격리 위반 금지:**
