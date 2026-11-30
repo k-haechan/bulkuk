@@ -83,3 +83,4 @@ supabase functions deploy <fn_name>      # Edge Function을 dev 프로젝트에 
 - 기능·스키마·인프라 작업이 완료될 때마다 [`docs/plan.md`](docs/plan.md)의 체크리스트 상태를 갱신합니다.
 - 요구사항이나 스키마가 변경되면 코드만 수정하지 말고 해당 마일스톤의 `prd.md` 또는 `trd.md`를 함께 업데이트합니다.
 - 공통 원칙·아키텍처·보안·이관 절차가 바뀌면 `docs/intent.md` 또는 `docs/context.md`의 단일본만 수정하여 중복 불일치를 방지합니다.
+- 디스코드 이벤트 포맷·채널·권한 경계가 바뀌면 [`docs/bots/`](docs/bots/README.md)의 해당 봇 페르소나 문서도 함께 동기화합니다.

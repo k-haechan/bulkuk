@@ -77,6 +77,7 @@ bulkuk/
 │   ├── intent.md                    # 프로젝트 의도, 매장 특성, 이해관계자, 비협상 원칙
 │   ├── context.md                   # 시스템 아키텍처, 스택, 환경, 공통 RBAC/RLS/보안/이관 Runbook
 │   ├── plan.md                      # 전체 로드맵 및 현재 마일스톤 실행 체크리스트
+│   ├── bots/                        # 디스코드 채널별 독립 AI 봇 페르소나 & 복붙용 System Prompt
 │   └── milestones/
 │       ├── m1/                      # brd.md, prd.md, trd.md (1차 선물 버전)
 │       ├── m2/                      # brd.md, prd.md, trd.md (매출·재고 실사)
@@ -170,15 +171,15 @@ stores (매장 기준 좌표·허용 반경)
 
 ### 디스코드 관리자 관제실 채널 × 독립 Bot 매핑 (단일본)
 
-디스코드 서버는 **`OWNER` + `MANAGER` + `DEVELOPER` 전용 관리자 관제실**로 운영한다(`CREW` 미참여, 앱 전용). M1은 채널별 Webhook(`username`/`avatar_url` 페르소나 지정) + 공용 `notify-discord` 어댑터로 무서버·월 0원 알림을 제공하고, 추후 기능별 독립 Bot(Layer 1: HTTP Interactions 무서버 제어 + Layer 2: Orca Bot / OpenClaw 등 선택형 외부 상주 AI 에이전트)으로 확장한다.
+디스코드 서버는 **`OWNER` + `MANAGER` + `DEVELOPER` 전용 관리자 관제실**로 운영한다(`CREW` 미참여, 앱 전용). M1은 채널별 Webhook(`username`/`avatar_url` 페르소나 지정) + 공용 `notify-discord` 어댑터로 무서버·월 0원 알림을 제공하고, 추후 기능별 독립 Bot(Layer 1: HTTP Interactions 무서버 제어 + Layer 2: Orca Bot / OpenClaw 등 선택형 외부 상주 AI 에이전트)으로 확장한다. 봇별 상세 페르소나와 복붙용 System Prompt는 [`docs/bots/README.md`](bots/README.md)를 참조한다.
 
 | 채널 | 담당 페르소나 / 독립 Bot | 도입 | Layer 1 (앱 무서버 알림/제어) | Layer 2 (추후 상주 AI 봇 — 선택형 외부 레이어) | 열람 권한 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`#근태-시프트`** | `벌컥 근태봇` | M1 | 출근 체크, 퇴근 체크, 관리자 근태 보정(`ADJUSTED`), 시프트 대타·변경 요청, 시프트 결재 | 채널 히스토리 기반 주간 근태·보정 패턴 요약 | `OWNER`, `MANAGER` |
-| **`#오픈-마감`** | `벌컥 운영봇` | M1→M2 | 매장 오픈(전일 전달사항 확인), 일일 마감(출퇴근 확인·보정 건수 + 전달사항), *(M2: 매출·재고 실사 요약)* | 일일 인수인계 이력 검색 및 매출·재고 추이 요약 | `OWNER`, `MANAGER` |
-| **`#개발자-문의`** | `벌컥 서포트봇` | M1 | 앱 내 문의 접수 알림(`BUG`/`FEATURE`/`HOWTO`/`URGENT`), 자동 진단 메타·스크린샷 첨부, `URGENT` 시 개발자 멘션 | 문의 유형별 역할 분기 — `BUG`(코드 원인 분석 + GitHub Issue/PR 초안), `FEATURE`(로드맵 대조 + 백로그 Issue), `HOWTO`(`prd.md` 기반 즉시 답변 초안), `URGENT`(긴급 대응 체크리스트) | `OWNER`, `DEVELOPER` *(선택: `MANAGER`)* |
-| **`#발주-매입`** | `벌컥 발주봇` | M3 | 안전재고 미달 발주 초안, 발주 확정, 매입 단가 인상 배지 알림 *(추후 HTTP Interactions 버튼 확정)* | 도매처 단가 변동 추이 요약 및 발주 검토 보조 | `OWNER`, `MANAGER` |
-| **`#경영-세무`** | `벌컥 세무봇` | M4 | 월간 손익·부가세 브리핑, 영수증 등록/Gemini 429 폴백 알림, 구글 시트 동기화 결과 | 구글 시트 MCP(PII 제외) 기반 세무 점검·계정 분류 초안·월말 브리핑 대화 | **`OWNER` 단독 비공개** |
+| **`#근태-시프트`** | [`벌컥 근태봇`](bots/attendance-bot.md) | M1 | 출근 체크, 퇴근 체크, 관리자 근태 보정(`ADJUSTED`), 시프트 대타·변경 요청, 시프트 결재 | 채널 히스토리 기반 주간 근태·보정 패턴 요약 (`@멘션` 전용) | `OWNER`, `MANAGER` |
+| **`#오픈-마감`** | [`벌컥 운영봇`](bots/operations-bot.md) | M1→M2 | 매장 오픈(전일 전달사항 확인), 일일 마감(출퇴근 확인·보정 건수 + 전달사항), *(M2: 매출·재고 실사 요약)* | 일일 인수인계 이력 검색 및 매출·재고 추이 요약 (`@멘션` 전용) | `OWNER`, `MANAGER` |
+| **`#개발자-문의`** | [`벌컥 서포트봇`](bots/support-bot.md) | M1 | 앱 내 문의 접수 알림(`BUG`/`FEATURE`/`HOWTO`/`URGENT`), 자동 진단 메타·스크린샷 첨부, `URGENT` 시 개발자 멘션 | 문의 접수 시 자동 스레드 분기 — `BUG`(코드 원인 분석 + GitHub Issue/PR 초안), `FEATURE`(로드맵 대조 + 백로그 Issue), `HOWTO`(`prd.md` 기반 즉시 답변 초안), `URGENT`(긴급 대응 체크리스트) | `OWNER`, `DEVELOPER` *(선택: `MANAGER`)* |
+| **`#발주-매입`** | [`벌컥 발주봇`](bots/order-bot.md) | M3 | 안전재고 미달 발주 초안, 발주 확정, 매입 단가 인상 배지 알림 *(추후 HTTP Interactions 버튼 확정)* | 도매처 단가 변동 추이 요약 및 발주 검토 보조 (`@멘션` 전용) | `OWNER`, `MANAGER` |
+| **`#경영-세무`** | [`벌컥 세무봇`](bots/tax-bot.md) | M4 | 월간 손익·부가세 브리핑, 영수증 등록/Gemini 429 폴백 알림, 구글 시트 동기화 결과 | 구글 시트 MCP(PII 제외) 기반 세무 점검·계정 분류 초안·월말 브리핑 대화 (`@멘션` 전용) | **`OWNER` 단독 비공개** |
 
 ---
 
