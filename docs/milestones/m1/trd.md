@@ -52,10 +52,20 @@
 | `profile_id` | `uuid` | PK, NOT NULL | 대상 프로필 ID |
 | `store_id` | `uuid` | NOT NULL | 소속 매장 (`(profile_id, store_id)` 복합 FK → `profiles(id, store_id) ON DELETE CASCADE`) |
 | `hourly_wage` | `integer` | NOT NULL, DEFAULT `0`, CHECK (`hourly_wage >= 0`) | 시급 (원) |
-| `pay_rules` | `jsonb` | NOT NULL, DEFAULT `'{}'::jsonb` | 휴게시간·야간수당·주휴수당 적용 옵션 |
+| `pay_rules` | `jsonb` | NOT NULL, DEFAULT `'{"break_policy":"STATUTORY","night_allowance_enabled":false,"weekly_holiday_pay_enabled":true,"rounding_unit":10}'::jsonb` | 급여 규칙 (아래 JSON 계약 준수) |
 | `phone` | `text` | NULLABLE | 연락처 (PII — 디스코드·집계 View 제외 대상) |
 | `bank_account` | `text` | NULLABLE | 급여 계좌번호 (PII — 디스코드·집계 View 제외 대상) |
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
+
+* **`pay_rules` JSON 계약 (5인 미만 소규모 매장 현실 반영):**
+  ```ts
+  export interface EmployeePayRules {
+    break_policy: "STATUTORY" | "NONE";       // STATUTORY: 4시간 이상 30분 / 8시간 이상 60분 공제
+    night_allowance_enabled: boolean;          // 기본 false (상시 5인 미만 사업장 선택 옵션, 활성 시 22:00~06:00 KST 0.5배 가산)
+    weekly_holiday_pay_enabled: boolean;       // 기본 true (주 15시간 이상 개근 시 월~일 주차 종료일 기준 귀속)
+    rounding_unit: 1 | 10;                     // 기본 10 (원 단위 절사 기준)
+  }
+  ```
 
 #### `invite_codes` — 6자리 1회용 초대 코드
 | 컬럼 | 타입 | 제약 / 기본값 | 설명 |
@@ -66,21 +76,26 @@
 | `code` | `char(6)` | UNIQUE, NOT NULL | 고유 6자리 코드 (대문자 영숫자 혼동 문자 제외 권장) |
 | `expires_at` | `timestamptz` | NOT NULL | 만료 시각 |
 | `used_at` | `timestamptz` | NULLABLE | 사용 완료 시각 (1회 사용 제한) |
-| `created_by` | `uuid` | FK → `profiles(id)`, NOT NULL | 발급자 (`OWNER`) |
+| `created_by` | `uuid` | FK → `profiles(id)`, NULLABLE | 발급자 (`OWNER`, Day-0 선물 부트스트랩 코드는 `NULL` 허용) |
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성 시각 |
 
-#### `shifts` — 근무 예정 스케줄 및 대타/변경 결재
+#### `shifts` — 근무표 및 대타/근무 변경 결재
 | 컬럼 | 타입 | 제약 / 기본값 | 설명 |
 | :--- | :--- | :--- | :--- |
-| `id` | `uuid` | PK, `gen_random_uuid()` | 시프트 ID |
+| `id` | `uuid` | PK, `gen_random_uuid()` | 근무 일정 ID |
 | `store_id` | `uuid` | FK → `stores(id)`, NOT NULL | 소속 매장 |
-| `profile_id` | `uuid` | FK → `profiles(id)`, NOT NULL | 배정 직원 |
+| `profile_id` | `uuid` | FK → `profiles(id)`, NOT NULL | 현재 배정 직원 (대타 승인 시 대타 직원으로 갱신) |
+| `original_profile_id` | `uuid` | FK → `profiles(id)`, NULLABLE | 대타 승인 전 원래 배정 직원 (감사 이력 보존) |
 | `business_date` | `date` | NOT NULL | 근무 예정 영업일 |
 | `scheduled_start_at` | `timestamptz` | NOT NULL | 예정 출근 시각 |
 | `scheduled_end_at` | `timestamptz` | NOT NULL | 예정 퇴근 시각 (자정 경과 허용) |
-| `is_open_shift` | `boolean` | NOT NULL, DEFAULT `false` | 당일 오픈 담당 시프트 여부 |
+| `is_open_shift` | `boolean` | NOT NULL, DEFAULT `false` | 당일 오픈 담당 배정 여부 |
+| `is_absent` | `boolean` | NOT NULL, DEFAULT `false` | 일일 마감 시 미근무(결근/취소) 확정 여부 |
+| `absent_note` | `text` | NULLABLE | 미근무 처리 사유 |
 | `request_status` | `shift_request_status` | NOT NULL, DEFAULT `'NONE'` | 변경/대타 결재 상태 |
 | `requested_substitute_id` | `uuid` | FK → `profiles(id)`, NULLABLE | 요청 대타 직원 |
+| `requested_start_at` | `timestamptz` | NULLABLE | 시간 변경 요청 시 희망 시작 시각 |
+| `requested_end_at` | `timestamptz` | NULLABLE | 시간 변경 요청 시 희망 종료 시각 |
 | `request_note` | `text` | NULLABLE | 변경/대타 사유 |
 | `reviewed_by` | `uuid` | FK → `profiles(id)`, NULLABLE | 결재자 (`OWNER`/`MANAGER`) |
 | `reviewed_at` | `timestamptz` | NULLABLE | 결재 시각 |
@@ -123,7 +138,7 @@
 | `adjustment_reason` | `text` | NULLABLE | 보정 사유 (감사 로그) |
 
 * **유니크 제약:** `UNIQUE (store_id, business_date, profile_id)` (1영업일 1인 1레코드 기본; 분할 근무 필요 시 추후 확장)
-* **오픈 전 출근 연결(Backfill):** 매니저·오픈 크루가 출근 체크를 먼저 완료한 뒤 매장 오픈을 실행하면, `open_store` DB 트랜잭션이 동일 `store_id`·`business_date`의 `operation_id IS NULL` 근태 행을 새 `daily_operations.id`에 자동 연결한다.
+* **오픈 전 출근 연결(Backfill):** 매니저·오픈 담당 크루가 출근 체크를 먼저 완료한 뒤 매장 오픈을 실행하면, `open_store` DB 트랜잭션이 동일 `store_id`·`business_date`의 `operation_id IS NULL` 근태 행을 새 `daily_operations.id`에 자동 연결한다.
 
 #### `payroll_snapshots` — 월별 확정 급여 불변 스냅샷
 | 컬럼 | 타입 | 제약 / 기본값 | 설명 |
@@ -142,6 +157,7 @@
 | `confirmed_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 확정 시각 |
 
 * **불변성 보장:** `UNIQUE (store_id, profile_id, year_month)` 적용 + RLS에서 `UPDATE` / `DELETE` 정책을 일절 부여하지 않아 DB 레벨 불변성 강제.
+* **집계 기준:** `confirm_payroll`은 `daily_operations.status = 'CLOSED'`로 마감 완료되고 `clock_in_at IS NOT NULL AND clock_out_at IS NOT NULL`인 확정 근태만 집계한다.
 
 #### `support_inquiries` — 앱 내 개발자 문의 및 처리 상태
 | 컬럼 | 타입 | 제약 / 기본값 | 설명 |
@@ -161,14 +177,24 @@
 
 ### 1.3 Supabase Storage 버킷 (`inquiry-screenshots`)
 * **성격:** 비공개(Private) 버킷, 허용 MIME(`image/jpeg`, `image/png`, `image/webp`), 최대 파일 크기 **5MB**.
-* **클라이언트 전처리:** 업로드 전 프론트엔드에서 최대 폭 `1280px` 수준으로 리사이즈·압축하여 무료 티어 스토리지(1GB) 사용량을 최소화한다.
-* **경로 규칙 및 접근 정책:** `{store_id}/{reporter_id}/{inquiry_id}.{ext}` 경로로 저장하며, 본인(`CREW`/`MANAGER`) 및 소속 매장 `OWNER`만 서명 URL(Signed URL)로 열람 가능.
+* **업로드 경로 (Server Action 1MB 바디 제한 회피):** 프론트엔드에서 최대 폭 `1280px`로 리사이즈·압축한 뒤 **클라이언트에서 Supabase Storage로 직접 업로드**하고, `createSupportInquiry` Server Action에는 `screenshot_path` 문자열만 전달한다.
+* **경로 규칙 및 Storage RLS 정책:** `{store_id}/{reporter_id}/{inquiry_id}.{ext}` 경로로 저장하며, `storage.objects` 정책으로 `(storage.foldername(name))[1] = current_store_id()::text` 및 업로드는 본인 폴더(`(storage.foldername(name))[2] = current_profile_id()::text`)만 허용한다. 열람은 본인(`CREW`/`MANAGER`) 및 소속 매장 `OWNER`가 앱 상세 화면(`/support/<id>`) 진입 시 발급되는 신선한 단기 Signed URL로 수행한다.
 
 ---
 
-## 2. M1 PostgreSQL RLS 정책 요약
+## 2. M1 PostgreSQL RLS 정책 및 헬퍼 보안
 
-공통 RLS 원칙([`context.md` 7절](../../context.md#7-공통-보안--rls--시크릿-관리))에 따라 모든 M1 테이블에 RLS를 활성화하고 헬퍼 함수(`current_profile_id()`, `current_store_id()`, `current_user_role()`)로 정책을 일관되게 작성한다.
+공통 RLS 원칙([`context.md` 7절](../../context.md#7-공통-보안--rls--시크릿-관리))에 따라 모든 M1 테이블에 RLS를 활성화한다.
+
+### 2.1 RLS 헬퍼 함수 및 `SECURITY DEFINER` 가드
+* `current_profile_id()`, `current_store_id()`, `current_user_role()`은 `profiles` RLS 평가 시 무한 재귀(`42P17`)를 방지하고 search_path 하이재킹과 퇴사자 접근을 막기 위해 반드시 아래와 같이 선언한다:
+  * **`SECURITY DEFINER STABLE SET search_path = public`**
+  * 내부 조회 조건: **`WHERE auth_user_id = auth.uid() AND is_active = true`**
+  * 실행 권한: `REVOKE ALL ON FUNCTION ... FROM PUBLIC; GRANT EXECUTE ON FUNCTION ... TO authenticated;`
+* 모든 `SECURITY DEFINER` RPC(`redeem_invite_code`, `request_shift_change`, `review_shift` 등) 역시 `SET search_path = public` 및 `REVOKE EXECUTE FROM anon`을 강제한다.
+* **퇴사자(`is_active = false`) 완전 차단:** 헬퍼 함수가 `NULL`을 반환하므로 과거 급여 명세를 포함한 모든 테이블 RLS가 즉시 차단되며, Next.js 세션 가드에서도 `/auth/inactive`로 리다이렉트한다.
+
+### 2.2 테이블별 RLS 매트릭스
 
 | 테이블 | `OWNER` | `MANAGER` | `CREW` |
 | :--- | :--- | :--- | :--- |
@@ -176,8 +202,8 @@
 | `profiles` | 소속 매장 전체 CRUD | 소속 매장 SELECT (이름·역할·재직여부만, PII 0%) | 소속 매장 SELECT (이름·역할·재직여부만, PII 0%) |
 | `employee_pay_profiles` | 소속 매장 전체 CRUD | **본인 행만 SELECT** (타인 시급·계좌·연락처 차단) | **본인 행만 SELECT** (타인 시급·계좌·연락처 차단) |
 | `invite_codes` | 소속 매장 CRUD | 접근 불가 | 코드 검증·바인딩은 `redeem_invite_code` RPC 경유 |
-| `shifts` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(결재) | 본인 행 SELECT (직접 UPDATE 금지 — 전용 `request_shift_change` RPC만 허용) |
-| `daily_operations` | 소속 매장 전체 CRUD | 소속 매장 SELECT (오픈·마감 쓰기는 Next.js 서버 경유) | 당일 `is_open_shift = true`인 경우 직전 마감 `closing_handover_memo` SELECT 허용 (오픈 쓰기는 Next.js 서버 경유) |
+| `shifts` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(결재·미근무 처리) | 본인 행 SELECT (직접 UPDATE 금지 — 전용 `request_shift_change` RPC만 허용) |
+| `daily_operations` | 소속 매장 전체 CRUD | 소속 매장 SELECT (오픈·마감 쓰기는 Next.js 서버 경유) | 당일 `is_open_shift = true`(오픈 담당)인 경우 직전 마감 `closing_handover_memo` 및 당일 `OPENED` 상태 SELECT 허용 (오픈 쓰기는 Next.js 서버 경유) |
 | `attendance_logs` | 소속 매장 SELECT (보정은 Next.js 서버 경유) | 소속 매장 SELECT (보정은 Next.js 서버 경유) | 본인 행 SELECT (출퇴근 체크 쓰기는 `/api/attendance/verify-gps`에서 Service Role로 수행) |
 | `payroll_snapshots` | 소속 매장 SELECT / INSERT (UPDATE·DELETE 불가) | 본인 행 SELECT | 본인 행 SELECT |
 | `support_inquiries` | 소속 매장 SELECT / INSERT / UPDATE(상태·답변 메모) | 본인 행 SELECT / INSERT | 본인 행 SELECT / INSERT |
@@ -188,11 +214,11 @@
 
 ## 3. Next.js App Router 서버 인터페이스 및 내부 모듈 명세
 
-모든 서버 비즈니스 로직은 **Next.js App Router 단일 TypeScript 런타임(`frontend/src/`)**으로 통합하며, 별도 Deno Edge Function을 두지 않는다. 모든 요청은 `@supabase/ssr` 서버 클라이언트로 인증 세션(`supabase.auth.getUser()`)과 `profiles` 역할·`store_id`를 검증한다.
+모든 서버 비즈니스 로직은 **Next.js App Router 단일 TypeScript 런타임(`frontend/src/`)**으로 통합하며, 별도 Deno Edge Function을 두지 않는다. 모든 요청은 `@supabase/ssr` 서버 클라이언트로 인증 세션(`supabase.auth.getUser()`)과 재직 중인 `profiles`(`is_active = true`)의 역할·`store_id`를 검증한다.
 
 ### 3.1 `POST /api/attendance/verify-gps` (Next.js Route Handler)
 * **목적:** 클라이언트 좌표 조작 및 시계 변조를 방지하고 서버 기준 Haversine 거리 검증 및 출퇴근/오픈 위치 검증 수행.
-* **인증:** `@supabase/ssr` 쿠키 세션 검증 (`auth.getUser()` 실패 시 `401`).
+* **인증:** `@supabase/ssr` 쿠키 세션 검증 (`auth.getUser()` 실패 시 `401`, `is_active = false` 시 `403 INACTIVE_PROFILE`).
 * **Request JSON:**
   ```json
   {
@@ -202,12 +228,19 @@
     "accuracy": 18.5
   }
   ```
-* **검증 및 처리 로직:**
-  1. 인증 사용자 `profiles` 및 소속 `stores` 조회.
+* **검증 및 상태 전이 가드:**
+  1. 인증 사용자 재직 `profiles` 및 소속 `stores` 조회.
   2. Haversine 공식으로 매장 기준 좌표와의 거리(`distance_m`) 산출.
   3. `distance_m > stores.allowed_radius_m`이면 `403` + `{ "ok": false, "code": "OUT_OF_RADIUS", "distance_m": 78.4, "allowed_radius_m": 40 }` 반환.
-  4. `CLOCK_IN` / `CLOCK_OUT`: 현재 `status = 'OPENED'` 영업일이 있으면 해당 `operation_id`·`business_date`에 귀속하고, 오픈 전 출근 체크인 경우 `operation_id = NULL`, `business_date = (now() AT TIME ZONE 'Asia/Seoul')::date`로 서버 시각 `now()`와 함께 Service Role 클라이언트로 `attendance_logs`에 기록 후 `200` 반환. 커밋 성공 후 Next.js `after()` 내부에서 `notifyDiscord("ATTENDANCE_SHIFT", ...)`를 비동기 호출해 `#근태-시프트`에 알림 발송.
-  5. `VERIFY_OPEN`: `OWNER`의 출근 체크 없는 오픈 위치 검증 등에 활용.
+  4. **`CLOCK_IN` 가드:**
+     * 현재 `status = 'OPENED'` 영업일이 있고 `(now() - opened_at) > interval '18 hours'`이면 전일 마감 누락으로 간주해 `409 PREV_OPERATION_UNCLOSED` 반환(어제 영업일에 오귀속 방지).
+     * 귀속 대상 `business_date`에 이미 출근 기록(`clock_in_at IS NOT NULL`)이 있으면 `409 ALREADY_CLOCKED_IN` 반환.
+     * 통과 시 `OPENED` 영업일(또는 오픈 전이면 `operation_id = NULL`, `business_date = (now() AT TIME ZONE 'Asia/Seoul')::date`)에 서버 `now()`로 기록.
+  5. **`CLOCK_OUT` 가드:**
+     * 본인 소속 매장의 미퇴근 활성 행(`clock_in_at IS NOT NULL AND clock_out_at IS NULL`)을 조회(자정 경과 포함). 없으면 `409 NOT_CLOCKED_IN` 반환.
+     * 통과 시 해당 행에 서버 `now()`로 `clock_out_at`·좌표·거리 업데이트.
+  6. 커밋 성공 후 Next.js `after()` 내부에서 `notifyDiscord("ATTENDANCE_SHIFT", ...)`를 비동기 호출해 `#출퇴근-근무표`에 알림 발송 후 `200` 반환.
+  7. **`VERIFY_OPEN`:** `OWNER`의 출근 체크 없는 오픈 위치 검증 등에 활용.
 
 ### 3.2 `frontend/src/lib/discord/notify.ts` (서버 전용 내부 디스코드 발송 모듈)
 * **목적:** 공개 HTTP 엔드포인트를 만들지 않고 Next.js 서버 내부에서만 호출되는 공용 발송 함수 `notifyDiscord(channel, payload)`를 제공해, 클라이언트 위조 알림 호출을 원천 차단한다.
@@ -215,7 +248,7 @@
 * **함수 계약:**
   ```ts
   export type DiscordChannelKey =
-    | "ATTENDANCE_SHIFT"   // #근태-시프트 (벌컥 근태봇)
+    | "ATTENDANCE_SHIFT"   // #출퇴근-근무표 (벌컥 근태봇)
     | "OPERATIONS"         // #오픈-마감 (벌컥 운영봇)
     | "DEVELOPER_SUPPORT"  // #개발자-문의 (벌컥 서포트봇)
     | "PURCHASE_ORDERS"    // #발주-매입 (벌컥 발주봇, M3)
@@ -229,7 +262,7 @@
 * **M1 전송 구현:**
   * Cloudflare 런타임 Secrets: `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, 선택 `DISCORD_DEVELOPER_USER_ID` (`dev`는 테스트 채널, `prod`는 실제 매장 관제실 채널 분리).
   * 요청 페이로드에 채널별 `username`(`벌컥 근태봇` / `벌컥 운영봇` / `벌컥 서포트봇`), `avatar_url`, 구조화된 `embeds[]`를 담아 Discord Webhook API로 `POST` 전송한다. 추후 M3~M4에서 Bot REST API로 교체할 때도 호출부 수정 없이 이 단일 내부 모듈만 교체한다.
-  * `INQUIRY_CREATED` 발송 시 `category === "URGENT"`이고 `DISCORD_DEVELOPER_USER_ID`가 설정되어 있으면 `content`에 `<@DISCORD_DEVELOPER_USER_ID>` 멘션을 포함한다. 스크린샷이 있는 경우 단기 Signed URL 또는 앱 내 상세 확인 링크를 Embed에 첨부한다.
+  * `INQUIRY_CREATED` 발송 시 `category === "URGENT"`이고 `DISCORD_DEVELOPER_USER_ID`가 설정되어 있으면 `content`에 `<@DISCORD_DEVELOPER_USER_ID>` 멘션을 포함한다. 스크린샷이 첨부된 경우 만료되는 Signed URL 대신 **앱 내 상세 확인 링크(`https://<app-domain>/support/<inquiry_id>`)**를 Embed에 포함한다.
 * **장애 격리 (Non-Blocking):**
   * 호출부에서는 반드시 Next.js `after(() => notifyDiscord(...))` (Cloudflare Workers `ctx.waitUntil` 자동 연동)로 실행해 응답 지연과 조기 종료를 모두 방지한다.
   * `AbortController` 기반 **최대 3초 타임아웃** 적용. HTTP 429 · 5xx · 네트워크 오류 시 예외를 전파하지 않고 구조화된 오류 로그만 남긴 뒤 정상 종료한다.
@@ -240,15 +273,16 @@
 
 | Server Action (`frontend/src/app/actions/`) | 권한 검증 | 핵심 트랜잭션 처리 (서버 `now()` 기준) | 후속 비동기 알림 (`after`) |
 | :--- | :--- | :--- | :--- |
-| `redeemInviteCode` | 로그인 완료(`auth.uid()` 존재) | `redeem_invite_code` RPC(`SECURITY DEFINER`): `used_at IS NULL AND expires_at > now()` 검증 → `profiles.auth_user_id = auth.uid()` + `invite_codes.used_at = now()` 원자적 갱신 | *(없음)* |
+| `redeemInviteCode` | 로그인 완료(`auth.uid()` 존재) | `redeem_invite_code` RPC(`SECURITY DEFINER`): `used_at IS NULL AND expires_at > now()` 검증 → `profiles.auth_user_id = auth.uid()` + `invite_codes.used_at = now()` 원자적 갱신 (Day-0 `OWNER` 선물 코드 포함) | *(없음)* |
 | `createStaffProfile` | `OWNER` | `create_staff_profile` RPC: `profiles` + `employee_pay_profiles` + `invite_codes` 원자적 생성 (소속 `store_id` 강제) | *(없음)* |
-| `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 `CREW` | `open_store` RPC: 전일 미마감 차단 → `daily_operations` 생성(`OPENED`, `opened_at`, `prev_handover_confirmed_at`) → 동일 `business_date`의 미연결 `attendance_logs.operation_id` 자동 backfill | `STORE_OPENED` (`#오픈-마감`) |
-| `adjustAttendance` | `OWNER`, `MANAGER` | `attendance_logs` 보정(`status = 'ADJUSTED'`, `adjusted_by`, `adjusted_at = now()`, `adjustment_reason`) | `ATTENDANCE_ADJUSTED` (`#근태-시프트`) |
-| `closeStore` | `OWNER`, `MANAGER` | 미체크 근태 0건 검증 → `attendance_confirmed_at`·`closing_handover_memo`·`closed_by`·`closed_at = now()` 저장 및 `CLOSED` 종결 | `STORE_CLOSED` (`#오픈-마감`) |
-| `requestShiftChange` | 본인 `CREW` / `MANAGER` | `request_shift_change` RPC(`SECURITY DEFINER`): `request_status = 'PENDING'`, `requested_substitute_id`, `request_note` 허용 컬럼만 제한 수정 | `SHIFT_REQUESTED` (`#근태-시프트`) |
-| `reviewShift` | `OWNER`, `MANAGER` | `request_status` (`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 | `SHIFT_REVIEWED` (`#근태-시프트`) |
-| `confirmPayroll` | `OWNER` | `confirm_payroll` RPC: `employee_pay_profiles` + 확정 출퇴근 기준 불변 `payroll_snapshots` 일괄 INSERT (`confirmed_at = now()`) | *(급여 PII 보호 — 디스코드 미발송)* |
-| `createSupportInquiry` | `OWNER`, `MANAGER`, `CREW` | `support_inquiries` INSERT(`status = 'OPEN'`, `device_context` 비식별 검증) | `INQUIRY_CREATED` (`#개발자-문의`) |
+| `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 담당 `CREW` | `open_store` RPC: 전일 미마감 차단 → `daily_operations` 생성(`OPENED`, `opened_at`, `prev_handover_confirmed_at`) → 동일 `business_date`의 미연결 `attendance_logs.operation_id` 자동 backfill | `STORE_OPENED` (`#오픈-마감`) |
+| `adjustAttendance` | `OWNER`, `MANAGER` | `attendance_logs` 보정(`status = 'ADJUSTED'`, `adjusted_by`, `adjusted_at = now()`, `adjustment_reason`) | `ATTENDANCE_ADJUSTED` (`#출퇴근-근무표`) |
+| `markShiftAbsent` | `OWNER`, `MANAGER` | 당일 미출근 근무 예정자 `shifts.is_absent = true`, `absent_note` 기록 (급여 미반영, 마감 데드락 방지) | *(없음)* |
+| `closeStore` | `OWNER`, `MANAGER` | 퇴근 미체크 0건 & 미해소 근무 예정자(`OWNER`·`is_absent` 제외) 0건 검증 → `attendance_confirmed_at`·`closing_handover_memo`·`closed_by`·`closed_at = now()` 저장 및 `CLOSED` 종결 | `STORE_CLOSED` (`#오픈-마감`) |
+| `requestShiftChange` | 본인 `CREW` / `MANAGER` | `request_shift_change` RPC(`SECURITY DEFINER`): `request_status = 'PENDING'`, `requested_substitute_id`, `requested_start_at`, `requested_end_at`, `request_note` 허용 컬럼만 제한 수정 | `SHIFT_REQUESTED` (`#출퇴근-근무표`) |
+| `reviewShift` | `OWNER`, `MANAGER` | `review_shift` RPC: `request_status`(`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 + `APPROVED` 시 대타(`original_profile_id` 보존 후 `profile_id` 갱신) 및 변경 시각(`scheduled_start_at`/`scheduled_end_at`) 원자 반영 | `SHIFT_REVIEWED` (`#출퇴근-근무표`) |
+| `confirmPayroll` | `OWNER` | `confirm_payroll` RPC: `CLOSED` 영업일 확정 근태 + `employee_pay_profiles.pay_rules` 기준 불변 `payroll_snapshots` 일괄 INSERT (`confirmed_at = now()`) | *(급여 PII 보호 — 디스코드 미발송)* |
+| `createSupportInquiry` | `OWNER`, `MANAGER`, `CREW` | `support_inquiries` INSERT(`status = 'OPEN'`, `screenshot_path` 경로 소유권 검증, `device_context` 비식별 검증) | `INQUIRY_CREATED` (`#개발자-문의`) |
 
 ### 3.4 `POST /api/cron/daily-sync` (정기 배치 · Keep-Alive Route Handler)
 * **인증:** 요청 헤더 `X-Cron-Secret`과 Cloudflare 런타임 시크릿 `CRON_SECRET`을 상수 시간 비교(timing-safe compare) 검증 (`401` 차단).
@@ -260,13 +294,14 @@
 
 ### 4.1 PWA 및 다크 모드 토큰
 * `frontend/public/manifest.json`: `name: "벌컥 (Bulkuk)"`, `short_name: "벌컥"`, `display: "standalone"`, `background_color: "#0F1115"`, `theme_color: "#0F1115"`.
+* 브랜드 로고 자산: `frontend/public/brand/` 내 다크 모드 대응 SVG 자산 활용.
 * Tailwind 커스텀 토큰:
   * `bg-base: #0F1115`
   * `bg-surface: #1A1D24`
   * `accent-amber: #F59E0B`
 
 ### 4.2 배포 및 GitHub Actions 워크플로우
-* **앱·서버 호스팅 (Cloudflare Workers/Pages + `@opennextjs/cloudflare`):** `dev` 브랜치 푸시 시 Preview/Dev 환경, `main` 브랜치 머지 시 Prod 환경 자동 배포(상업 이용 무료 허용).
+* **앱·서버 호스팅 (Cloudflare Workers/Pages + `@opennextjs/cloudflare`):** `wrangler.jsonc`에 `compatibility_flags: ["nodejs_compat"]`를 필수 설정한다. `dev` 브랜치 푸시 시 Preview/Dev 환경, `main` 브랜치 머지 시 Prod 환경 자동 배포(상업 이용 무료 허용).
 * `deploy-dev.yml` (`dev` 브랜치 푸시): `supabase --workdir backend db push` (`dev` 프로젝트 대상 DB 마이그레이션 동기화).
 * `deploy-prod.yml` (`main` 브랜치 머지): `supabase --workdir backend db push` (`prod` 프로젝트 대상 DB 마이그레이션 동기화).
 * `daily-maintenance-sync.yml` (`cron: '0 21 * * *'` UTC = **매일 06:00 KST**): `POST https://<prod-domain>/api/cron/daily-sync` (`X-Cron-Secret` 헤더 포함) 호출로 Supabase `prod` 7일 휴면 원천 방지.
@@ -276,7 +311,7 @@
 ## 5. M1 비기능 요구사항 (NFR)
 
 * **응답 시간:** `/api/attendance/verify-gps` 및 오픈·마감 저장 Server Action 응답 **1.5초 이내** (디스코드 알림은 `after()` 비동기 처리로 핵심 응답 시간에 영향 없음).
-* **외부 알림 장애 격리:** `notifyDiscord` 타임아웃 3초 제한, 실패 시 핵심 업무 저장 성공률 100% 보장.
+* **외부 알림 장애 격리:** `notifyDiscord` 타임아웃 3초 제한, 실패 시 핵심 업무 저장 성공률 100% 보장 (Cloudflare `dev` 실배포에서 `after()` 완료 동작 실검증 필수).
 * **정확성·감사 추적:**
   * 출퇴근·오픈·마감 시각은 100% 서버 타임스탬프 기준.
   * 관리자 근태 보정 시 `status = 'ADJUSTED'`, `adjusted_by`, `adjusted_at`, `adjustment_reason` 필수 기록.

@@ -17,12 +17,12 @@
 
 | 마일스톤 | 핵심 범위 | BRD | PRD | TRD |
 | :--- | :--- | :--- | :--- | :--- |
-| **M1** | 1차 선물 버전 — 카카오 로그인 + 6자리 초대 코드, GPS(30~50m) 출퇴근 체크, 일일 오픈·마감, 시프트 결재, 급여 스냅샷, 디스코드 관리자 관제실 알림 및 개발자 문의하기 | [M1 BRD](docs/milestones/m1/brd.md) | [M1 PRD](docs/milestones/m1/prd.md) | [M1 TRD](docs/milestones/m1/trd.md) |
+| **M1** | 1차 선물 버전 — 카카오 로그인 + 6자리 초대 코드, GPS(30~50m) 출퇴근 체크, 일일 오픈·마감, 근무표·대타 결재, 급여 스냅샷, 디스코드 관리자 관제실 알림 및 개발자 문의하기 | [M1 BRD](docs/milestones/m1/brd.md) | [M1 PRD](docs/milestones/m1/prd.md) | [M1 TRD](docs/milestones/m1/trd.md) |
 | **M2** | 일일 마감 고도화 — 매출 및 생맥주 케그·안주·부자재 재고 실사, 마감 디스코드 요약 확장 | [M2 BRD](docs/milestones/m2/brd.md) | [M2 PRD](docs/milestones/m2/prd.md) | [M2 TRD](docs/milestones/m2/trd.md) |
 | **M3** | 발주·매입 관리 — 안전재고 기반 반자동 발주 승인, 매입 단가 변동 알림, `#발주-매입` 발주봇 연동 | [M3 BRD](docs/milestones/m3/brd.md) | [M3 PRD](docs/milestones/m3/prd.md) | [M3 TRD](docs/milestones/m3/trd.md) |
 | **M4** | 경영 대시보드·세무 자동화 — 고정비 템플릿, 영수증 AI 인식(Gemini), 경영 손익/부가세 대시보드, 구글 시트 세무 브릿지, `#경영-세무` 세무봇(선택형 상주 AI 봇 연계) | [M4 BRD](docs/milestones/m4/brd.md) | [M4 PRD](docs/milestones/m4/prd.md) | [M4 TRD](docs/milestones/m4/trd.md) |
 
 ### 3. 디스코드 채널별 독립 봇 페르소나 & M1.5 Bot Add-on (`docs/bots/`)
 - [`docs/bots/README.md`](docs/bots/README.md) — 5채널×봇 매핑 단일본, M1.5 경량 CQRS 읽기 API(`/api/bot-query` · 정규화 `v_bot_*` Views) 명세 및 Orca Bot / OpenClaw 세팅 가이드
-- M1.5 상세: [벌컥 서포트봇](docs/bots/support-bot.md) (`#개발자-문의`) · [벌컥 근태봇](docs/bots/attendance-bot.md) (`#근태-시프트`) · [벌컥 운영봇](docs/bots/operations-bot.md) (`#오픈-마감`)
+- M1.5 상세: [벌컥 서포트봇](docs/bots/support-bot.md) (`#개발자-문의`) · [벌컥 근태봇](docs/bots/attendance-bot.md) (`#출퇴근-근무표`) · [벌컥 운영봇](docs/bots/operations-bot.md) (`#오픈-마감`)
 - M3~M4 초안: [벌컥 발주봇](docs/bots/order-bot.md) (`#발주-매입`) · [벌컥 세무봇](docs/bots/tax-bot.md) (`#경영-세무`)

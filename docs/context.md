@@ -27,7 +27,7 @@
   │   ├─ M3: purchase_orders, purchase_order_items, purchase_price_history
   │   └─ M4: fixed_cost_templates, monthly_fixed_costs, expense_receipts
   ├─ PostgreSQL Atomic RPCs (최소한의 다중 테이블 원자 트랜잭션)
-  │   └─ M1: create_staff_profile, redeem_invite_code, open_store, request_shift_change, confirm_payroll
+  │   └─ M1: create_staff_profile, redeem_invite_code, open_store, request_shift_change, review_shift, confirm_payroll
   ├─ PostgreSQL Read Models (Lightweight CQRS, PII Excluded)
   │   ├─ M1.5 (Bot Add-on): v_bot_attendance_logs, v_bot_shifts, v_bot_daily_operations,
   │   │                     v_bot_support_inquiries, v_bot_store_diagnostics
@@ -41,7 +41,7 @@
 [External Services Integration]
   ├─ Kakao Developers OAuth (M1: Personal Biz App)
   ├─ Discord Admin Control Room (OWNER / MANAGER / DEVELOPER)
-  │   ├─ Layer 1 (M1, Serverless ₩0): Channel Webhooks (#근태-시프트, #오픈-마감, #개발자-문의) -> Bot REST / HTTP Interactions (M3~M4)
+  │   ├─ Layer 1 (M1, Serverless ₩0): Channel Webhooks (#출퇴근-근무표, #오픈-마감, #개발자-문의) -> Bot REST / HTTP Interactions (M3~M4)
   │   └─ Layer 2 (M1.5+ Optional External): Resident AI Agent Bots (e.g., Orca Bot / OpenClaw)
   │       ├─ Ops & Support Bots -> POST /api/bot-query (X-Bot-Query-Token -> v_bot_* Views) + Channel History (+ GitHub Repo)
   │       └─ Tax Bot (M4)       -> Google Sheets MCP (Physical CQRS Read Store + Workspace Tabs, No Prod DB Access)
@@ -65,12 +65,12 @@
 | 영역 | 채택 기술 | 선정 근거 |
 | :--- | :--- | :--- |
 | App & Server | Next.js (App Router, TypeScript) + PWA + Tailwind CSS | UI·Server Actions·`/api/*` Route Handlers를 **단일 TypeScript 런타임**으로 통합해 Deno Edge Function 파편화·인증 이중화 제거. 모바일 PWA 다크 모드 최적화 |
-| Hosting | Cloudflare Workers / Pages (`@opennextjs/cloudflare`) | **상업 매장 운영을 무료 티어(일 10만 요청)에서 약관상 허용**, GitHub 브랜치별(`dev`/`main`) 자동 배포 및 단일 런타임 시크릿 관리 |
+| Hosting | Cloudflare Workers / Pages (`@opennextjs/cloudflare`, `nodejs_compat`) | **상업 매장 운영을 무료 티어(일 10만 요청)에서 약관상 허용**, GitHub 브랜치별(`dev`/`main`) 자동 배포 및 단일 런타임 시크릿 관리 |
 | Database & BaaS | Supabase (PostgreSQL, Auth, Storage — **Edge Functions 미사용**) | 관계형 데이터(급여·재고·손익 집계 View)와 RLS 보안에 집중. 무료 조직 권한 이양으로 무중단 소유권 이전 용이 |
 | Auth | Supabase Auth + Kakao OAuth (`@supabase/ssr`) | 국내 현장 크루 진입 장벽 최소화. 개인 개발자 비즈 앱으로 사업자등록증 없이 초기 세팅 가능 |
 | Notification / Ops Bot | Discord Webhook (M1, 내부 `notifyDiscord` 모듈) + HTTP Interactions (M3~M4) + 선택형 상주 AI 봇(M1.5+) | iOS PWA 웹 푸시 제약을 월 0원으로 보완. 내부 모듈화로 위조 호출 원천 차단. 상주 AI 봇은 M1.5 경량 CQRS Read Model(`/api/bot-query` / Google Sheets)로 격리 |
 | OCR / AI (M4) | Gemini API 무료 티어 (착수 시점 최신 Gemini Flash / Flash-Lite 모델) | 전용 OCR 서버 불필요. 사진 1회 호출로 텍스트 인식 + JSON 구조화 + 계정과목 추천 동시 해결 |
-| Tax Bridge (M4) | Google Sheets API + Google Sheets MCP | 운영 DB와 세무 에이전트 물리 격리, 커스텀 MCP 개발 공수 제거, 무료 버전 히스토리 자동 백업 효과 |
+| Tax Bridge (M4) | Google Sheets REST API v4 + Google Sheets MCP | 운영 DB와 세무 에이전트 물리 격리, 커스텀 MCP 개발 공수 제거, 무료 버전 히스토리 자동 백업 효과 (Workers 번들 제한 대응으로 경량 REST `fetch` 사용) |
 | CI/CD & Batch | GitHub Actions | 스키마 마이그레이션 자동 배포(`db push`), 매일 새벽 `/api/cron/daily-sync` 호출로 Supabase 무료 플랜 7일 휴면 방지 및 M4 동기화 통합 |
 | 미채택 기술 | Vercel Hobby / Firebase Spark / Supabase Edge Functions | Vercel Hobby는 **비상업 전용 약관**(Pro 월 $20로 제로 코스트 위반), Firebase Spark는 Cloud Functions·Storage 유료화 제약, Supabase Edge Functions(Deno)는 Next.js 서버와 백엔드 런타임 파편화를 유발해 제외 |
 
@@ -115,7 +115,7 @@ bulkuk/
 │   │   └── splash.png               # 다크 스플래시 이미지
 │   ├── package.json
 │   ├── next.config.ts
-│   └── wrangler.jsonc               # @opennextjs/cloudflare 배포 설정
+│   └── wrangler.jsonc               # @opennextjs/cloudflare 배포 설정 (nodejs_compat 필수)
 ├── backend/                         # Supabase DB 전용 워크디렉터리 (CLI --workdir backend 기준)
 │   └── supabase/
 │       ├── migrations/              # 모든 스키마·RLS·RPC·View 변경 단일 원본 SQL
@@ -135,7 +135,7 @@ bulkuk/
 | 환경 | 실행 위치 | 소유 계정 | 용도 | 데이터 성격 |
 | :--- | :--- | :--- | :--- | :--- |
 | `dev` | Supabase 클라우드 프로젝트 + Cloudflare Preview/Dev | 개발자 개인 무료 계정 | 일상 스키마·RLS·Next.js 서버 개발(`npm --prefix frontend run dev` 연동), 스마트폰 실기기 GPS(30~50m) 및 카카오 OAuth HTTPS 검증 | 테스트 데이터 (`backend/supabase/seed.sql`) |
-| `prod` | Supabase 클라우드 프로젝트 + Cloudflare Prod | ‘벌컥(Bulkuk)’ 전용 무료 조직 (선물 시 친구 Owner) | 실제 매장 운영 서비스 | 실제 출퇴근·매출·재고·급여 데이터 |
+| `prod` | Supabase 클라우드 프로젝트 + Cloudflare Prod | Supabase: ‘벌컥’ 전용 무료 조직(친구 Owner) / 앱 배포: 개발자 관리 | 실제 매장 운영 서비스 | 실제 출퇴근·매출·재고·급여 데이터 |
 
 ### 스키마 버전 동기화 원칙
 * **단일 원본(Source of Truth):** 모든 테이블, 인덱스, RLS 정책, RPC, 집계 View 변경은 반드시 `backend/supabase/migrations/*.sql` 파일로 작성해 Git에 커밋한다. (`dev` 대시보드에서 직접 수동 변경 금지)
@@ -155,8 +155,8 @@ bulkuk/
 stores (매장 기준 좌표·허용 반경)
  ├── profiles (M1: 공용 신원 — auth.users 매핑, 이름·역할·재직여부, PII 0%)
  │    ├── employee_pay_profiles (M1: 1:1 격리 — 시급·수당규칙·연락처·계좌번호 PII)
- │    ├── invite_codes (M1: 6자리 1회용 초대 코드)
- │    ├── shifts (M1: 근무 스케줄, is_open_shift, 대타 결재)
+ │    ├── invite_codes (M1: 6자리 1회용 초대 코드 — Day-0 OWNER 부트스트랩 포함)
+ │    ├── shifts (M1: 근무표, is_open_shift, 대타·시간 변경 결재, 미근무/결근 기록)
  │    ├── payroll_snapshots (M1: 월별 확정 급여 불변 스냅샷)
  │    └── support_inquiries (M1: 개발자 문의, 4유형, 진단 메타, 스크린샷, 처리 상태)
  ├── daily_operations (M1: business_date Unique, OPENED/CLOSED, 인수인계)
@@ -184,14 +184,14 @@ stores (매장 기준 좌표·허용 반경)
 
 | 기능 영역 | 마일스톤 | 사장 (`OWNER`) | 매니저 (`MANAGER`) | 크루 (`CREW`) |
 | :--- | :--- | :--- | :--- | :--- |
-| 카카오 로그인 · 6자리 초대 코드 온보딩 | M1 | O (초기 생성) | O | O |
-| 본인 GPS 출퇴근 체크 · 본인 급여/시프트 조회 | M1 | O | O | O |
-| 매장 오픈 처리 및 전일 마감 전달사항 확인 | M1 | O (출근 체크 불필요) | O (출근 체크 후) | 오픈 시프트 배정 시 O |
+| 카카오 로그인 · 6자리 초대 코드 온보딩 | M1 | O (Day-0 선물 코드 바인딩) | O | O |
+| 본인 GPS 출퇴근 체크 · 본인 급여/근무표 조회 | M1 | O | O | O |
+| 매장 오픈 처리 및 전일 마감 전달사항 확인 | M1 | O (출근 체크 불필요) | O (출근 체크 후) | 오픈 담당 배정 시 O |
 | 직원 등록 · 시급/직급 설정 · 초대 코드 발급 | M1 | O | X | X |
-| 시프트 전체 조회 · 대타/변경 결재 | M1 | O | O | X (본인 요청만) |
-| 일일 근태 마감 (출퇴근 필수 확인·보정 · 마감 전달사항 작성) | M1 | O | O | X |
+| 전체 근무표 조회 · 대타/근무 변경 결재 | M1 | O | O | X (본인 요청만) |
+| 일일 근태 마감 (출퇴근 필수 확인·보정 · 미근무 처리 · 마감 전달사항 작성) | M1 | O | O | X |
 | 앱 내 개발자 문의 작성 · 스크린샷 첨부 · 문의 상태 조회 | M1 | O (전체 조회·상태 갱신) | O (본인 문의) | O (본인 문의) |
-| 디스코드 관리자 관제실 알림 수신 (`#근태-시프트`, `#오픈-마감`) | M1 | O | O | X (앱 전용) |
+| 디스코드 관리자 관제실 알림 수신 (`#출퇴근-근무표`, `#오픈-마감`) | M1 | O | O | X (앱 전용) |
 | 디스코드 `#개발자-문의` 채널 열람 (`DEVELOPER` 포함) | M1 | O | 선택 | X (앱 내 상태 조회) |
 | 일일 매출 · 재고 실사 마감 | M2 | O | O | X |
 | 발주 초안 확인 · 수량 조정 · 최종 승인 · `#발주-매입` 수신 | M3 | O | 조회/초안 작성 · 채널 수신 | X |
@@ -204,7 +204,7 @@ stores (매장 기준 좌표·허용 반경)
 * 디스코드 서버는 **`OWNER` + `MANAGER` + `DEVELOPER` 전용 관리자 관제실**로 운영한다(`CREW` 미참여, 앱 전용).
 * **Layer 1 (M1, 무서버 · 월 0원):** Next.js 서버 내부 모듈(`lib/discord/notify.ts`)을 통한 채널별 Webhook 발송 → 추후 M3~M4 Bot REST / `/api/discord/interactions` 확장.
 * **Layer 2 (M1.5 Bot Add-on, 선택형 외부 상주 AI 봇 — 경량 CQRS 격리):** Orca Bot / OpenClaw 등 상주형 에이전트는 M1 런칭과 분리된 외부 레이어로 결합한다. 실시간 운영·서포트 봇은 `POST /api/bot-query`(정규화 `v_bot_*` View)만 조회하고, 세무 봇은 Google Sheets 물리 분리 Read Store만 사용한다.
-* **5개 채널(`#근태-시프트`, `#오픈-마감`, `#개발자-문의`, `#발주-매입`, `#경영-세무`) × 독립 봇 매핑·CQRS 계약·반응 정책·열람 권한·프롬프트 단일본:** [`docs/bots/README.md`](bots/README.md) 참조.
+* **5개 채널(`#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의`, `#발주-매입`, `#경영-세무`) × 독립 봇 매핑·CQRS 계약·반응 정책·열람 권한·프롬프트 단일본:** [`docs/bots/README.md`](bots/README.md) 참조.
 
 ---
 
@@ -212,8 +212,11 @@ stores (매장 기준 좌표·허용 반경)
 
 ### PostgreSQL RLS 기본 원칙
 * 모든 테이블에 RLS를 기본 활성화하며, 소속 매장(`store_id`) 밖 데이터 접근을 차단한다.
+* **RLS 헬퍼 함수 보안 및 퇴사자(`is_active = false`) 완전 차단:**
+  * `current_profile_id()`, `current_store_id()`, `current_user_role()`은 `profiles` RLS 무한 재귀(`42P17`)를 방지하기 위해 반드시 `SECURITY DEFINER STABLE SET search_path = public`으로 정의한다.
+  * 모든 헬퍼 함수는 `WHERE auth_user_id = auth.uid() AND is_active = true`를 강제한다. 퇴사 처리(`is_active = false`)된 직원은 과거 급여 명세를 포함해 앱 전체 접근이 즉시 차단되며(Next.js 세션 가드에서 안내 화면 리다이렉트), 필요 시 사장이 급여 내역을 별도 전달한다.
 * **신원(`profiles`)과 급여·PII(`employee_pay_profiles`) 테이블 분리:**
-  * `profiles`는 이름·역할·재직 여부만 담아 PII가 0%이므로 소속 매장 전원(`OWNER`/`MANAGER`/`CREW`) `SELECT`를 안전하게 허용한다(별도 공용 View 우회 불필요).
+  * `profiles`는 이름·역할·재직 여부만 담아 PII가 0%이므로 소속 매장 재직자 전원(`OWNER`/`MANAGER`/`CREW`)의 `SELECT`를 안전하게 허용한다(별도 공용 View 우회 불필요).
   * `employee_pay_profiles`는 시급·수당 규칙·연락처·계좌번호를 격리해 **`OWNER`와 본인 행만 `SELECT`** 허용(쓰기는 `OWNER` 전용)함으로써 타인 PII 접근을 DB 레벨에서 원천 차단한다.
 * **`CREW`:** 본인 `employee_pay_profiles`, `attendance_logs`, `shifts`(변경 요청은 전용 `request_shift_change` RPC만 허용), `payroll_snapshots`, `support_inquiries` 조회 및 제한적 쓰기 허용. 당일 `shifts.is_open_shift = true`인 경우에만 직전 마감 전달사항 조회 및 서버 경유 오픈 허용.
 * **`MANAGER`:** 매장 전체 `daily_operations`, `attendance_logs`, `shifts`, 재고(M2), 발주 초안(M3) 접근 허용. `support_inquiries`는 본인 작성 행 조회·작성. 타인 `employee_pay_profiles`·`payroll_snapshots` 및 경영 손익 대시보드·고정비 조회(M4) 차단.
@@ -230,21 +233,25 @@ stores (매장 기준 좌표·허용 반경)
 
 ## 8. 소유권 무중단 이관 Runbook
 
-선물 전달 시점에 URL·API 키·Redirect URI 변경이나 서비스 중단 없이 소유권을 이전한다.
+선물 전달 시점에 URL·API 키·Redirect URI 변경이나 서비스 중단 없이 핵심 사업 자산의 소유권을 친구(`OWNER`)에게 이전하고, 앱 배포·CI/CD 운영 경계를 명확히 분리한다.
+
+### 소유권 · 운영 경계
+* **친구(`OWNER`) 소유권 이관 대상 (핵심 사업 자산):** Supabase `prod` 조직(실데이터·Storage), 카카오 디벨로퍼스 앱(인증), 디스코드 관리자 관제실 서버 & Bot Team(알림), 구글 시트(M4 세무 장부).
+* **개발자(`DEVELOPER`) 유지보수 관리 대상 (배포 파이프라인):** GitHub 레포지토리, Cloudflare Workers/Pages 호스팅 및 런타임 환경 변수(`dev`/`prod` 배포). 추후 친구가 호스팅까지 완전 독립을 원할 경우 Cloudflare 프로젝트와 환경 변수 이관으로 무중단 전환 가능.
 
 ### 초기 개발 준비 (선물 전)
 1. **Supabase:** ‘벌컥(Bulkuk)’ 전용 무료 조직 생성 → `prod` 프로젝트 1개 생성. 본인 개인 무료 조직에 `dev` 프로젝트 1개 생성. (본인 무료 플랜 2개 프로젝트 슬롯 확보, M2~M4 개발 지속 가능)
 2. **카카오 디벨로퍼스:** 본인 계정으로 앱 생성 → 개인 개발자 비즈 앱 전환(이메일 필수 동의 활성화).
-3. **디스코드 관리자 관제실:** ‘벌컥(Bulkuk)’ 전용 디스코드 서버 생성 → `#근태-시프트`, `#오픈-마감`, `#개발자-문의` 채널 및 Webhook 발급(`dev`용 테스트 채널 별도 분리). 추후 커스텀 Bot 도입 시 Discord Developer Portal에서 **‘벌컥(Bulkuk)’ 전용 Team 1개** 아래에 모든 독립 Bot 앱을 생성한다.
-4. **앱 호스팅 (Cloudflare):** Cloudflare 무료 티어(`@opennextjs/cloudflare`)에서 GitHub 연동 배포(`dev`/`main` 환경 분리). 기본 무료 도메인으로 시작하며 필요 시 커스텀 도메인 연결.
-5. **현장 좌표 보정:** 선물 전 매장 현장 방문 시 [현재 내 위치로 매장 좌표 설정]으로 기준 위도·경도 2~3회 보정.
+3. **디스코드 관리자 관제실:** ‘벌컥(Bulkuk)’ 전용 디스코드 서버 생성 → `#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의` 채널 및 Webhook 발급(`dev`용 테스트 채널 별도 분리). 추후 커스텀 Bot 도입 시 Discord Developer Portal에서 **‘벌컥(Bulkuk)’ 전용 Team 1개** 아래에 모든 독립 Bot 앱을 생성한다.
+4. **앱 호스팅 (Cloudflare):** 개발자 계정 Cloudflare 무료 티어(`@opennextjs/cloudflare`, `nodejs_compat`)에서 GitHub 연동 배포(`dev`/`main` 환경 분리).
+5. **현장 좌표 보정 & Day-0 `OWNER` 부트스트랩:** `dev` 환경에서 송리단길 매장 실기기 GPS 보정·검증을 완료한 뒤, `prod`에 `stores` 좌표 + 친구용 `OWNER` 프로필(`auth_user_id = NULL`) + 1회용 선물 초대 코드(`created_by = NULL`)를 시딩한다. (개발자 카카오 계정을 `prod` 친구 `OWNER` 행에 바인딩하지 않음)
 
 ### 선물 및 소유권 인계 시점
 1. **Supabase:** 친구 계정 생성 및 무료 슬롯 확인 → 벌컥 조직 초대 → 친구를 `Owner`로 승격 → 본인은 `Developer`로 하향(`Admin` 유지 금지).
 2. **카카오 디벨로퍼스:** [팀 관리]에서 친구 초대 → `Owner` 이양 → 본인은 `Editor` 잔류. (REST API Key·Redirect URI 무변경)
 3. **디스코드:** 친구 계정을 벌컥 서버에 초대 → 서버 소유권 이전(Transfer Ownership) 실행. 추후 Developer Portal Team에 봇이 연결된 경우 Team `Owner` 1회 이양(본인 `Developer` 유지). (Webhook URL 무변경)
 4. **구글 시트 (M4 시점):** 친구 구글 드라이브(또는 공유 폴더) 소유권 설정 및 서비스 계정 편집 권한 부여.
-5. **인계 검증:** 프로젝트 Ref, API URL, Anon Key, 카카오 Redirect URI, 디스코드 Webhook 유지 여부 확인 후 실서비스 로그인·GPS 출근 체크·디스코드 알림 수신 정상 동작 점검.
+5. **Day-0 친구 온보딩 및 인계 검증:** 친구 폰에서 카카오 로그인 → 선물 6자리 초대 코드 입력으로 `OWNER` 즉시 바인딩 → 프로젝트 Ref, API URL, Anon Key, 카카오 Redirect URI, 디스코드 Webhook 무변경 및 실서비스 GPS 출근 체크·디스코드 알림 수신 정상 동작 점검.
 
 ---
 

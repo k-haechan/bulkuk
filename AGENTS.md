@@ -47,6 +47,7 @@ supabase --workdir backend db push                         # 미적용 마이그
 - 자정을 넘긴 새벽 마감도 전날 오픈한 영업일(`daily_operations.business_date`) 1건에 귀속되도록 처리합니다. 날짜 문자열로 임의 분리하지 마세요.
 - GPS 거리 계산(Haversine)과 출퇴근 허용 반경(30~50m, 기본 40m) 검증은 반드시 Next.js 서버(`/api/attendance/verify-gps`)에서 수행합니다.
 - 직원 신원(`profiles`)과 민감 급여·연락처·계좌(`employee_pay_profiles`)는 별도 테이블로 분리 유지하며, `profiles`에 PII를 추가하지 않습니다.
+- RLS 헬퍼 함수(`current_profile_id()`, `current_store_id()`, `current_user_role()`)는 무한 재귀(`42P17`) 방지와 퇴사자 차단을 위해 반드시 `SECURITY DEFINER STABLE SET search_path = public` 및 `is_active = true` 조건으로 작성합니다.
 - 급여 확정 데이터(`payroll_snapshots`)는 생성 후 수정하지 않는 **불변 스냅샷**으로 취급합니다.
 - 관리자가 근태를 보정할 때는 반드시 상태(`ADJUSTED`), 보정자(`adjusted_by`), 보정 시각(`adjusted_at`), 보정 사유(`adjustment_reason`) 감사 로그를 함께 남깁니다.
 - 디스코드 알림 발송은 반드시 서버 전용 내부 모듈(`frontend/src/lib/discord/notify.ts`의 `notifyDiscord`)을 경유하며, 공개 HTTP 엔드포인트로 노출하지 않고 DB 커밋 완료 후 Next.js `after()`(Cloudflare `ctx.waitUntil`)로 **비동기(Non-Blocking / Best-Effort)** 호출합니다.
@@ -58,7 +59,9 @@ supabase --workdir backend db push                         # 미적용 마이그
   - Primary Accent (맥주 앰버): `#F59E0B`
 - 모바일 세로 화면(PWA)을 우선 설계하고, 바쁜 오픈·마감 동선에서 탭 횟수와 입력 부담을 최소화합니다.
 - 역할(`OWNER` / `MANAGER` / `CREW`)에 따라 노출 가능한 화면과 액션을 엄격히 분기하며, UI 분기 외에 DB RLS로 2차 강제합니다.
-- **도메인 표준 용어(Ubiquitous Language):** UI 문구·문서·주석에서 `출퇴근 체크`(`출근 체크` / `퇴근 체크` / `퇴근 미체크`) 표현을 일관되게 사용합니다.
+- **도메인 표준 용어(Ubiquitous Language):** UI 문구·문서·디스코드 채널·봇 프롬프트에서는 한국 매장 현장에 자연스러운 표준 표현을 일관되게 사용합니다.
+  - 근태: **`출퇴근 체크`** (`출근 체크` / `퇴근 체크` / `퇴근 미체크`, `타각` 금지)
+  - 근무 일정: **`근무표`** / **`근무 일정`** / **`오픈 담당`** / **`근무 예정자`** / **`대타·근무 변경`** (`시프트` 표현 금지, DB·코드 영문 식별자 `shifts`/`is_open_shift`만 허용)
 
 ---
 
@@ -75,7 +78,7 @@ supabase --workdir backend db push                         # 미적용 마이그
    - 모든 세무·손익 합계 계산은 LLM이 아닌 PostgreSQL 집계 View에서 결정론적으로 계산합니다.
 6. **외부 연동 장애 시 흐름 차단 금지:**
    - Gemini API(M4) 429 한도 초과 또는 오류 시 에러 화면으로 중단하지 말고 반드시 수동 입력 폼으로 폴백합니다.
-   - 디스코드 API 장애·타임아웃·429 Rate Limit 시에도 출퇴근 체크·오픈·마감·시프트 저장은 절대 실패하지 않고 정상 완료되어야 합니다.
+   - 디스코드 API 장애·타임아웃·429 Rate Limit 시에도 출퇴근 체크·오픈·마감·근무 변경 저장은 절대 실패하지 않고 정상 완료되어야 합니다.
 7. **디스코드 PII 전송 금지:** 직원의 시급·월급여액·계좌번호·연락처 등 민감정보(PII)는 디스코드 어떤 채널에도 전송하지 않습니다.
 
 ---

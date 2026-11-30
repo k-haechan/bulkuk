@@ -34,6 +34,7 @@
   1. 매일 새벽 1회 자동 배치 (GitHub Actions `daily-maintenance-sync.yml`, 매일 06:00 KST → `POST /api/cron/daily-sync` 호출, M1 Keep-Alive와 통합)
   2. 앱 대시보드 내 `[세무 시트 최신화]` 버튼 수동 즉시 실행 (`OWNER` 세션 검증, `syncTaxSheets` Server Action)
   3. 선택적 일일 마감 확정 후 비동기 트리거 (`after()`)
+* **구현 경량화 (Cloudflare Workers 무료 티어 3MB 번들 제한 준수):** 무거운 `googleapis` npm SDK를 설치하지 않고 Web Crypto(`crypto.subtle`) 기반 Service Account JWT 서명 + Google Sheets REST API v4 경량 `fetch()` 호출로 구현한다.
 * **멱등성 전략:** Append 금지. 매 실행 시 집계 View 5종 전체를 조회해 시스템 전용 집계 탭을 통째로 덮어쓰기(Clear + Update).
 * **탭 보호:** 집계 탭(`매출_집계`, `인건비_집계`, `매입_집계`, `고정비_경비_집계`, `월별_손익_요약`)은 Google Sheets API로 편집 잠금 적용. 세무 에이전트 작업 탭(`세무_점검`, `손익계산서_초안`)은 동기화 로직이 덮어쓰지 않음.
 
