@@ -30,7 +30,7 @@ M1은 Next.js 내부 `notifyDiscord` 모듈 + 채널별 Webhook(`username`/`avat
 | :--- | :--- | :--- | :--- |
 | `ATTENDANCE` (`근태봇`) | **`v_bot_attendance_logs`** | 출퇴근 기록 1건 | `business_date`, 직원명·역할, `clock_in_at`, `clock_out_at`, `status`(`NORMAL`/`ADJUSTED`), 보정 관리자명, `adjustment_reason` |
 | `ATTENDANCE` (`근태봇`) | **`v_bot_shifts`** | 근무 일정 1건 | `business_date`, 직원명·역할, `scheduled_start_at`, `scheduled_end_at`, `is_open_shift`(오픈 담당), `is_absent`(미근무 여부), `request_status`, 요청 대타명, `request_note`, 결재자명 |
-| `OPERATIONS` (`운영봇`) | **`v_bot_daily_operations`** | 영업일 1건 | `business_date`, `status`, 오픈/마감 시각·담당자명, `prev_handover_confirmed_at`, `closing_handover_memo`, `no_handover_issue`, 당일 보정 건수 *(M2: `daily_sales_total`, `low_stock_count` 확장)* |
+| `OPERATIONS` (`운영봇`) | **`v_bot_daily_operations`** | 영업일 1건 | `business_date`, `status`, 오픈/마감 시각·담당자명, `prev_handover_confirmed_at`, 오픈·마감 매뉴얼 체크 요약(`open_checklist_completed`, `close_checklist_completed`), `closing_handover_memo`, `no_handover_issue`, 당일 보정 건수 *(M2: `daily_sales_total`, `low_stock_count` 확장; 필요 물품 보드는 앱 내 실시간 관리 전용)* |
 | `SUPPORT` (`서포트봇`) | **`v_bot_support_inquiries`** | 문의 1건 (1:N) | `id`, `category`, `title`, `description`, `status`, `resolution_note`, 비식별 `device_context`, 작성자명·역할, `created_at`, `resolved_at` |
 | `SUPPORT` (`서포트봇`) | **`v_bot_store_diagnostics`** | 매장 1건 (1:1) | 현재 영업일 `business_date`·`status`(`OPENED`/`CLOSED`), 전일 마감 완료 여부, `allowed_radius_m`, 최근 7일 비식별 GPS 거리 통계(기록 건수·평균·최대 측정 거리·관리자 보정 건수) |
 | `ORDERS` *(M3, `발주봇`)* | **`v_bot_purchase_orders`** | 발주 품목 1건 | 발주일, `status`(`DRAFT`/`CONFIRMED`), 품목명·수량·확정 단가·소계 |

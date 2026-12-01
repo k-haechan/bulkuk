@@ -111,6 +111,7 @@ bulkuk/
 │   │   ├── components/              # 도메인/공통 UI 컴포넌트
 │   │   └── lib/
 │   │       ├── supabase/            # @supabase/ssr 브라우저·서버·서비스 클라이언트
+│   │       ├── gps/verify.ts        # 서버 공용 Haversine 거리 검증 헬퍼 (verify-gps·openStore·closeStore 공유)
 │   │       └── discord/notify.ts    # 서버 전용 내부 디스코드 발송 모듈 (Non-Blocking)
 │   ├── public/                      # PWA 정적 자산 (Next.js 규약 경로)
 │   │   ├── brand/                   # 벌컥(Bulkuk) 원본 및 다크 모드용 SVG 로고 자산
@@ -158,10 +159,10 @@ bulkuk/
 ```text
 stores (매장 기준 좌표·허용 반경)
  ├── profiles (M1: 공용 신원 — auth.users 매핑, 이름·역할·재직여부, PII 0%)
- │    ├── employee_pay_profiles (M1: 1:1 격리 — 시급·수당규칙·연락처·계좌번호 PII)
+ │    ├── employee_pay_profiles (M1: 1:1 격리 — 급여 형태(시급/월급)·시급·월급·수당규칙·연락처·계좌번호 PII)
  │    ├── invite_codes (M1: 6자리 1회용 초대 코드 — Day-0 OWNER 부트스트랩 포함)
  │    ├── shifts (M1: 근무표, is_open_shift, 대타·시간 변경 결재, 미근무/결근 기록)
- │    ├── payroll_snapshots (M1: 월별 확정 급여 불변 스냅샷)
+ │    ├── payroll_snapshots (M1: 월별 확정 급여 불변 스냅샷 — 시급/월급·선택 조정 금액 포함)
  │    └── support_inquiries (M1: 개발자 문의, 4유형, 진단 메타, 스크린샷, 처리 상태)
  ├── recipes (M1: 주류/음식 레시피북 — 생맥주 푸어링 4종·사케·안주, 이미지·정형 재료·설명)
  ├── operation_manuals (M1: 오픈·마감 매뉴얼 — 필수/선택 체크리스트, 참고 사진, 순서)
@@ -195,11 +196,11 @@ stores (매장 기준 좌표·허용 반경)
 | 본인 GPS 출퇴근 체크 · 본인 급여/근무표 조회 | M1 | O | O | O |
 | 매장 레시피북 (`/store/recipes` — 주류/음식, 이미지·재료·설명) | M1 | O (등록·조회·수정·삭제) | O (조회 전용) | O (조회 전용) |
 | 오픈·마감 매뉴얼 (`/store/manuals` + 오픈·마감 체크리스트 연동) | M1 | O (등록·조회·수정·삭제) | O (조회·체크 전용) | O (조회·오픈 시 체크) |
-| 매장 필요 물품 (`/store/supplies` — 현장 소모품·장보기 보드) | M1 | O (등록·구매 완료·관리) | O (등록·구매 완료) | O (등록·본인 미완료 수정/삭제) |
+| 매장 필요 물품 (`/store/supplies` — 현장 소모품·장보기 보드) | M1 | O (전체 등록·완료·수정·삭제) | O (등록·구매 완료·본인 미완료 수정/삭제) | O (등록·본인 미완료 수정/삭제) |
 | 매장 오픈 처리 및 전일 마감 전달사항 확인 | M1 | O (출근 체크 불필요) | O (출근 체크 후) | 오픈 담당 배정 시 O |
-| 직원 등록 · 시급/직급 설정 · 초대 코드 발급 | M1 | O | X | X |
+| 직원 등록 · 급여(시급/월급)·직급 설정 · 초대 코드 발급 | M1 | O | X | X |
 | 전체 근무표 조회 · 대타/근무 변경 결재 | M1 | O | O | X (본인 요청만) |
-| 일일 근태 마감 (출퇴근 필수 확인·보정 · 미근무 처리 · 마감 전달사항 작성) | M1 | O | O | X |
+| 일일 근태 마감 (출퇴근 필수 확인·보정 · 미근무 처리 · 마감 전달사항 작성) | M1 | O | O (마감 시 본인 동시 퇴근 체크 지원) | X |
 | 앱 내 개발자 문의 작성 · 스크린샷 첨부 · 문의 상태 조회 | M1 | O (전체 조회·상태 갱신) | O (본인 문의) | O (본인 문의) |
 | 디스코드 관리자 관제실 알림 수신 (`#출퇴근-근무표`, `#오픈-마감`) | M1 | O | O | X (앱 전용) |
 | 디스코드 `#개발자-문의` 채널 열람 (`DEVELOPER` 포함) | M1 | O | 선택 | X (앱 내 상태 조회) |
@@ -227,9 +228,9 @@ stores (매장 기준 좌표·허용 반경)
   * 모든 헬퍼 함수는 `WHERE auth_user_id = auth.uid() AND is_active = true`를 강제한다. 퇴사 처리(`is_active = false`)된 직원은 과거 급여 명세를 포함해 앱 전체 접근이 즉시 차단되며(Next.js 세션 가드에서 안내 화면 리다이렉트), 필요 시 사장이 급여 내역을 별도 전달한다.
 * **신원(`profiles`)과 급여·PII(`employee_pay_profiles`) 테이블 분리:**
   * `profiles`는 이름·역할·재직 여부만 담아 PII가 0%이므로 소속 매장 재직자 전원(`OWNER`/`MANAGER`/`CREW`)의 `SELECT`를 안전하게 허용한다(별도 공용 View 우회 불필요).
-  * `employee_pay_profiles`는 시급·수당 규칙·연락처·계좌번호를 격리해 **`OWNER`와 본인 행만 `SELECT`** 허용(쓰기는 `OWNER` 전용)함으로써 타인 PII 접근을 DB 레벨에서 원천 차단한다.
-* **`CREW`:** 본인 `employee_pay_profiles`, `attendance_logs`, `shifts`(변경 요청은 전용 `request_shift_change` RPC만 허용), `payroll_snapshots`, `support_inquiries` 조회 및 제한적 쓰기 허용. 당일 `shifts.is_open_shift = true`인 경우에만 직전 마감 전달사항 조회 및 서버 경유 오픈 허용.
-* **`MANAGER`:** 매장 전체 `daily_operations`, `attendance_logs`, `shifts`, 재고(M2), 발주 초안(M3) 접근 허용. `support_inquiries`는 본인 작성 행 조회·작성. 타인 `employee_pay_profiles`·`payroll_snapshots` 및 경영 손익 대시보드·고정비 조회(M4) 차단.
+  * `employee_pay_profiles`는 급여 형태(`pay_type`)·시급·월급·수당 규칙·연락처·계좌번호를 격리해 **`OWNER`와 본인 행만 `SELECT`** 허용(쓰기는 `OWNER` 전용)함으로써 타인 PII 접근을 DB 레벨에서 원천 차단한다.
+* **`CREW`:** 본인 `employee_pay_profiles`, `attendance_logs`, `shifts`(변경 요청은 전용 `request_shift_change` RPC만 허용), `payroll_snapshots`, `support_inquiries` 조회 및 제한적 쓰기 허용. 매장 공용 `recipes`·`operation_manuals` 조회 전용, `supply_requests` 조회·등록 및 본인 미완료(`NEEDED`) 건만 제한 수정(`status = 'NEEDED'` 불변 `WITH CHECK`)·삭제 허용. 당일 `shifts.is_open_shift = true`인 경우에만 직전 마감 전달사항 조회 및 서버 경유 오픈 허용.
+* **`MANAGER`:** 매장 전체 `daily_operations`, `attendance_logs`, `shifts`, `recipes`·`operation_manuals`(조회 전용), `supply_requests`(조회·등록·구매 완료/재오픈·본인 미완료 수정/삭제), 재고(M2), 발주 초안(M3) 접근 허용. `support_inquiries`는 본인 작성 행 조회·작성. 타인 `employee_pay_profiles`·`payroll_snapshots` 및 경영 손익 대시보드·고정비 조회(M4) 차단.
 * **`OWNER`:** 소속 매장(`store_id`) 전체 데이터(`support_inquiries` 상태 갱신 포함) 및 집계 View 접근 허용.
 
 ### 시크릿 격리 및 외부 AI 에이전트 경량 CQRS 보안 경계
