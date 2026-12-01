@@ -73,9 +73,27 @@
 
 ## 3. 화면별 상세 정의 (`M1-S01` ~ `M1-S14`)
 
+> 🌐 **전체 22개 분기 한눈에 보기:** [벌컥 M1 와이어프레임 & 엣지 케이스 보드 ↗](https://bulkuk.gocks1180.workers.dev/design/)  
+> 각 섹션의 **스크린샷 또는 `▶ 라이브 체험 ↗` 링크를 클릭하면** 다른 문서를 찾아가지 않고도 해당 분기 상태의 실제 인터랙티브 목업을 즉시 확인할 수 있습니다.
+
 ### `M1-S01` 온보딩 · 계정 연결 (`/auth`)
 * **권한:** 비로그인 / 프로필 미연결 사용자 (사이드바·하단 탭 미노출 `authShell`)
 * **진입/이탈:** 앱 최초 실행 → 카카오 OAuth 성공 → 기연결 재직자는 `/`, 퇴사자는 `/auth/inactive`, 최초 접속자는 `M1-B02` 초대 코드 시트 오픈.
+
+<table>
+  <tr>
+    <td align="center" width="50%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth.html"><img src="../../../design/captures/01_auth_default.png" width="190" alt="온보딩 기본 화면" /></a><br/>
+      <b>Default · 9:16 온보딩</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth.html">▶ 라이브 체험 ↗</a>
+    </td>
+    <td align="center" width="50%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth.html?modal=invite-error"><img src="../../../design/captures/02_auth_invite_error.png" width="190" alt="초대 코드 만료 오류" /></a><br/>
+      <b>Edge · 초대 코드 만료/중복 차단 (<code>M1-B02</code>)</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth.html?modal=invite-error">▶ 예외 체험 ↗</a>
+    </td>
+  </tr>
+</table>
 
 | 상태 | UI 표현 및 동작 |
 | :--- | :--- |
@@ -91,11 +109,45 @@
 * **구성:** `접근 제한 · 퇴사 처리` 로즈 배지 + `"비활성화된 계정입니다"` + 데이터 접근 불가 안내 + `[로그아웃]` 버튼.
 * **보안 규칙:** 뒤로가기·직접 URL 입력(`/payroll` 등) 시도 시에도 서버 가드가 즉시 `/auth/inactive`로 재차단.
 
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth-inactive.html"><img src="../../../design/captures/03_auth_inactive.png" width="190" alt="퇴사자 접근 차단" /></a><br/>
+      <b>Edge · 퇴사 계정 즉시 차단</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth-inactive.html">▶ 라이브 체험 ↗</a>
+    </td>
+  </tr>
+</table>
+
 ---
 
 ### `M1-S03` 운영 홈 (`/`)
 * **권한:** 전 재직자 (`OWNER` / `MANAGER` / `CREW`)
 * **동적 우선순위 규칙:** 당일 `daily_operations`가 없고(`오픈 전`) 현재 사용자가 오픈 가능(`OWNER`, `MANAGER`, 또는 당일 `is_open_shift = true` `CREW`)한 경우, 최상단에 **크림지 `전일 전달사항` 카드 + 오픈 매뉴얼 체크리스트(`M1-F9`) + 오픈 실행 블록**을 히어로보다 먼저 노출한다.
+
+<table>
+  <tr>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=open"><img src="../../../design/captures/04_home_manager_open.png" width="165" alt="운영 홈 영업 중" /></a><br/>
+      <b>영업 중 (매니저 5탭)</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=open">▶ 체험 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=before-open"><img src="../../../design/captures/05_home_crew_before_open.png" width="165" alt="크루 오픈 담당 홈" /></a><br/>
+      <b>오픈 전 (크루 4탭)</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=before-open">▶ 체험 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=day0-empty"><img src="../../../design/captures/06_home_day0_empty.png" width="165" alt="Day-0 빈 상태" /></a><br/>
+      <b>Edge · Day-0 빈 상태</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=day0-empty">▶ 체험 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=open&offline=1"><img src="../../../design/captures/07_home_offline.png" width="165" alt="오프라인 단절" /></a><br/>
+      <b>Edge · 오프라인 차단</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=open&offline=1">▶ 체험 ↗</a>
+    </td>
+  </tr>
+</table>
 
 | 상태 | UI 표현 및 동작 |
 | :--- | :--- |
@@ -115,6 +167,15 @@
 ### `M1-S04` 오픈·마감 (`/operations`)
 * **권한:** `OWNER` · `MANAGER` · 당일 오픈 담당 `CREW`
 
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations.html?role=manager&state=before-open"><img src="../../../design/captures/11_ops_before_open_checklist.png" width="190" alt="오픈 전 필수 매뉴얼 체크" /></a><br/>
+      <b>오픈 전 · 필수 매뉴얼 체크리스트</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations.html?role=manager&state=before-open">▶ 오픈 전 체험 ↗</a> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations.html?role=manager&state=open">▶ 영업 중 체험 ↗</a>
+    </td>
+  </tr>
+</table>
+
 | 상태 | UI 표현 및 동작 |
 | :--- | :--- |
 | **오픈 전 (`!record`)** | 좌측: `전일 전달사항` 크림지 카드 + **오픈 매뉴얼 체크리스트(`필수 N건 남음` 배지)** + `[전일 전달사항 확인 완료]` 체크박스 + `[출근 체크 먼저 하기]`(미출근 시) 또는 `[매장 오픈 시작하기]` / 우측: `당일 오픈 담당` 목록 |
@@ -129,6 +190,26 @@
 * **정렬 규칙:** STEP 1 목록은 **미해결 건(`퇴근 미체크`, `미출근 예정자`)을 항상 최상단**으로 정렬한다. `OWNER` 프로필은 검증 대상에서 자동 제외한다.
 * **매니저 본인 단독 마감 동시 퇴근 (`close_store` 원자적 RPC):** 마감 진행자가 `MANAGER`이고 본인의 당일 출근 기록이 `clock_out_at IS NULL` 상태인 경우, 강제 보정(`ADJUSTED`) 대신 **`[마감 완료 시 내 퇴근 동시 체크 (GPS 40m 검증 · NORMAL)]`** 옵션을 최상단 카드로 제공한다. 해당 옵션 체크 + `lib/gps/verify.ts` GPS 검증 통과 시 매니저 본인은 미해결 차단에서 제외되고, 최종 버튼이 **`[일일 마감 + 내 퇴근 완료하기]`**로 전환되어 마감과 `NORMAL` 퇴근을 원자적으로 동시 커밋한다.
 * **확정 월 잠금 가드 (`409 PAYROLL_LOCKED`):** 마감 대상 영업일이 속한 월의 `payroll_snapshots`가 이미 확정된 경우, 상단에 빨간 잠금 배너를 노출하고 모든 근태 보정·미근무 처리 버튼을 비활성화하며 서버에서도 `409 PAYROLL_LOCKED`로 차단한다.
+
+<table>
+  <tr>
+    <td align="center" width="33%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=open"><img src="../../../design/captures/12_close_step1_unresolved.png" width="180" alt="STEP 1 미해결 차단" /></a><br/>
+      <b>Edge · STEP 1 미해결 차단</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=open">▶ 체험 ↗</a>
+    </td>
+    <td align="center" width="33%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok"><img src="../../../design/captures/13_close_manager_solo_clockout.png" width="180" alt="매니저 단독 마감 동시 퇴근" /></a><br/>
+      <b>Edge · 매니저 단독 마감 동시 퇴근</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok">▶ 체험 ↗</a>
+    </td>
+    <td align="center" width="33%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=payroll-locked"><img src="../../../design/captures/14_close_payroll_locked_409.png" width="180" alt="급여 확정 월 잠금" /></a><br/>
+      <b>Edge · 급여 확정 월 잠금 (409)</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=payroll-locked">▶ 체험 ↗</a>
+    </td>
+  </tr>
+</table>
 
 | 단계 / 요소 | 검증 및 활성화 조건 | 서버 인터페이스 |
 | :--- | :--- | :--- |
@@ -147,6 +228,15 @@
 * **권한:** 전 재직자 (일정 등록·수정·삭제·결재 액션은 `OWNER`/`MANAGER` 전용)
 * **탭 구성:** `주간 근무표` (`?tab=schedule`) · `변경 결재 · N` / `내 요청 · N` (`?tab=requests`)
 
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/shifts.html?role=manager"><img src="../../../design/captures/19_shifts_weekly.png" width="190" alt="주간 근무표" /></a><br/>
+      <b>주간 근무표 CRUD &amp; 결재</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/shifts.html?role=manager">▶ 주간 근무표 ↗</a> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/shifts.html?role=manager&tab=requests">▶ 변경 결재 ↗</a>
+    </td>
+  </tr>
+</table>
+
 | 상태 / 액션 | 권한 및 동작 | 서버 인터페이스 |
 | :--- | :--- | :--- |
 | **주간 캘린더 탐색** | `← 이전 주` / `다음 주 →` / `[오늘]` · 일자 선택 시 `근무 예정자` 목록 표시 (`오픈 담당` 골드 배지 / `일반 근무` 배지) | `shifts` SELECT |
@@ -158,6 +248,15 @@
 
 ### `M1-S07` 내 급여 (`/payroll`)
 * **권한:** `CREW` · `MANAGER` (본인 행만 RLS 조회, `OWNER`는 `/admin?tab=pay`로 이동)
+
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/payroll.html?role=manager"><img src="../../../design/captures/20_payroll_monthly_manager.png" width="190" alt="월급제 매니저 급여" /></a><br/>
+      <b>월급제 · 시급제 급여 명세</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/payroll.html?role=manager">▶ 매니저(월급제) 체험 ↗</a> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/payroll.html?role=crew">▶ 크루(시급제) 체험 ↗</a>
+    </td>
+  </tr>
+</table>
 
 | 상태 / 급여 형태 | UI 표현 및 동작 |
 | :--- | :--- |
@@ -177,10 +276,19 @@
   2. **`직원·초대 코드` (`staff`):** 직원 목록(이름·직급·월급/시급·상태 배지 `연결됨`/`초대 대기`/`퇴사 · 차단`), `[직원 등록]` 및 행 클릭 시 `M1-B07` 오픈. (`OWNER` 본인 계정은 비활성화/퇴사 차단)
   3. **`매장 GPS 설정` (`settings`):** 매장 기준 좌표 표시, `[현재 내 위치로 매장 좌표 설정]`, `GPS 허용 반경` 슬라이더(`30m ~ 50m`, 정수 `step=1`, 기본 `40m`) → `[허용 반경 저장]`.
 
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/admin.html?role=owner&tab=pay&modal=adjust"><img src="../../../design/captures/21_admin_payroll_adjust.png" width="190" alt="사장 월말 급여 조정" /></a><br/>
+      <b>월말 급여 조정 시트 (<code>M1-B11</code>)</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/admin.html?role=owner&tab=pay&modal=adjust">▶ 조정 시트 체험 ↗</a> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/admin.html?role=owner&tab=staff">▶ 직원·초대 ↗</a> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/admin.html?role=owner&tab=settings">▶ GPS 설정 ↗</a>
+    </td>
+  </tr>
+</table>
+
 ---
 
 ### `M1-S09` 개발자 문의 목록 · 작성 (`/support`)
-* **권한:** 전 재직자
+* **권한:** 전 재직자 · **[▶ 개발자 문의 라이브 체험 ↗](https://bulkuk.gocks1180.workers.dev/design/pages/support.html?role=manager)**
 * **탭 구성:** `문의 작성` (`?tab=new`) · `내 문의 내역 · N건 진행 중` / `전체 문의 · N건 진행 중` (`?tab=list`)
 * **입력 규칙:** 4유형(`BUG`/`FEATURE`/`HOWTO`/`URGENT`), 제목(`1~80자`), 내용(`1~1,000자`), 스크린샷 선택(`JPEG/PNG/WebP`, `<= 5MB`, `1280px` 리사이즈 후 `inquiry-screenshots` 직접 업로드), 비식별 `device_context` 자동 첨부.
 
@@ -190,16 +298,50 @@
 * **권한:** 작성자 본인(`CREW`/`MANAGER`) · 소속 매장 `OWNER` (디스코드 `#개발자-문의` Embed 링크 직접 랜딩)
 * **구성:** 상태 배지(`접수됨`/`확인 중`/`해결됨`) + 본문 + 비공개 버킷 단기 Signed URL(5분) 스크린샷 + 비식별 진단 정보 + 답변 메모 + (`OWNER` 전용) 상태 전환 및 답변 등록 폼.
 
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/support-detail.html?id=inq-1&role=owner"><img src="../../../design/captures/22_support_detail_signed_url.png" width="190" alt="개발자 문의 상세" /></a><br/>
+      <b>단기 Signed URL · 진단 메타 · 답변 관리</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/support-detail.html?id=inq-1&role=owner">▶ 라이브 체험 ↗</a>
+    </td>
+  </tr>
+</table>
+
 ---
 
-### `M1-S11` 매장 레시피북 (`/store/recipes` · `M1-F8`)
+### `M1-S11` ~ `M1-S14` `[매장]` 허브 (`M1-F8` ~ `M1-F10`)
+
+<table>
+  <tr>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-recipes.html?role=owner"><img src="../../../design/captures/15_store_recipes_grid.png" width="165" alt="매장 레시피북" /></a><br/>
+      <b><code>M1-S11</code> 레시피북</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-recipes.html?role=owner">▶ 체험 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-recipe-detail.html?id=rec-perfect&role=crew"><img src="../../../design/captures/16_store_recipe_detail_perfect.png" width="165" alt="레시피 상세" /></a><br/>
+      <b><code>M1-S12</code> 레시피 상세</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-recipe-detail.html?id=rec-perfect&role=crew">▶ 체험 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-manuals.html?role=owner&tab=close"><img src="../../../design/captures/17_store_manuals_close.png" width="165" alt="오픈 마감 매뉴얼" /></a><br/>
+      <b><code>M1-S13</code> 오픈·마감 매뉴얼</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-manuals.html?role=owner&tab=close">▶ 체험 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-supplies.html?role=manager"><img src="../../../design/captures/18_store_supplies_urgent.png" width="165" alt="매장 필요 물품" /></a><br/>
+      <b><code>M1-S14</code> 필요 물품</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-supplies.html?role=manager">▶ 체험 ↗</a>
+    </td>
+  </tr>
+</table>
+
+#### `M1-S11` 매장 레시피북 (`/store/recipes` · `M1-F8`)
 * **권한:** 전 재직자 열람 · `OWNER`만 등록/수정/삭제
 * **구성:** `[매장]` 허브 3분할 서브 네비(`레시피` | `매뉴얼` | `필요 물품 (N)`) + 카테고리 필터(`전체` / `주류` / `음식`) + 실시간 검색바(메뉴명·재료·설명) + 2열 썸네일 카드 그리드(사진 없는 항목은 카테고리 기본 아이콘 표시).
 * **알림 정책:** 레시피 등록·수정·삭제 시 디스코드 알림을 발송하지 않는다.
 
----
-
-### `M1-S12` 매장 레시피 상세 (`/store/recipes/[id]` · `M1-F8`)
+#### `M1-S12` 매장 레시피 상세 (`/store/recipes/[id]` · `M1-F8`)
 * **권한:** 전 재직자 열람 · `OWNER`만 `[수정]`/`[삭제]` 노출
 * **구성:**
   1. 대표 사진 영역 (탭 시 전체 화면 확대 라이트박스, 사진 없으면 생략)
@@ -207,16 +349,12 @@
   3. 따르는 방법 · 조리 가이드 (어두운 타치노미 바·주방 환경을 고려한 `15.5px` 이상 고대비 본문, 줄바꿈 유지)
   4. `OWNER` 삭제 시 확인 다이얼로그 + 연결된 `recipe-images` 스토리지 파일 Best-Effort 정리.
 
----
-
-### `M1-S13` 오픈·마감 매뉴얼 (`/store/manuals` · `M1-F9`)
+#### `M1-S13` 오픈·마감 매뉴얼 (`/store/manuals` · `M1-F9`)
 * **권한:** 전 재직자 열람 · `OWNER`만 등록/수정/삭제
 * **구성:** `[매장]` 허브 3분할 서브 네비 + `오픈 매뉴얼 (OPEN)` / `마감 매뉴얼 (CLOSE)` 세그먼트 탭 + `display_order` 순 아코디언 카드(`필수`/`참고` 배지, 상세 설명, 탭 확대 사진, `OWNER` 수정/삭제 버튼).
 * **운영 연동 규칙:** `is_required = true` 항목은 오픈(`/`, `/operations`) 및 일일 마감(`/operations/close` STEP 2)에서 모두 체크해야 진행 가능하며, 완료 시점의 체크 결과는 `daily_operations.open_checklist_snapshot` / `close_checklist_snapshot`에 영구 보존되어 추후 매뉴얼 수정·삭제가 과거 기록을 훼손하지 않는다.
 
----
-
-### `M1-S14` 매장 필요 물품 (`/store/supplies` · `M1-F10`)
+#### `M1-S14` 매장 필요 물품 (`/store/supplies` · `M1-F10`)
 * **권한:** 전 재직자 등록·열람 · `OWNER`/`MANAGER` 구매 완료/재오픈 토글 · `CREW`는 본인 등록 `NEEDED` 항목만 수정/삭제
 * **구성:**
   1. `[매장]` 허브 3분할 서브 네비 + `[물품 등록]` CTA (`M1-B10`)
@@ -227,6 +365,28 @@
 ---
 
 ## 4. 바텀시트 상세 검증 및 예외 명세 (`M1-B01` ~ `M1-B11`)
+
+### 핵심 GPS · 근태 예외 3종 미리보기 (`M1-B01`)
+
+<table>
+  <tr>
+    <td align="center" width="33%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=open&sheet=gps-fail"><img src="../../../design/captures/08_gps_radius_fail_78m.png" width="180" alt="GPS 반경 초과 78m" /></a><br/>
+      <b>403 · 반경 초과 (78m)</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=open&sheet=gps-fail">▶ 예외 체험 ↗</a>
+    </td>
+    <td align="center" width="33%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=open&sheet=gps-accuracy"><img src="../../../design/captures/09_gps_accuracy_warn_65m.png" width="180" alt="GPS 정확도 불량 65m" /></a><br/>
+      <b>Warn · 실내 정확도 (±65m)</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=open&sheet=gps-accuracy">▶ 예외 체험 ↗</a>
+    </td>
+    <td align="center" width="33%" valign="top">
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=prev-unclosed&sheet=attendance"><img src="../../../design/captures/10_gps_prev_unclosed_409.png" width="180" alt="전일 18h 미마감 차단" /></a><br/>
+      <b>409 · 전일 18h 미마감 차단</b><br/>
+      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=prev-unclosed&sheet=attendance">▶ 예외 체험 ↗</a>
+    </td>
+  </tr>
+</table>
 
 | 시트 ID | 입력 / 검증 규칙 | 주요 에러 · 엣지 케이스 대응 |
 | :--- | :--- | :--- |
