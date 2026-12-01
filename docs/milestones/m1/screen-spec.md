@@ -169,9 +169,15 @@
 
 <table>
   <tr>
-    <td align="center" valign="top">
+    <td align="center" width="50%" valign="top">
       <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=before-open"><img src="../../../design/captures/11_ops_before_open_checklist.png" width="190" alt="오픈 전 필수 매뉴얼 체크" /></a><br/>
-      <b>오픈 전 · 필수 매뉴얼 체크리스트</b> · <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=before-open">▶ 오픈 전 체험 ↗</a> · <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=open">▶ 영업 중 체험 ↗</a>
+      <b>오픈 전 · 필수 매뉴얼 체크리스트</b><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=before-open">▶ 오픈 전 체험 ↗</a> · <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=open">▶ 영업 중 체험 ↗</a>
+    </td>
+    <td align="center" width="50%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=closed"><img src="../../../design/captures/14b_ops_closed_record.png" width="190" alt="마감 완료 기록 및 새벽 마감 귀속" /></a><br/>
+      <b>마감 완료 · 익일 01:15 단일 영업일 귀속 &amp; 체크 스냅샷</b><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=closed">▶ 마감 완료 체험 ↗</a>
     </td>
   </tr>
 </table>

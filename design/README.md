@@ -7,7 +7,7 @@
 
 ## 라이브 와이어프레임 보드 & 화면 미리보기
 
-> 🌐 **[전체 22개 분기 인터랙티브 와이어프레임 보드 열기 ↗](https://bulkuk.pages.dev/design/)** · [M1 화면 정의서 (`screen-spec.md`)](../docs/milestones/m1/screen-spec.md)
+> 🌐 **[전체 23개 분기 인터랙티브 와이어프레임 보드 열기 ↗](https://bulkuk.pages.dev/design/)** · [M1 화면 정의서 (`screen-spec.md`)](../docs/milestones/m1/screen-spec.md)
 
 <table>
   <tr>
@@ -30,7 +30,7 @@
   </tr>
 </table>
 
-### 전체 22개 분기 · 엣지 케이스 갤러리 (스크린샷 클릭 시 라이브 이동)
+### 전체 23개 분기 · 엣지 케이스 갤러리 (스크린샷 클릭 시 라이브 이동)
 
 #### Lane 1 · 진입 · 온보딩 · 퇴사 차단 (`01` ~ `03`)
 <table>
@@ -115,8 +115,10 @@
       <b>14 · 확정 월 잠금 (409)</b><br/>
       <a href="https://bulkuk.pages.dev/design/pages/operations-close.html?role=manager&state=payroll-locked">▶ 체험 ↗</a>
     </td>
-    <td align="center" width="25%" valign="middle">
-      <sub>모든 마감 시나리오는<br/>새벽 01~02시 마감도<br/>전일 <code>business_date</code>에<br/>단일 귀속됩니다.</sub>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=closed"><img src="captures/14b_ops_closed_record.png" width="165" alt="새벽 마감 완료 기록" /></a><br/>
+      <b>14b · 마감 완료 (새벽 귀속)</b><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=closed">▶ 체험 ↗</a>
     </td>
   </tr>
 </table>
@@ -178,7 +180,7 @@
 ## 1. 바로 열어보기
 
 ### 방법 A: 파일 직접 열기 (`file://`)
-- 저장소 루트에서 **`design/index.html`** 을 브라우저로 바로 열면 4개 동선 스윔레인(**독립 14페이지 · 22개 분기/엣지 케이스 캡처**) 와이어프레임 보드가 즉시 로드됩니다.
+- 저장소 루트에서 **`design/index.html`** 을 브라우저로 바로 열면 4개 동선 스윔레인(**독립 14페이지 · 23개 분기/엣지 케이스 캡처**) 와이어프레임 보드가 즉시 로드됩니다.
 - 개별 화면은 `design/pages/*.html` 파일을 직접 열어도 독립 실행됩니다.
 
 ### 방법 B: 로컬 정적 서버 실행 (권장)
@@ -199,7 +201,7 @@ python3 -m http.server 8080
 design/
 ├── index.html                    # 스크린샷 + 엣지 케이스 주석 + 라이브 체험 CTA 보드 (4 스윔레인 · 22카드)
 ├── README.md                     # 이 문서
-├── captures/                     # 22개 주요 분기·엣지 케이스 2x 고해상도 PNG (780×1688, Figma·보드 공용)
+├── captures/                     # 23개 주요 분기·엣지 케이스 2x 고해상도 PNG (780×1688, Figma·보드 공용)
 ├── previews/                     # README 문서용 정적 화면 캡처 (home-desktop.png, home-mobile.png)
 ├── shared/
 │   ├── tokens.css                # DESIGN.md v2 CSS 토큰 (올리브-차콜 다크, 앰버 #F7BA55, 메뉴판 크림지 #E8DFC5)
