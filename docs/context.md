@@ -22,7 +22,7 @@
 [Database & BaaS Layer — Supabase (backend/supabase/, Edge Functions 0개)]
   ├─ PostgreSQL Core Tables (All RLS Enabled)
   │   ├─ M1: stores, profiles (공용 신원·PII 0%), employee_pay_profiles (급여·PII 격리),
-  │   │       invite_codes, shifts, daily_operations, attendance_logs, payroll_snapshots, support_inquiries
+  │   │       invite_codes, shifts, daily_operations, attendance_logs, payroll_snapshots, support_inquiries, recipes
   │   ├─ M2: inventory_items, daily_sales_logs, daily_inventory_counts
   │   ├─ M3: purchase_orders, purchase_order_items, purchase_price_history
   │   └─ M4: fixed_cost_templates, monthly_fixed_costs, expense_receipts
@@ -36,6 +36,7 @@
   ├─ Supabase Auth (Kakao OAuth + @supabase/ssr Cookie Session)
   └─ Supabase Storage (Private Buckets)
       ├─ M1: inquiry-screenshots (Developer support screenshots)
+      ├─ M1: recipe-images (Drink pouring & food recipe images)
       └─ M4: expense-receipts (Expense receipt images)
 
 [External Services Integration]
@@ -160,6 +161,7 @@ stores (매장 기준 좌표·허용 반경)
  │    ├── shifts (M1: 근무표, is_open_shift, 대타·시간 변경 결재, 미근무/결근 기록)
  │    ├── payroll_snapshots (M1: 월별 확정 급여 불변 스냅샷)
  │    └── support_inquiries (M1: 개발자 문의, 4유형, 진단 메타, 스크린샷, 처리 상태)
+ ├── recipes (M1: 주류/음식 레시피북 — 생맥주 푸어링 4종·사케·안주, 이미지·정형 재료·설명)
  ├── daily_operations (M1: business_date Unique, OPENED/CLOSED, 인수인계)
  │    ├── attendance_logs (M1: GPS 출퇴근 및 보정 감사 로그)
  │    ├── daily_sales_logs (M2: 일일 매출 마감)
@@ -187,6 +189,7 @@ stores (매장 기준 좌표·허용 반경)
 | :--- | :--- | :--- | :--- | :--- |
 | 카카오 로그인 · 6자리 초대 코드 온보딩 | M1 | O (Day-0 선물 코드 바인딩) | O | O |
 | 본인 GPS 출퇴근 체크 · 본인 급여/근무표 조회 | M1 | O | O | O |
+| 매장 레시피북 (`/recipes` — 주류/음식, 이미지·재료·설명) | M1 | O (등록·조회·수정·삭제) | O (조회 전용) | O (조회 전용) |
 | 매장 오픈 처리 및 전일 마감 전달사항 확인 | M1 | O (출근 체크 불필요) | O (출근 체크 후) | 오픈 담당 배정 시 O |
 | 직원 등록 · 시급/직급 설정 · 초대 코드 발급 | M1 | O | X | X |
 | 전체 근무표 조회 · 대타/근무 변경 결재 | M1 | O | O | X (본인 요청만) |

@@ -11,7 +11,7 @@
 
 | 마일스톤 | 목표 | 핵심 포함 범위 | 제외 / 보류 범위 | 명세 문서 | 상태 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **M1** | 1차 선물 버전 (근태·오픈/마감·급여) | 카카오 로그인 + 6자리 초대 코드(Day-0 `OWNER` 선물 부트스트랩 포함), GPS(30~50m) 출퇴근 체크, 일일 오픈·마감(출퇴근 필수 확인·보정·미근무 처리 + 인수인계), `business_date` 통합, 근무표·대타 결재·급여 스냅샷, **디스코드 관리자 관제실 Layer 1 알림(`#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의`)**, **앱 내 개발자 문의하기(`support_inquiries`·스크린샷·처리 상태 조회)**, 다크 PWA, 7일 휴면 방지 Cron | 동적 QR 보조 출근(보류), 퇴근 미체크 웹 푸시(제외 — 디스코드 알림으로 대체), Layer 2 상주 AI 봇 조회 인프라(M1.5 분리) | [BRD](milestones/m1/brd.md) · [PRD](milestones/m1/prd.md) · [TRD](milestones/m1/trd.md) | 🟡 진행 예정 |
+| **M1** | 1차 선물 버전 (근태·오픈/마감·급여·레시피) | 카카오 로그인 + 6자리 초대 코드(Day-0 `OWNER` 선물 부트스트랩 포함), GPS(30~50m) 출퇴근 체크, 일일 오픈·마감(출퇴근 필수 확인·보정·미근무 처리 + 인수인계), `business_date` 통합, 근무표·대타 결재·급여 스냅샷, **매장 레시피북(`M1-F8`: 주류/음식 CRUD · 이미지/재료/설명)**, **디스코드 관리자 관제실 Layer 1 알림(`#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의`)**, **앱 내 개발자 문의하기(`support_inquiries`·스크린샷·처리 상태 조회)**, 다크 PWA, 7일 휴면 방지 Cron | 동적 QR 보조 출근(보류), 퇴근 미체크 웹 푸시(제외 — 디스코드 알림으로 대체), Layer 2 상주 AI 봇 조회 인프라(M1.5 분리) | [BRD](milestones/m1/brd.md) · [PRD](milestones/m1/prd.md) · [TRD](milestones/m1/trd.md) | 🟡 진행 예정 |
 | **M1.5** | Bot Add-on *(선택 확장)* | Orca Bot / OpenClaw 등 Layer 2 상주 AI 봇 연동용 경량 CQRS 읽기 API(`POST /api/bot-query`), 정규화 `v_bot_*` Read Views 5종, 봇별 `X-Bot-Query-Token` 격리 | 운영 DB 직접 접근·쓰기(Command) 0%, 세무 봇(M4 Google Sheets MCP) | [Bot Guide & Spec](bots/README.md) | ⚪ 대기 |
 | **M2** | 일일 마감 고도화 (매출·재고 실사) | M1 마감 흐름에 일일 매출 입력 및 생맥주 케그·안주·부자재 재고 실사 통합, `#오픈-마감` 마감 알림 및 `v_bot_daily_operations` 요약 확장 | 병·캔맥주 재고(미판매), 케그 자동 게이지(제외), 로스·서비스 별도 기록(제외) | [BRD](milestones/m2/brd.md) · [PRD](milestones/m2/prd.md) · [TRD](milestones/m2/trd.md) | ⚪ 대기 |
 | **M3** | 발주·매입 관리 | 안전재고 미달 반자동 발주 초안→사장 확정, 직전 매입가 대비 단가 변동 알림 배지, `#발주-매입` 발주봇 연동 | 카톡/문자 발주서 복사·거래처 전송 연동(선물 후 도매처 방식 확인 뒤 결정) | [BRD](milestones/m3/brd.md) · [PRD](milestones/m3/prd.md) · [TRD](milestones/m3/trd.md) | ⚪ 대기 |
@@ -27,23 +27,23 @@
 - [ ] `frontend/`에 Next.js (App Router, TypeScript) + Tailwind CSS + `@opennextjs/cloudflare` (`wrangler.jsonc` `nodejs_compat` 포함) 설정 및 다크 테마 토큰(`#0F1115`, `#1A1D24`, `#F59E0B`) 구성
 - [ ] 벌컥(Bulkuk) 전용 PWA 설정 (`frontend/public/manifest.json`, `frontend/public/brand/` SVG 로고, 아이콘, 다크 스플래시, 메타 태그)
 - [ ] `backend/`에 Supabase CLI 초기화 (`backend/supabase/config.toml`, `backend/supabase/seed.sql`) 및 `dev` 프로젝트 연결(`supabase --workdir backend link`)
-- [ ] Supabase 클라우드 `dev`(개발자 개인 조직) 및 `prod`(‘벌컥’ 전용 무료 조직) 프로젝트 생성 + Storage 비공개 버킷(`inquiry-screenshots`) 생성
+- [ ] Supabase 클라우드 `dev`(개발자 개인 조직) 및 `prod`(‘벌컥’ 전용 무료 조직) 프로젝트 생성 + Storage 비공개 버킷 2종(`inquiry-screenshots`, `recipe-images`) 생성
 - [ ] 카카오 디벨로퍼스 앱 생성 → 개인 개발자 비즈 앱 전환(이메일 필수 동의) 및 Supabase Auth Kakao OAuth(`@supabase/ssr`) 연결
 - [ ] 디스코드 관리자 관제실 서버 생성 (`#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의` + `dev` 테스트 전용 채널 분리) 및 Webhook URL·`CRON_SECRET`을 Cloudflare 환경 변수 Secrets(`dev`/`prod` 분리)에 등록
 - [ ] Cloudflare Workers/Pages `dev`/`main` 브랜치 연동 배포 설정 (Root directory: `frontend`, `@opennextjs/cloudflare`)
 - [ ] GitHub Actions 워크플로우 구성 (`deploy-dev.yml`, `deploy-prod.yml` DB `db push` + `daily-maintenance-sync.yml` 06:00 KST `/api/cron/daily-sync` Keep-Alive 호출)
 
 ### Phase 1. M1 데이터베이스 스키마 & RLS (`backend/supabase/migrations/`)
-- [ ] 초기 마이그레이션 작성: `stores`, `profiles`(공용 신원·PII 0%), `employee_pay_profiles`(급여·연락처·계좌 PII 1:1 격리 + `pay_rules` 계약), `invite_codes`(`created_by` NULLABLE — Day-0 `OWNER` 부트스트랩 지원), `shifts`(근무표·대타/시간 변경 요청·미근무 기록), `daily_operations`, `attendance_logs`(`operation_id` NULLABLE + `business_date`), `payroll_snapshots`, `support_inquiries`
-- [ ] 제약 조건 및 인덱스 검증 (`profiles(id, store_id)` Unique + `employee_pay_profiles` 복합 FK, `daily_operations`의 `(store_id, business_date)` Unique 및 단일 `OPENED` 부분 유니크 인덱스, `attendance_logs`의 `(store_id, business_date, profile_id)` Unique, `stores.allowed_radius_m` 30~50m 범위 등)
-- [ ] `SECURITY DEFINER STABLE SET search_path = public` 헬퍼 함수(`is_active = true` 퇴사자 차단 포함), 전 테이블 RLS, 원자적 RPC(`create_staff_profile`, `redeem_invite_code`, `open_store`, `request_shift_change`, `review_shift`, `confirm_payroll`) 및 `inquiry-screenshots` Storage RLS 정책 작성
+- [ ] 초기 마이그레이션 작성: `stores`, `profiles`(공용 신원·PII 0%), `employee_pay_profiles`(급여·연락처·계좌 PII 1:1 격리 + `pay_rules` 계약), `invite_codes`(`created_by` NULLABLE — Day-0 `OWNER` 부트스트랩 지원), `shifts`(근무표·대타/시간 변경 요청·미근무 기록), `daily_operations`, `attendance_logs`(`operation_id` NULLABLE + `business_date`), `payroll_snapshots`, `support_inquiries`, `recipes`(주류/음식 레시피북)
+- [ ] 제약 조건 및 인덱스 검증 (`profiles(id, store_id)` Unique + `employee_pay_profiles` 복합 FK, `daily_operations`의 `(store_id, business_date)` Unique 및 단일 `OPENED` 부분 유니크 인덱스, `attendance_logs`의 `(store_id, business_date, profile_id)` Unique, `recipes(store_id, category, display_order, name)` 인덱스, `stores.allowed_radius_m` 30~50m 범위 등)
+- [ ] `SECURITY DEFINER STABLE SET search_path = public` 헬퍼 함수(`is_active = true` 퇴사자 차단 포함), 전 테이블 RLS, 원자적 RPC(`create_staff_profile`, `redeem_invite_code`, `open_store`, `request_shift_change`, `review_shift`, `confirm_payroll`) 및 Storage RLS 정책(`inquiry-screenshots`, `recipe-images`) 작성
 - [ ] `dev` 테스트용 시드 데이터(`backend/supabase/seed.sql`) 작성 및 `supabase --workdir backend db push` 반영·검증
 
 ### Phase 2. 인증 & 6자리 초대 코드 온보딩 (`M1-F1`)
 - [ ] 진입/온보딩 화면(`/auth`) 및 퇴사자 차단 화면(`/auth/inactive`) 구현: 다크 스플래시 → [카카오로 3초 시작하기]
 - [ ] 사장님 직원 등록(`profiles` + `employee_pay_profiles` 동시 생성) + 6자리 초대 코드 발급(만료/1회 사용 제한) + [카톡 공유용 복사] 구현
 - [ ] 최초 접속자(Day-0 `OWNER` 선물 코드 포함) 6자리 코드 검증 → 이름·직급 확인 → `redeem_invite_code` RPC 즉시 매핑 플로우 구현
-- [ ] 역할별 하단 탭 네비게이션 레이아웃 구성 (크루 3탭 / 매니저 4탭 / 사장 4탭 — `근무표` 탭명 적용)
+- [ ] 역할별 하단 탭 네비게이션 레이아웃 구성 (`CREW` 4탭 / `MANAGER` 5탭 / `OWNER` 5탭 — `레시피`, `근무표` 탭명 적용)
 
 ### Phase 3. GPS 위치 기반 출퇴근 체크 & 디스코드 내부 발송 모듈 (`M1-F2`, `M1-F6`)
 - [ ] 서버 전용 디스코드 발송 내부 모듈 `frontend/src/lib/discord/notify.ts` 구현 (`'server-only'`, 채널별 Webhook `fetch()`, 3초 타임아웃, Next.js `after()` Non-Blocking 에러 격리, PII 미포함 Embed 빌더)
@@ -64,12 +64,13 @@
 - [ ] 마감 확정(`CLOSED`) 출퇴근 기록 + `employee_pay_profiles.pay_rules` 기반 실시간 예상 급여 계산기 구현 (휴게 공제·5인 미만 야간수당 선택·주휴수당·절사 단위 반영)
 - [ ] 사장님 [이번 달 급여 확정] `confirmPayroll` Server Action(불변 `payroll_snapshots` 생성) 및 크루·매니저 확정 명세 조회 구현
 
-### Phase 6. 개발자 문의하기(`M1-F7`), 관리 탭(`/admin`), Keep-Alive & 현장 검증
+### Phase 6. 매장 레시피북(`M1-F8`), 개발자 문의(`M1-F7`), 관리 탭(`/admin`), Keep-Alive & 현장 검증
+- [ ] 매장 레시피북(`/recipes`, `/recipes/[id]`, `/recipes/new`, `/recipes/[id]/edit`) 및 `createRecipe` / `updateRecipe` / `deleteRecipe` Server Actions 구현: 카테고리(`전체`/`주류`/`음식`) 필터·검색, `OWNER` 전용 등록·수정·삭제(클라이언트 리사이즈 후 `recipe-images` 직통 업로드, 교체/삭제 시 기존 파일 정리), 정형 재료 리스트(`jsonb`, 빈 값 허용) 및 설명 고대비 다크 UI
 - [ ] 전 직원 공통 `[개발자 문의하기]` 화면(`/support`) 및 `createSupportInquiry` Server Action 구현: 4유형(`BUG`/`FEATURE`/`HOWTO`/`URGENT`) 선택, 자동 진단 메타 수집, 클라이언트 리사이즈 후 Supabase Storage 직통 업로드 + `screenshot_path` 저장 + `#개발자-문의` 비동기 알림(앱 내 상세 링크 `/support/<id>` 포함, `URGENT` 시 개발자 멘션)
 - [ ] 앱 내 `[내 문의 내역]` 및 상세 화면(`/support/<id>`) 처리 상태(`OPEN`/`IN_PROGRESS`/`RESOLVED`)·답변 메모·신선한 Signed URL 이미지 열람 구현 (`OWNER`는 전체 문의 조회·상태 갱신)
 - [ ] `POST /api/cron/daily-sync` Route Handler (`X-Cron-Secret` 검증 + Supabase Keep-Alive 쿼리) 구현 및 GitHub Actions 스케줄 검증
 - [ ] `/admin` 3대 서브 섹션 완성: 직원·초대 코드 관리 / 월말 급여 정산 & 확정 / 매장 기본 설정([현재 내 위치로 매장 좌표 설정], GPS 허용 반경 30~50m 슬라이더)
-- [ ] 송리단길 매장 실기기 테스트 (Cloudflare `dev` 배포 환경): iOS/Android PWA 설치, 실내 GPS 30~50m 정확도, 카카오 로그인·새벽 마감·`after()` 기반 디스코드 8종 알림(`#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의`) 및 장애 비차단 실검증
+- [ ] 송리단길 매장 실기기 테스트 (Cloudflare `dev` 배포 환경): iOS/Android PWA 설치, 실내 GPS 30~50m 정확도, 카카오 로그인·새벽 마감·레시피 CRUD·`after()` 기반 디스코드 8종 알림(`#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의`) 및 장애 비차단 실검증
 - [ ] `prod` 배포, Day-0 `OWNER` 선물 초대 코드 시딩 및 [`context.md`](context.md#8-소유권-무중단-이관-runbook) 기준 소유권 이관 준비 완료
 
 ---

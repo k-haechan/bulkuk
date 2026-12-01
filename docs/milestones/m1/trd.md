@@ -18,6 +18,7 @@
 * `attendance_status`: `'NORMAL' | 'ADJUSTED'`
 * `inquiry_category`: `'BUG' | 'FEATURE' | 'HOWTO' | 'URGENT'`
 * `inquiry_status`: `'OPEN' | 'IN_PROGRESS' | 'RESOLVED'`
+* `recipe_category`: `'DRINK' | 'FOOD'` *(UI 표시: `주류` / `음식`)*
 
 ### 1.2 M1 코어 테이블 명세
 
@@ -175,10 +176,32 @@
 | `resolved_at` | `timestamptz` | NULLABLE | 해결 완료 시각 |
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
 
-### 1.3 Supabase Storage 버킷 (`inquiry-screenshots`)
-* **성격:** 비공개(Private) 버킷, 허용 MIME(`image/jpeg`, `image/png`, `image/webp`), 최대 파일 크기 **5MB**.
-* **업로드 경로 (Server Action 1MB 바디 제한 회피):** 프론트엔드에서 최대 폭 `1280px`로 리사이즈·압축한 뒤 **클라이언트에서 Supabase Storage로 직접 업로드**하고, `createSupportInquiry` Server Action에는 `screenshot_path` 문자열만 전달한다.
-* **경로 규칙 및 Storage RLS 정책:** `{store_id}/{reporter_id}/{inquiry_id}.{ext}` 경로로 저장하며, `storage.objects` 정책으로 `(storage.foldername(name))[1] = current_store_id()::text` 및 업로드는 본인 폴더(`(storage.foldername(name))[2] = current_profile_id()::text`)만 허용한다. 열람은 본인(`CREW`/`MANAGER`) 및 소속 매장 `OWNER`가 앱 상세 화면(`/support/<id>`) 진입 시 발급되는 신선한 단기 Signed URL로 수행한다.
+#### `recipes` — 매장 레시피북 (주류 / 음식)
+| 컬럼 | 타입 | 제약 / 기본값 | 설명 |
+| :--- | :--- | :--- | :--- |
+| `id` | `uuid` | PK, `gen_random_uuid()` | 레시피 ID |
+| `store_id` | `uuid` | FK → `stores(id)`, NOT NULL | 소속 매장 |
+| `category` | `recipe_category` | NOT NULL | `'DRINK'`(주류: 생맥주 푸어링 4종·사케) / `'FOOD'`(음식: 안주) |
+| `name` | `text` | NOT NULL | 메뉴명 (예: `생맥주 - 퍼펙트`, `생맥주 - 밀코`, `명란 구이`) |
+| `image_path` | `text` | NULLABLE | Supabase Storage `recipe-images` 경로 (선택) |
+| `ingredients` | `jsonb` | NOT NULL, DEFAULT `'[]'::jsonb` | 정형 재료·준비물 리스트 `[{ "name": string, "amount": string }]` (빈 배열 `[]` 허용) |
+| `description` | `text` | NOT NULL | 푸어링 각도·따르는 방법 / 사케 서빙 / 안주 조리·플레이팅 설명 |
+| `display_order` | `integer` | NOT NULL, DEFAULT `0` | 노출 정렬 우선순위 (예: `퍼펙트 → 클래식 → 퓨어 → 밀코` 순 고정) |
+| `created_by` | `uuid` | FK → `profiles(id)`, NOT NULL | 등록자 (`OWNER`) |
+| `updated_by` | `uuid` | FK → `profiles(id)`, NOT NULL | 최종 수정자 (`OWNER`) |
+| `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
+
+* **인덱스:** `CREATE INDEX idx_recipes_store_category ON recipes (store_id, category, display_order, name);`
+
+### 1.3 Supabase Storage 비공개 버킷 (`inquiry-screenshots`, `recipe-images`)
+* **공통 정책:** 비공개(Private) 버킷, 허용 MIME(`image/jpeg`, `image/png`, `image/webp`), 최대 파일 크기 **5MB**. Next.js Server Action 기본 `1MB` 바디 제한을 피하기 위해 프론트엔드에서 최대 폭 `1280px`로 리사이즈·압축한 뒤 **클라이언트에서 Supabase Storage로 직접 업로드**하고 Server Action에는 경로 문자열만 전달한다.
+* **`inquiry-screenshots` (개발자 문의 스크린샷):**
+  * 경로 규칙: `{store_id}/{reporter_id}/{inquiry_id}.{ext}`
+  * Storage RLS: `(storage.foldername(name))[1] = current_store_id()::text`, 업로드는 본인 폴더(`(storage.foldername(name))[2] = current_profile_id()::text`)만 허용. 열람은 본인(`CREW`/`MANAGER`) 및 소속 매장 `OWNER`가 앱 상세 화면(`/support/<id>`) 진입 시 신선한 단기 Signed URL로 수행.
+* **`recipe-images` (매장 레시피 대표 이미지):**
+  * 경로 규칙: `{store_id}/{recipe_id}.{ext}`
+  * Storage RLS: `(storage.foldername(name))[1] = current_store_id()::text` 기준 소속 매장 재직자 전원(`OWNER`/`MANAGER`/`CREW`) `SELECT` 허용(신선한 단기 Signed URL), `INSERT`/`UPDATE`/`DELETE`는 **`OWNER` 단독** 허용.
+  * **고아 파일 정리:** `updateRecipe`(이미지 교체·제거) 및 `deleteRecipe` 시 이전 `image_path`를 서버에서 Best-Effort 삭제해 무료 티어 1GB 스토리지 누수를 방지한다.
 
 ---
 
@@ -192,7 +215,7 @@
   * 내부 조회 조건: **`WHERE auth_user_id = auth.uid() AND is_active = true`**
   * 실행 권한: `REVOKE ALL ON FUNCTION ... FROM PUBLIC; GRANT EXECUTE ON FUNCTION ... TO authenticated;`
 * 모든 `SECURITY DEFINER` RPC(`redeem_invite_code`, `request_shift_change`, `review_shift` 등) 역시 `SET search_path = public` 및 `REVOKE EXECUTE FROM anon`을 강제한다.
-* **퇴사자(`is_active = false`) 완전 차단:** 헬퍼 함수가 `NULL`을 반환하므로 과거 급여 명세를 포함한 모든 테이블 RLS가 즉시 차단되며, Next.js 세션 가드에서도 `/auth/inactive`로 리다이렉트한다.
+* **퇴사자(`is_active = false`) 완전 차단:** 헬퍼 함수가 `NULL`을 반환하므로 과거 급여 명세·레시피북을 포함한 모든 테이블 RLS가 즉시 차단되며, Next.js 세션 가드에서도 `/auth/inactive`로 리다이렉트한다.
 
 ### 2.2 테이블별 RLS 매트릭스
 
@@ -207,6 +230,7 @@
 | `attendance_logs` | 소속 매장 SELECT (보정은 Next.js 서버 경유) | 소속 매장 SELECT (보정은 Next.js 서버 경유) | 본인 행 SELECT (출퇴근 체크 쓰기는 `/api/attendance/verify-gps`에서 Service Role로 수행) |
 | `payroll_snapshots` | 소속 매장 SELECT / INSERT (UPDATE·DELETE 불가) | 본인 행 SELECT | 본인 행 SELECT |
 | `support_inquiries` | 소속 매장 SELECT / INSERT / UPDATE(상태·답변 메모) | 본인 행 SELECT / INSERT | 본인 행 SELECT / INSERT |
+| `recipes` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
 
 * **개발자(`DEVELOPER`) 문의 상태 갱신:** M1에서는 개발자가 Supabase `Developer` 권한(대시보드/SQL 또는 추후 운영 도구)으로 `support_inquiries`의 `status`·`resolution_note`·`resolved_at`을 갱신하며, `OWNER`도 앱 내에서 상태·메모를 갱신할 수 있다.
 
@@ -283,6 +307,7 @@
 | `reviewShift` | `OWNER`, `MANAGER` | `review_shift` RPC: `request_status`(`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 + `APPROVED` 시 대타(`original_profile_id` 보존 후 `profile_id` 갱신) 및 변경 시각(`scheduled_start_at`/`scheduled_end_at`) 원자 반영 | `SHIFT_REVIEWED` (`#출퇴근-근무표`) |
 | `confirmPayroll` | `OWNER` | `confirm_payroll` RPC: `CLOSED` 영업일 확정 근태 + `employee_pay_profiles.pay_rules` 기준 불변 `payroll_snapshots` 일괄 INSERT (`confirmed_at = now()`) | *(급여 PII 보호 — 디스코드 미발송)* |
 | `createSupportInquiry` | `OWNER`, `MANAGER`, `CREW` | `support_inquiries` INSERT(`status = 'OPEN'`, `screenshot_path` 경로 소유권 검증, `device_context` 비식별 검증) | `INQUIRY_CREATED` (`#개발자-문의`) |
+| `createRecipe` / `updateRecipe` / `deleteRecipe` | **`OWNER` 단독** | `recipes` INSERT/UPDATE/DELETE(`image_path` 소속 `store_id` 접두사 검증, `ingredients` 정형 JSON 검증, 이미지 교체·삭제 시 이전 `recipe-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
 
 ### 3.4 `POST /api/cron/daily-sync` (정기 배치 · Keep-Alive Route Handler)
 * **인증:** 요청 헤더 `X-Cron-Secret`과 Cloudflare 런타임 시크릿 `CRON_SECRET`을 상수 시간 비교(timing-safe compare) 검증 (`401` 차단).
