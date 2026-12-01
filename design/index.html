@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#151715">
 <meta name="color-scheme" content="dark">
-<title>벌컥 (Bulkuk) · M1 와이어프레임 보드</title>
+<title>벌컥 (Bulkuk) · M1 와이어프레임 &amp; 엣지 케이스 보드</title>
 <link rel="stylesheet" href="shared/tokens.css">
 <style>
 * { box-sizing: border-box; }
@@ -14,6 +14,7 @@ body {
   min-height: 100vh;
   background-image: radial-gradient(rgba(243, 242, 233, 0.055) 1px, transparent 1px);
   background-size: 24px 24px;
+  font-family: var(--font-sans);
 }
 button, a { font: inherit; color: inherit; text-decoration: none; cursor: pointer; border: 0; background: none; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
@@ -21,7 +22,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
 /* Sticky Board Header */
 .board-header {
   position: sticky; top: 0; z-index: 20;
-  background: rgba(21, 23, 21, 0.92);
+  background: rgba(21, 23, 21, 0.94);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
   padding: 12px clamp(16px, 3vw, 36px);
@@ -36,31 +37,41 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
   padding: 3px 9px; border-radius: 999px; white-space: nowrap;
 }
 
-.toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .seg {
   display: inline-flex; align-items: center; gap: 3px;
   background: var(--sidebar); border: 1px solid var(--line);
-  padding: 3px; border-radius: 10px;
+  padding: 3px; border-radius: 10px; flex-wrap: wrap;
 }
 .seg button {
-  padding: 6px 11px; border-radius: 7px; font-size: 13px; font-weight: 600;
+  padding: 6px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
   color: var(--muted); white-space: nowrap; transition: background .15s, color .15s;
 }
 .seg button:hover { color: var(--ink); }
 .seg button.active { background: #363930; color: #ffe1a5; }
+.toggle-pill {
+  padding: 7px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 650;
+  border: 1px solid var(--line); background: var(--sidebar); color: var(--muted);
+  transition: border-color .15s, color .15s, background .15s;
+}
+.toggle-pill.active { background: #363930; border-color: #6b5a34; color: #ffe1a5; }
 
 /* Board Canvas */
 .board-main {
-  padding: 24px clamp(16px, 3vw, 36px) 64px;
-  max-width: 1920px; margin: 0 auto;
+  padding: 24px clamp(16px, 3vw, 36px) 72px;
+  max-width: 1960px; margin: 0 auto;
 }
 .board-intro {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  margin-bottom: 26px; padding-bottom: 18px; border-bottom: 1px solid var(--line);
+  margin-bottom: 28px; padding-bottom: 18px; border-bottom: 1px solid var(--line);
 }
 .board-intro h1 { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.04em; margin: 0 0 6px; }
-.board-intro p { margin: 0; font-size: 14px; color: var(--muted); }
-.board-stats { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.board-intro p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.55; max-width: 780px; }
+.board-intro code {
+  font-family: var(--font-mono); font-size: 12.5px; color: #ffd283;
+  background: #272923; padding: 1px 6px; border-radius: 5px;
+}
+.board-stats { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
 .board-stats span {
   background: var(--panel); border: 1px solid var(--line);
   padding: 5px 11px; border-radius: 8px; font-variant-numeric: tabular-nums;
@@ -68,110 +79,136 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
 .board-stats strong { color: var(--ink); font-weight: 700; }
 
 /* Swimlanes */
-.swimlane { margin-bottom: 36px; }
+.swimlane { margin-bottom: 42px; }
 .lane-head {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin-bottom: 16px;
 }
 .lane-num {
-  width: 24px; height: 24px; border-radius: 7px;
+  width: 26px; height: 26px; border-radius: 7px;
   background: #393426; color: var(--amber); border: 1px solid #594b2d;
-  display: inline-grid; place-items: center; font-size: 12px; font-weight: 800;
+  display: inline-grid; place-items: center; font-size: 12.5px; font-weight: 800;
 }
-.lane-head h2 { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.03em; }
+.lane-head h2 { margin: 0; font-size: 18px; font-weight: 750; letter-spacing: -.03em; }
 .lane-head p { margin: 0; font-size: 13px; color: var(--muted); }
 
-.lane-row {
-  display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap;
-}
-.flow-arrow {
-  align-self: center; color: #676c60; font-size: 18px; font-weight: 700;
-  user-select: none; padding: 0 2px;
+.lane-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-w, 300px), 1fr));
+  gap: 18px;
+  align-items: start;
 }
 
-/* Screen Card */
+/* Wireframe Screenshot Card */
 .card {
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
-  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  padding: 13px; display: flex; flex-direction: column; gap: 11px;
   transition: border-color .18s, transform .18s, box-shadow .18s;
-  width: min-content;
 }
 .card:hover {
   border-color: #77633c;
   transform: translateY(-2px);
   box-shadow: 0 14px 36px rgba(0, 0, 0, .38);
 }
-.card-meta {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
-}
-.card-title-wrap { min-width: 0; }
-.card-route {
-  display: inline-block; font-family: var(--font-mono); font-size: 11px;
-  color: var(--amber); background: #2d291f; border: 1px solid #4a3f28;
-  padding: 2px 7px; border-radius: 5px; margin-bottom: 5px;
-}
-.card-title { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
-.card-desc { margin: 3px 0 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.card.is-edge { border-color: #493831; }
+.card.is-edge:hover { border-color: #a96752; }
 
-.card-badges { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; flex-shrink: 0; }
+.card-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+}
+.card-id-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.seq-num {
+  font-family: var(--font-mono); font-size: 11.5px; font-weight: 800;
+  color: #1c1811; background: var(--amber);
+  padding: 2px 7px; border-radius: 5px;
+}
+.card.is-edge .seq-num { background: #e89b82; color: #221411; }
+.spec-id {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+  color: #c8cbbd; background: #2c2f29; border: 1px solid #3f433a;
+  padding: 2px 6px; border-radius: 5px;
+}
+.card-route {
+  display: inline-block; margin-bottom: 5px;
+  font-family: var(--font-mono); font-size: 11px;
+  color: var(--amber); background: #2d291f; border: 1px solid #4a3f28;
+  padding: 2px 7px; border-radius: 5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.card-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.card-title { margin: 0; font-size: 15px; font-weight: 750; letter-spacing: -.02em; line-height: 1.3; color: var(--ink); }
+
 .role-tag {
-  font-size: 11px; font-weight: 650; padding: 2px 7px; border-radius: 5px; white-space: nowrap;
+  font-size: 11px; font-weight: 650; padding: 2px 7px; border-radius: 5px; white-space: nowrap; flex-shrink: 0;
 }
 .role-all { background: #33362f; color: #c8cbbd; }
 .role-crew { background: #2e4033; color: #a8d7ad; }
 .role-manager { background: #473b25; color: #f0c47d; }
 .role-owner { background: #383542; color: #cbc2eb; }
-.role-inactive { background: #46332f; color: #efac96; }
+.role-edge { background: #46332f; color: #efac96; }
 
-/* Scaled Iframe Viewport Box (Scroll-Trap Safe) */
-.viewport-shell {
-  position: relative; overflow: hidden; border-radius: 12px;
-  border: 1px solid #3c4038; background: var(--page);
-  width: var(--box-w); height: var(--box-h);
+/* Crisp 2x Screenshot Frame */
+.shot-btn {
+  position: relative; display: block; width: 100%; padding: 0;
+  border-radius: 12px; overflow: hidden;
+  border: 1px solid #3c4038; background: #141614;
+  aspect-ratio: 390 / 844;
 }
-.viewport-shell.is-loading::before {
-  content: "화면 불러오는 중…";
-  position: absolute; inset: 0; display: grid; place-items: center;
-  font-size: 12px; color: var(--muted);
-  background: linear-gradient(110deg, #1b1d19 30%, #242722 50%, #1b1d19 70%);
-  background-size: 200% 100%; animation: shimmer 1.4s infinite linear;
-  z-index: 1;
+.shot-btn img {
+  width: 100%; height: 100%; object-fit: cover; object-position: top center;
+  display: block; transition: transform .22s ease;
 }
-@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-
-.viewport-shell iframe {
-  position: absolute; top: 0; left: 0;
-  width: var(--vp-w); height: var(--vp-h);
-  border: 0; background: var(--page);
-  transform: scale(var(--scale));
-  transform-origin: top left;
-  pointer-events: none; /* Prevents scroll-trap on board */
-  opacity: 0; transition: opacity .22s ease;
-}
-.viewport-shell iframe.loaded { opacity: 1; }
-
-.click-veil {
-  position: absolute; inset: 0; z-index: 2;
-  display: flex; align-items: flex-end; justify-content: center; padding: 12px;
-  background: linear-gradient(180deg, transparent 65%, rgba(15, 17, 15, .72) 100%);
+.card:hover .shot-btn img { transform: scale(1.012); }
+.shot-veil {
+  position: absolute; inset: 0;
+  display: flex; align-items: flex-end; justify-content: center; padding: 14px;
+  background: linear-gradient(180deg, transparent 62%, rgba(12, 14, 12, .84) 100%);
   opacity: 0; transition: opacity .16s ease;
 }
-.card:hover .click-veil, .click-veil:focus-visible { opacity: 1; }
+.shot-btn:hover .shot-veil, .shot-btn:focus-visible .shot-veil { opacity: 1; }
 .veil-pill {
   background: var(--amber); color: var(--amber-ink);
-  font-size: 12px; font-weight: 750; padding: 6px 12px; border-radius: 999px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+  font-size: 12.5px; font-weight: 750; padding: 7px 14px; border-radius: 999px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .55);
 }
 
-.card-foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  font-size: 11.5px; color: var(--muted); padding-top: 2px;
+/* Figma-style Edge-Case Annotation Card */
+.annot-box {
+  background: #1b1e19; border: 1px solid #343830; border-radius: 11px;
+  padding: 10px 11px; display: flex; flex-direction: column; gap: 7px;
+  font-size: 12px; line-height: 1.5;
 }
-.card-foot a {
-  color: #c7cabd; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--line);
-  transition: border-color .15s, color .15s;
+.card.is-edge .annot-box {
+  background: #231c1a; border-color: #4c3731;
 }
-.card-foot a:hover { border-color: var(--amber); color: var(--amber); }
+body.hide-annots .annot-box { display: none; }
+.annot-row { display: grid; grid-template-columns: 62px 1fr; gap: 6px; align-items: start; }
+.annot-row dt {
+  font-size: 11px; font-weight: 750; color: #a7ab9c; margin: 0; padding-top: 1px;
+}
+.card.is-edge .annot-row dt { color: #e2a996; }
+.annot-row dd { margin: 0; color: #dcded2; }
+.annot-row.guard dd { color: #f1cc85; font-weight: 500; }
+
+/* CTA Action Bar */
+.cta-bar {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.cta-primary {
+  flex: 1; min-width: 126px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  background: var(--amber); color: var(--amber-ink);
+  font-size: 12.5px; font-weight: 750; padding: 8px 11px; border-radius: 9px;
+  transition: filter .15s;
+}
+.cta-primary:hover { filter: brightness(1.07); }
+.cta-sec {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 7px 9px; border-radius: 9px; font-size: 12px; font-weight: 600;
+  border: 1px solid #3e4239; background: #242721; color: #cfd2c4;
+  transition: border-color .15s, color .15s; white-space: nowrap;
+}
+.cta-sec:hover { border-color: var(--amber); color: #ffe1a5; }
 
 /* Live Interactive Focus Modal */
 dialog.focus-modal {
@@ -188,20 +225,26 @@ dialog.focus-modal::backdrop { background: rgba(8, 10, 8, .78); backdrop-filter:
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 12px 18px; border-bottom: 1px solid var(--line); background: #191b18;
 }
-.modal-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.modal-info { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
 .modal-info strong { font-size: 15px; letter-spacing: -.02em; }
-.modal-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.modal-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .mbtn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 11px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
   border: 1px solid #41463c; background: #262923; color: var(--ink);
 }
 .mbtn:hover { border-color: var(--amber); color: #ffe1a5; }
-.mbtn.amber { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
+.mbtn.amber { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); font-weight: 750; }
+
+.modal-note {
+  padding: 9px 18px; background: #20231e; border-bottom: 1px solid var(--line);
+  font-size: 12.5px; color: #d5d7ca; display: flex; gap: 16px; flex-wrap: wrap;
+}
+.modal-note b { color: var(--amber); font-weight: 700; margin-right: 4px; }
 
 .modal-stage {
   flex: 1; min-height: 0; display: grid; place-items: center;
-  padding: 18px; overflow: auto;
+  padding: 16px; overflow: auto;
   background: radial-gradient(rgba(243, 242, 233, .045) 1px, transparent 1px) var(--page);
   background-size: 20px 20px;
 }
@@ -210,7 +253,7 @@ dialog.focus-modal::backdrop { background: rgba(8, 10, 8, .78); backdrop-filter:
   overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
   transition: width .2s ease, height .2s ease;
 }
-.live-frame-wrap.mobile { width: 390px; height: min(844px, calc(92vh - 108px)); max-width: 100%; }
+.live-frame-wrap.mobile { width: 390px; height: min(844px, calc(92vh - 150px)); max-width: 100%; }
 .live-frame-wrap.desktop { width: min(1240px, 100%); height: 100%; border-radius: 12px; }
 .live-frame-wrap iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--page); }
 
@@ -219,10 +262,14 @@ dialog.focus-modal::backdrop { background: rgba(8, 10, 8, .78); backdrop-filter:
   border: 1px dashed var(--line); border-radius: 14px; background: var(--panel);
 }
 
-@media (max-width: 720px) {
-  .flow-arrow { display: none; }
-  .board-header { gap: 10px; }
+#toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 16px);
+  background: #2b2e26; color: #f6f5ec; border: 1px solid #6b5a34;
+  padding: 10px 16px; border-radius: 11px; font-size: 13px; font-weight: 600;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+  opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 99;
 }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
 </style>
 </head>
 <body>
@@ -231,41 +278,44 @@ dialog.focus-modal::backdrop { background: rgba(8, 10, 8, .78); backdrop-filter:
   <div class="board-brand">
     <img class="ko" src="../frontend/public/brand/bulkuk-wordmark-ko-amber.svg" alt="벌컥">
     <img class="en" src="../frontend/public/brand/bulkuk-wordmark-en-white.svg" alt="BULKUK">
-    <span class="board-tag">M1 와이어프레임 보드</span>
+    <span class="board-tag">M1 와이어프레임 · 엣지 케이스 보드</span>
   </div>
 
   <div class="toolbar">
-    <div class="seg" role="group" aria-label="역할 필터" id="role-filters">
-      <button type="button" data-filter="all" class="active">전체 (16)</button>
+    <div class="seg" role="group" aria-label="화면 필터" id="role-filters">
+      <button type="button" data-filter="all" class="active">전체 (22)</button>
+      <button type="button" data-filter="core">핵심 흐름 (11)</button>
+      <button type="button" data-filter="edge">엣지 케이스 (11)</button>
       <button type="button" data-filter="onboarding">온보딩</button>
       <button type="button" data-filter="crew">크루</button>
       <button type="button" data-filter="manager">매니저</button>
       <button type="button" data-filter="owner">사장</button>
     </div>
 
-    <div class="seg" role="group" aria-label="기기 프리뷰 모드" id="device-toggle">
-      <button type="button" data-device="mobile" class="active">모바일 390px</button>
-      <button type="button" data-device="desktop">데스크톱 1280px</button>
+    <div class="seg" role="group" aria-label="카드 크기" id="size-toggle">
+      <button type="button" data-size="250">컴팩트</button>
+      <button type="button" data-size="300" class="active">기본</button>
+      <button type="button" data-size="360">크게</button>
     </div>
 
-    <div class="seg" role="group" aria-label="보드 확대 배율" id="zoom-toggle">
-      <button type="button" data-zoom="0.6">60%</button>
-      <button type="button" data-zoom="0.75" class="active">75%</button>
-      <button type="button" data-zoom="1">100%</button>
-    </div>
+    <button type="button" class="toggle-pill active" id="annot-toggle" aria-pressed="true">주석 표시</button>
   </div>
 </header>
 
 <main class="board-main">
   <section class="board-intro">
     <div>
-      <h1>송리단길 벌컥 M1 화면 흐름도</h1>
-      <p>각 카드는 <code>design/pages/*.html</code> 실제 소스를 경량 지연 로딩 <code>iframe</code>으로 띄웁니다. 카드를 클릭하면 모달에서 바로 인터랙션을 조작할 수 있어요.</p>
+      <h1>송리단길 벌컥 M1 와이어프레임 &amp; 엣지 케이스 보드</h1>
+      <p>
+        22개 주요 분기 화면을 <strong>2x 고해상도 정적 캡처 + 엣지 케이스 주석</strong>으로 한눈에 검토하고,
+        각 카드의 <strong>[라이브 목업 체험]</strong> CTA를 누르면 실제 인터랙티브 목업(<code>design/pages/*.html</code>)이 해당 분기 상태로 즉시 열립니다.
+        공개 URL 복사 버튼으로 Figma 보드 CTA 버튼에 바로 매핑할 수 있습니다.
+      </p>
     </div>
     <div class="board-stats">
       <span>독립 페이지 <strong>14개</strong></span>
-      <span>상태 변형 포함 <strong>16장</strong></span>
-      <span>표시 중 <strong id="visible-count">16장</strong></span>
+      <span>분기 캡처 <strong>22장 (2x)</strong></span>
+      <span>표시 중 <strong id="visible-count">22장</strong></span>
     </div>
   </section>
 
@@ -275,7 +325,9 @@ dialog.focus-modal::backdrop { background: rgba(8, 10, 8, .78); backdrop-filter:
 <dialog class="focus-modal" id="focus-modal">
   <div class="modal-bar">
     <div class="modal-info">
-      <span class="card-route" id="m-route" style="margin:0">/</span>
+      <span class="seq-num" id="m-seq">01</span>
+      <span class="spec-id" id="m-spec">M1-S01</span>
+      <span class="card-route" id="m-route">/auth</span>
       <strong id="m-title">화면 미리보기</strong>
       <span class="role-tag role-all" id="m-role">전 직원</span>
     </div>
@@ -283,16 +335,20 @@ dialog.focus-modal::backdrop { background: rgba(8, 10, 8, .78); backdrop-filter:
       <button type="button" class="mbtn" id="m-prev" aria-label="이전 화면">← 이전</button>
       <button type="button" class="mbtn" id="m-next" aria-label="다음 화면">다음 →</button>
       <button type="button" class="mbtn" id="m-device">데스크톱 보기</button>
+      <button type="button" class="mbtn" id="m-copy">CTA URL 복사</button>
       <a class="mbtn amber" id="m-open-tab" href="#" target="_blank" rel="noopener">새 탭에서 열기 ↗</a>
       <button type="button" class="mbtn" id="m-close" aria-label="닫기">닫기 ✕</button>
     </div>
   </div>
+  <div class="modal-note" id="m-note"></div>
   <div class="modal-stage">
     <div class="live-frame-wrap mobile" id="m-frame-wrap">
       <iframe id="m-iframe" title="라이브 인터랙티브 미리보기"></iframe>
     </div>
   </div>
 </dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 "use strict";
@@ -301,258 +357,343 @@ const LANES = [
   {
     id: "onboarding",
     num: 1,
-    title: "진입 · 온보딩",
-    desc: "카카오 로그인, 6자리 초대 코드 연결 및 퇴사자 접근 차단 경계",
+    title: "진입 · 온보딩 · 퇴사 차단",
+    desc: "카카오 로그인, 6자리 초대 코드 검증(만료·중복 차단) 및 퇴사자 접근 격리",
     cards: [
       {
-        id: "auth",
+        seq: "01", spec: "M1-S01", kind: "core",
         route: "/auth",
-        file: "pages/auth.html",
-        src: "pages/auth.html?embed=1",
-        standalone: "pages/auth.html",
-        title: "계정 연결 · 온보딩",
-        desc: "9:16 생맥주 푸어 비주얼 · 카카오 로그인 · 6자리 초대 코드 검증",
-        roleLabel: "전 직원",
-        roleTone: "role-all",
-        tags: ["onboarding", "crew", "manager", "owner"]
+        img: "captures/01_auth_default.png",
+        live: "pages/auth.html",
+        title: "온보딩 기본 화면",
+        roleLabel: "전 직원", roleTone: "role-all",
+        trigger: "비로그인 세션 최초 앱 진입",
+        why: "아르바이트 첫 출근 날 1분 내 카카오 계정과 사전 등록 프로필 연결 · 9:16 생맥주 푸어 비주얼로 브랜드 톤 전달",
+        guard: "middleware.ts가 비로그인 요청의 /auth 외 전 경로를 리다이렉트",
+        tags: ["core", "onboarding", "crew", "manager", "owner"]
       },
       {
-        id: "auth-inactive",
+        seq: "02", spec: "M1-B02", kind: "edge",
+        route: "/auth?modal=invite-error",
+        img: "captures/02_auth_invite_error.png",
+        live: "pages/auth.html?modal=invite-error",
+        title: "초대 코드 만료 · 중복 매핑 차단",
+        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        trigger: "만료 코드(999999) 또는 기연결 카카오 계정 중복 시도(111111)",
+        why: "사장님 재발급 후 구 코드 혼선 및 타인의 코드 재사용 사고 방지",
+        guard: "redeem_invite_code RPC 1회 사용 원자 검증 · 재발급 시 구 미사용 코드 자동 만료",
+        tags: ["edge", "onboarding", "crew", "owner"]
+      },
+      {
+        seq: "03", spec: "M1-S02", kind: "edge",
         route: "/auth/inactive",
-        file: "pages/auth-inactive.html",
-        src: "pages/auth-inactive.html?embed=1",
-        standalone: "pages/auth-inactive.html",
-        title: "퇴사자 접근 차단",
-        desc: "is_active = false 처리된 계정의 매장·급여 데이터 접근 차단 안내",
-        roleLabel: "퇴사 차단",
-        roleTone: "role-inactive",
-        tags: ["onboarding", "owner"]
+        img: "captures/03_auth_inactive.png",
+        live: "pages/auth-inactive.html",
+        title: "퇴사자 접근 차단 화면",
+        roleLabel: "퇴사 차단", roleTone: "role-edge",
+        trigger: "profiles.is_active = false 계정의 재접속 또는 URL 직접 입력",
+        why: "퇴사 직원이 마감 노트·근무표·타 직원 동선 등 내부 운영 데이터를 열람하지 못하도록 즉시 차단",
+        guard: "RLS 헬퍼 함수 is_active = true 강제 + 모든 API/Action 403 INACTIVE_PROFILE 차단",
+        tags: ["edge", "onboarding", "owner"]
       }
     ]
   },
   {
     id: "operations",
     num: 2,
-    title: "현장 일일 운영 사이클 (홈 · 오픈 · 마감)",
-    desc: "오픈 전 매뉴얼·전달사항 확인 → 영업 중 GPS 출퇴근·필요 물품 → 새벽 통합 일일 마감(매니저 동시 퇴근 포함)",
+    title: "현장 일일 운영 사이클 · GPS & 마감 엣지 케이스",
+    desc: "오픈 전 매뉴얼/전달사항 → 영업 중 GPS 4종 검증 → 새벽 통합 마감 · 매니저 동시 퇴근 · 확정 월 잠금",
     cards: [
       {
-        id: "home-manager",
-        route: "/",
-        file: "pages/home.html",
-        src: "pages/home.html?embed=1&role=manager&state=open",
-        standalone: "pages/home.html?role=manager&state=open",
-        title: "운영 홈 (영업 중)",
-        desc: "송리단길 히어로 · 4대 지표 · 필요 물품 퀵 카드 · 오늘의 근무자 · 마감 노트",
-        roleLabel: "매니저",
-        roleTone: "role-manager",
-        tags: ["manager", "owner"]
+        seq: "04", spec: "M1-S03", kind: "core",
+        route: "/ (매니저 · 영업 중)",
+        img: "captures/04_home_manager_open.png",
+        live: "pages/home.html?role=manager&state=open",
+        title: "운영 홈 (5탭 · 필요 물품 퀵카드)",
+        roleLabel: "매니저", roleTone: "role-manager",
+        trigger: "당일 OPENED 상태 · MANAGER 하단 5탭 진입",
+        why: "매장 히어로·4대 지표·필요 물품 3초 등록 카드·오늘의 근무자·크림지 마감 노트를 한 화면에서 파악",
+        guard: "모든 시각은 클라이언트 시계가 아닌 PostgreSQL now() 서버 타임스탬프 기준",
+        tags: ["core", "manager", "owner"]
       },
       {
-        id: "home-crew-open",
-        route: "/ (오픈 담당)",
-        file: "pages/home.html?role=crew&state=before-open",
-        src: "pages/home.html?embed=1&role=crew&state=before-open",
-        standalone: "pages/home.html?role=crew&state=before-open",
-        title: "크루 오픈 담당 홈 (오픈 전)",
-        desc: "오픈 필수 매뉴얼 체크리스트 · 전일 전달사항 확인 · 매장 오픈 카드 최상단 노출",
-        roleLabel: "크루 · 오픈 담당",
-        roleTone: "role-crew",
-        tags: ["crew"]
+        seq: "05", spec: "M1-S03", kind: "core",
+        route: "/ (크루 오픈 담당 · 오픈 전)",
+        img: "captures/05_home_crew_before_open.png",
+        live: "pages/home.html?role=crew&state=before-open",
+        title: "크루 오픈 담당 홈 (4탭 · 오픈 전)",
+        roleLabel: "크루 · 오픈 담당", roleTone: "role-crew",
+        trigger: "오픈 전 + 당일 is_open_shift = true 크루 진입",
+        why: "바쁜 오픈 시간대 전일 전달사항과 오픈 필수 매뉴얼 체크리스트를 히어로보다 최상단 우선 노출",
+        guard: "당일 출근 체크 완료 + 필수 매뉴얼 체크 + 전달사항 확인 3조건 충족 시 openStore 허용",
+        tags: ["core", "crew"]
       },
       {
-        id: "ops-before-open",
+        seq: "06", spec: "M1-S03", kind: "edge",
+        route: "/?state=day0-empty",
+        img: "captures/06_home_day0_empty.png",
+        live: "pages/home.html?role=manager&state=day0-empty",
+        title: "Day-0 첫 영업일 빈 상태",
+        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        trigger: "전일 마감 기록·오늘 근무 일정·필요 물품이 모두 0건인 초기 상태",
+        why: "개시 첫날 빈 테이블로 레이아웃이 깨지거나 오류처럼 보이지 않도록 명확한 안내 문구 제공",
+        guard: "전일 CLOSED 레코드 null 허용 · 안전 폴백 문구 렌더링",
+        tags: ["edge", "manager", "owner"]
+      },
+      {
+        seq: "07", spec: "M1-S03", kind: "edge",
+        route: "/?offline=1",
+        img: "captures/07_home_offline.png",
+        live: "pages/home.html?role=manager&state=open&offline=1",
+        title: "오프라인 네트워크 단절 차단",
+        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        trigger: "지하/창고 등에서 navigator.onLine === false 단절 발생",
+        why: "기기 시계 기반 오프라인 출퇴근 체크(시각 조작·GPS 우회)를 원천 차단하고 즉시 안내",
+        guard: "상단 경고 배너 노출 + 출퇴근·오픈·마감·물품 등록 버튼 전체 disabled",
+        tags: ["edge", "crew", "manager", "owner"]
+      },
+      {
+        seq: "08", spec: "M1-B01", kind: "edge",
+        route: "/?sheet=gps-fail",
+        img: "captures/08_gps_radius_fail_78m.png",
+        live: "pages/home.html?role=crew&state=open&sheet=gps-fail",
+        title: "GPS 허용 반경 초과 (78m)",
+        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        trigger: "송리단길 매장 기준 좌표에서 78m 측정 (허용 40m 초과)",
+        why: "상가 밀집 지역에서 집·지하철역 대리 출근 체크를 막기 위해 30~50m 정밀 반경 강제",
+        guard: "POST /api/attendance/verify-gps (lib/gps/verify.ts Haversine) 403 OUT_OF_RADIUS 차단",
+        tags: ["edge", "crew", "manager"]
+      },
+      {
+        seq: "09", spec: "M1-B01", kind: "edge",
+        route: "/?sheet=gps-accuracy",
+        img: "captures/09_gps_accuracy_warn_65m.png",
+        live: "pages/home.html?role=crew&state=open&sheet=gps-accuracy",
+        title: "GPS 실내 정확도 불량 (±65m)",
+        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        trigger: "실내 전파 오차로 coords.accuracy > 50m 측정 시",
+        why: "실제 매장 안인데 전파가 튈 때 단순 실패 대신 '입구·창가 쪽 재측정' 행동 가이드 제공",
+        guard: "accuracy > 50m 측정치는 통과 차단 + enableHighAccuracy 재측정 유도",
+        tags: ["edge", "crew", "manager"]
+      },
+      {
+        seq: "10", spec: "M1-B01", kind: "edge",
+        route: "/?state=prev-unclosed",
+        img: "captures/10_gps_prev_unclosed_409.png",
+        live: "pages/home.html?role=crew&state=prev-unclosed&sheet=attendance",
+        title: "전일 18h 미마감 출근 차단 (409)",
+        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        trigger: "전일 영업일이 OPENED 상태로 18시간 초과 잔류 시 신규 출근 시도",
+        why: "오늘 출근이 어제 영업일에 오귀속되어 급여·매출 정산이 꼬이는 치명적 사고 방지",
+        guard: "서버 409 PREV_OPERATION_UNCLOSED 차단 · 관리자 마감 바로가기 안내",
+        tags: ["edge", "crew", "manager", "owner"]
+      },
+      {
+        seq: "11", spec: "M1-S04", kind: "core",
         route: "/operations (오픈 전)",
-        file: "pages/operations.html?state=before-open",
-        src: "pages/operations.html?embed=1&role=manager&state=before-open",
-        standalone: "pages/operations.html?role=manager&state=before-open",
-        title: "매장 오픈 시작",
-        desc: "오픈 필수 매뉴얼 체크 + 전일 전달사항 확인 후 서버 시각으로 당일 영업일 오픈",
-        roleLabel: "매니저·오픈 담당",
-        roleTone: "role-manager",
-        tags: ["crew", "manager", "owner"]
+        img: "captures/11_ops_before_open_checklist.png",
+        live: "pages/operations.html?role=manager&state=before-open",
+        title: "매장 오픈 · 필수 매뉴얼 체크",
+        roleLabel: "매니저·오픈 담당", roleTone: "role-manager",
+        trigger: "영업일 오픈 전 /operations 진입",
+        why: "CO2 밸브 오픈·냉각기 온도 등 안전/품질 필수 항목 체크 없이는 오픈 불가하도록 강제",
+        guard: "is_required=true 전체 체크 필수 · 완료 시 open_checklist_snapshot jsonb 불변 저장",
+        tags: ["core", "crew", "manager", "owner"]
       },
       {
-        id: "ops-open",
-        route: "/operations",
-        file: "pages/operations.html",
-        src: "pages/operations.html?embed=1&role=manager&state=open",
-        standalone: "pages/operations.html?role=manager&state=open",
-        title: "오픈·마감 (영업 중)",
-        desc: "오픈 체크 스냅샷 진행 타임라인, 오픈 담당 목록, 관리자 일일 마감 진입",
-        roleLabel: "매니저·사장",
-        roleTone: "role-manager",
-        tags: ["manager", "owner"]
-      },
-      {
-        id: "ops-close",
+        seq: "12", spec: "M1-S05", kind: "edge",
         route: "/operations/close",
-        file: "pages/operations-close.html",
-        src: "pages/operations-close.html?embed=1&role=manager&state=open",
-        standalone: "pages/operations-close.html?role=manager&state=open",
-        title: "관리자 2단계 일일 마감",
-        desc: "STEP 1 근태 보정·매니저 동시 퇴근 → STEP 2 마감 매뉴얼 체크·필요 물품·전달사항",
-        roleLabel: "매니저·사장",
-        roleTone: "role-manager",
-        tags: ["manager", "owner"]
+        img: "captures/12_close_step1_unresolved.png",
+        live: "pages/operations-close.html?role=manager&state=open",
+        title: "일일 마감 STEP 1 미해결 차단",
+        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        trigger: "퇴근 미체크·미출근 예정자가 남아 있는 상태로 마감 진입",
+        why: "미해결 근태를 방치한 마감으로 인한 월말 급여 누락·분쟁을 사전 차단",
+        guard: "미해결 최상단 정렬 · adjustAttendance(ADJUSTED 감사 로그) 또는 markShiftAbsent 해소 필수",
+        tags: ["edge", "manager", "owner"]
+      },
+      {
+        seq: "13", spec: "M1-S05", kind: "edge",
+        route: "/operations/close (단독 마감)",
+        img: "captures/13_close_manager_solo_clockout.png",
+        live: "pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok",
+        title: "매니저 단독 마감 동시 퇴근",
+        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        trigger: "마감 진행 매니저 본인이 미퇴근 상태로 단독 일일 마감 진입",
+        why: "마감 전에 미리 퇴근하거나 본인을 강제 보정(ADJUSTED)해야 하는 비현실적 동선 제거",
+        guard: "close_store 원자적 RPC · GPS 40m 검증 후 NORMAL 퇴근 + 마감 단일 트랜잭션 커밋",
+        tags: ["edge", "manager"]
+      },
+      {
+        seq: "14", spec: "M1-S05", kind: "edge",
+        route: "/operations/close (급여 잠금)",
+        img: "captures/14_close_payroll_locked_409.png",
+        live: "pages/operations-close.html?role=manager&state=payroll-locked",
+        title: "급여 확정 월 근태 잠금 (409)",
+        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        trigger: "월말 급여 스냅샷이 확정된 월의 과거 근태 수정 시도",
+        why: "이미 정산·지급된 월의 근태를 사후 수정해 스냅샷과 불일치가 생기는 회계 오류 방지",
+        guard: "보정·미근무 버튼 전체 disabled + 서버 409 PAYROLL_LOCKED 차단",
+        tags: ["edge", "manager", "owner"]
       }
     ]
   },
   {
     id: "store-hub",
     num: 3,
-    title: "[매장] 허브 (레시피북 · 오픈/마감 매뉴얼 · 필요 물품)",
-    desc: "M1-F8~F10 매장 현장 지식·소모품 허브 — 전 직원 열람, 레시피/매뉴얼 사장 편집, 긴급 물품 디스코드 알림",
+    title: "[매장] 허브 — 레시피북 · 오픈/마감 매뉴얼 · 필요 물품 (M1-F8~F10)",
+    desc: "전 직원 열람 · 레시피/매뉴얼 사장 편집(알림 없음) · 긴급 필요 물품만 디스코드 #오픈-마감 알림",
     cards: [
       {
-        id: "store-recipes",
+        seq: "15", spec: "M1-S11", kind: "core",
         route: "/store/recipes",
-        file: "pages/store-recipes.html",
-        src: "pages/store-recipes.html?embed=1&role=owner",
-        standalone: "pages/store-recipes.html?role=owner",
-        title: "매장 레시피북",
-        desc: "생맥주 푸어링 4종(퍼펙트·클래식·퓨어·밀코)·사케·안주 검색 및 사장 CRUD",
-        roleLabel: "전 직원 (사장 편집)",
-        roleTone: "role-all",
-        tags: ["crew", "manager", "owner"]
+        img: "captures/15_store_recipes_grid.png",
+        live: "pages/store-recipes.html?role=owner",
+        title: "매장 레시피북 목록",
+        roleLabel: "전 직원 · 사장 편집", roleTone: "role-owner",
+        trigger: "하단 [매장] 탭 진입 (3분할 허브: 레시피 | 매뉴얼 | 필요 물품)",
+        why: "생맥주 푸어링 4종(퍼펙트·클래식·퓨어·밀코)·사케·안주 레시피를 신입 크루도 즉시 검색",
+        guard: "전 재직자 SELECT · OWNER 전용 CRUD(RLS) · 편집 시 디스코드 알림 미발송",
+        tags: ["core", "crew", "manager", "owner"]
       },
       {
-        id: "store-recipe-detail",
-        route: "/store/recipes/[id]",
-        file: "pages/store-recipe-detail.html",
-        src: "pages/store-recipe-detail.html?embed=1&id=rec-perfect&role=crew",
-        standalone: "pages/store-recipe-detail.html?id=rec-perfect&role=crew",
-        title: "레시피 상세 (현장 뷰)",
-        desc: "탭 확대 라이트박스 · 재료/비율 2열 표 · 어두운 바/주방 고대비 조리 가이드",
-        roleLabel: "전 직원",
-        roleTone: "role-crew",
-        tags: ["crew", "manager", "owner"]
+        seq: "16", spec: "M1-S12", kind: "core",
+        route: "/store/recipes/rec-perfect",
+        img: "captures/16_store_recipe_detail_perfect.png",
+        live: "pages/store-recipe-detail.html?id=rec-perfect&role=crew",
+        title: "레시피 상세 (현장 고대비 뷰)",
+        roleLabel: "크루 (4탭)", roleTone: "role-crew",
+        trigger: "생맥주 - 퍼펙트 선택 · 어두운 바/주방 환경 열람",
+        why: "탭 확대 라이트박스·액체:거품 비율 2열 표·15.5px 고대비 가이드로 푸어링 품질 표준화",
+        guard: "이미지(recipe-images)·재료(jsonb) 모두 선택 입력 허용 · 삭제 시 고아 이미지 정리",
+        tags: ["core", "crew", "manager", "owner"]
       },
       {
-        id: "store-manuals",
-        route: "/store/manuals",
-        file: "pages/store-manuals.html",
-        src: "pages/store-manuals.html?embed=1&role=owner",
-        standalone: "pages/store-manuals.html?role=owner",
-        title: "오픈·마감 매뉴얼",
-        desc: "OPEN/CLOSE 탭 · 필수 체크 항목 지정 · 사진 확대 아코디언 · 오픈/마감 강제 연동",
-        roleLabel: "전 직원 (사장 편집)",
-        roleTone: "role-all",
-        tags: ["crew", "manager", "owner"]
+        seq: "17", spec: "M1-S13", kind: "core",
+        route: "/store/manuals?tab=close",
+        img: "captures/17_store_manuals_close.png",
+        live: "pages/store-manuals.html?role=owner&tab=close",
+        title: "오픈 · 마감 매뉴얼 관리",
+        roleLabel: "전 직원 · 사장 편집", roleTone: "role-owner",
+        trigger: "[매장] → 매뉴얼 → 마감 매뉴얼(CLOSE) 탭 전환",
+        why: "표준 절차를 아코디언+참고 사진으로 관리하고 필수 항목을 오픈/마감 체크리스트에 자동 연동",
+        guard: "OWNER 전용 CRUD · 매뉴얼 수정/삭제가 과거 영업일 체크 스냅샷을 훼손하지 않음",
+        tags: ["core", "crew", "manager", "owner"]
       },
       {
-        id: "store-supplies",
+        seq: "18", spec: "M1-S14", kind: "core",
         route: "/store/supplies",
-        file: "pages/store-supplies.html",
-        src: "pages/store-supplies.html?embed=1&role=manager",
-        standalone: "pages/store-supplies.html?role=manager",
-        title: "매장 필요 물품",
-        desc: "3초 등록 · URGENT 긴급 항목 디스코드 알림 · 관리자 구매 완료 토글 · 완료 아코디언",
-        roleLabel: "전 직원 (관리자 처리)",
-        roleTone: "role-manager",
-        tags: ["crew", "manager", "owner"]
+        img: "captures/18_store_supplies_urgent.png",
+        live: "pages/store-supplies.html?role=manager",
+        title: "매장 필요 물품 (긴급 우선)",
+        roleLabel: "전 직원 · 관리자 처리", roleTone: "role-manager",
+        trigger: "[매장] → 필요 물품 탭 (긴급 CO2 탱크 최상단 정렬)",
+        why: "영업 중 부족한 소모품을 3초 등록하고 긴급 항목만 디스코드 알림으로 발주 누락 방지",
+        guard: "URGENT만 #오픈-마감 알림 · 구매 완료 토글은 OWNER/MANAGER · 완료 내역 기본 접힘",
+        tags: ["core", "crew", "manager", "owner"]
       }
     ]
   },
   {
     id: "management",
     num: 4,
-    title: "근무표 · 급여 · 매장 관리 · 개발자 문의",
-    desc: "주간 근무표 CRUD & 대타 결재, 월급제/시급제 급여 명세, 사장 전용 조정·확정, 전 직원 개발자 문의",
+    title: "근무표 · 급여(월급/시급) · 매장 관리 · 개발자 문의",
+    desc: "주간 근무표 CRUD(마감일 차단), 월급제·시급제 급여 명세, 사장 조정/확정, Signed URL 문의 상세",
     cards: [
       {
-        id: "shifts",
+        seq: "19", spec: "M1-S06", kind: "core",
         route: "/shifts",
-        file: "pages/shifts.html",
-        src: "pages/shifts.html?embed=1&role=manager",
-        standalone: "pages/shifts.html?role=manager",
-        title: "주간 근무표 & 변경 결재",
-        desc: "근무 일정 등록·수정·삭제(마감 완료일 차단) 및 대타·시간 변경 원터치 결재",
-        roleLabel: "전 직원",
-        roleTone: "role-all",
-        tags: ["crew", "manager", "owner"]
+        img: "captures/19_shifts_weekly.png",
+        live: "pages/shifts.html?role=manager",
+        title: "주간 근무표 CRUD & 변경 결재",
+        roleLabel: "전 직원", roleTone: "role-all",
+        trigger: "주간 캘린더 일정 관리 및 대타·시간 변경 결재",
+        why: "오픈 담당 지정과 대타·근무 변경 요청 원터치 승인/반려를 카톡 없이 한 곳에서 처리",
+        guard: "CLOSED 마감 완료일 등록·수정·삭제·승인 차단 · 본인/퇴사자/과거 대타 요청 차단",
+        tags: ["core", "crew", "manager", "owner"]
       },
       {
-        id: "payroll",
-        route: "/payroll",
-        file: "pages/payroll.html",
-        src: "pages/payroll.html?embed=1&role=manager",
-        standalone: "pages/payroll.html?role=manager",
-        title: "내 급여 명세 (월급·시급)",
-        desc: "월급제(MONTHLY)·시급제(HOURLY) 분기, 월말 조정 내역 및 불변 스냅샷 조회",
-        roleLabel: "크루·매니저",
-        roleTone: "role-crew",
-        tags: ["crew", "manager"]
+        seq: "20", spec: "M1-S07", kind: "core",
+        route: "/payroll (월급제 매니저)",
+        img: "captures/20_payroll_monthly_manager.png",
+        live: "pages/payroll.html?role=manager",
+        title: "내 급여 · 고정 월급제 (MONTHLY)",
+        roleLabel: "매니저 · 월급제", roleTone: "role-manager",
+        trigger: "김도윤 매니저(pay_type = MONTHLY · 280만원) 급여 조회",
+        why: "시급제 크루와 월급제 매니저가 공존하는 실제 매장 고용 형태를 정확히 분리 표기",
+        guard: "RLS 본인 행만 조회 · OWNER 접근 시 /admin?tab=pay 자동 리다이렉트",
+        tags: ["core", "crew", "manager"]
       },
       {
-        id: "admin",
-        route: "/admin",
-        file: "pages/admin.html",
-        src: "pages/admin.html?embed=1&role=owner",
-        standalone: "pages/admin.html?role=owner",
-        title: "매장 관리 (사장 전용)",
-        desc: "LEFT JOIN 급여 확정·조정(±) · 월급/시급 직원 관리 · 초대 재발급 · GPS 30~50m",
-        roleLabel: "사장 전용",
-        roleTone: "role-owner",
-        tags: ["owner"]
+        seq: "21", spec: "M1-B11", kind: "edge",
+        route: "/admin?tab=pay&modal=adjust",
+        img: "captures/21_admin_payroll_adjust.png",
+        live: "pages/admin.html?role=owner&tab=pay&modal=adjust",
+        title: "사장 월말 급여 조정 & 확정",
+        roleLabel: "사장 전용", roleTone: "role-owner",
+        trigger: "OWNER가 급여 확정 전 직원별 보너스(+)/공제(-) 입력 시",
+        why: "대타 보너스·가불 공제 등을 별도 엑셀 없이 사유 메모와 함께 스냅샷에 투명 반영",
+        guard: "LEFT JOIN 재직자 전원 집계 · total_pay >= 0 DB CHECK 하한 · 확정 후 409 PAYROLL_LOCKED",
+        tags: ["edge", "owner"]
       },
       {
-        id: "support",
-        route: "/support",
-        file: "pages/support.html",
-        src: "pages/support.html?embed=1&role=manager",
-        standalone: "pages/support.html?role=manager",
-        title: "개발자 문의하기",
-        desc: "4유형 문의·스크린샷·비식별 진단 정보 자동 첨부 및 처리 상태·답변 조회",
-        roleLabel: "전 직원",
-        roleTone: "role-all",
-        tags: ["crew", "manager", "owner"]
-      },
-      {
-        id: "support-detail",
-        route: "/support/[id]",
-        file: "pages/support-detail.html",
-        src: "pages/support-detail.html?embed=1&id=inq-1&role=owner",
-        standalone: "pages/support-detail.html?id=inq-1&role=owner",
-        title: "개발자 문의 상세",
-        desc: "디스코드 알림 링크 랜딩 · 단기 Signed URL 스크린샷 · 진단 메타 · 상태/답변 관리",
-        roleLabel: "작성자·사장",
-        roleTone: "role-owner",
-        tags: ["crew", "manager", "owner"]
+        seq: "22", spec: "M1-S10", kind: "core",
+        route: "/support/inq-1",
+        img: "captures/22_support_detail_signed_url.png",
+        live: "pages/support-detail.html?id=inq-1&role=owner",
+        title: "개발자 문의 상세 (Signed URL)",
+        roleLabel: "작성자 · 사장", roleTone: "role-owner",
+        trigger: "디스코드 #개발자-문의 Embed 링크 클릭 랜딩",
+        why: "현장 제보 버그를 스크린샷·비식별 진단 정보로 즉시 재현하고 처리 상태/답변 공유",
+        guard: "비공개 버킷 5분 단기 Signed URL 발급 · 작성자/OWNER RLS 격리 · PII 수집 금지",
+        tags: ["core", "crew", "manager", "owner"]
       }
     ]
   }
 ];
 
 let activeFilter = "all";
-let deviceMode = "mobile"; // "mobile" | "desktop"
-let zoomFactor = 0.75;
+let cardWidth = 300;
 let flatVisible = [];
 let modalIndex = 0;
 let modalDevice = "mobile";
+let toastTimer = null;
 
 const lanesEl = document.getElementById("lanes");
 const countEl = document.getElementById("visible-count");
 const modal = document.getElementById("focus-modal");
+const mSeq = document.getElementById("m-seq");
+const mSpec = document.getElementById("m-spec");
 const mRoute = document.getElementById("m-route");
 const mTitle = document.getElementById("m-title");
 const mRole = document.getElementById("m-role");
+const mNote = document.getElementById("m-note");
 const mDeviceBtn = document.getElementById("m-device");
 const mOpenTab = document.getElementById("m-open-tab");
 const mFrameWrap = document.getElementById("m-frame-wrap");
 const mIframe = document.getElementById("m-iframe");
+const toastEl = document.getElementById("toast");
 
-function viewportDims() {
-  if (deviceMode === "desktop") {
-    const scale = Number((zoomFactor * 0.44).toFixed(3));
-    return { vpW: 1280, vpH: 800, scale, boxW: Math.round(1280 * scale), boxH: Math.round(800 * scale) };
+function showToast(msg) {
+  clearTimeout(toastTimer);
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+}
+
+function absoluteUrl(rel) {
+  try { return new URL(rel, location.href).href; } catch { return rel; }
+}
+
+function copyText(text, msg) {
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => showToast(text));
+  } else {
+    showToast(text);
   }
-  const scale = zoomFactor;
-  return { vpW: 390, vpH: 844, scale, boxW: Math.round(390 * scale), boxH: Math.round(844 * scale) };
 }
 
 function renderBoard() {
-  const dims = viewportDims();
   flatVisible = [];
   let html = "";
 
@@ -565,30 +706,40 @@ function renderBoard() {
       '<span class="lane-num">' + lane.num + '</span>' +
       '<h2>' + lane.title + '</h2>' +
       '<p>' + lane.desc + '</p>' +
-      '</div><div class="lane-row">';
+      '</div><div class="lane-grid" style="--card-w:' + cardWidth + 'px">';
 
-    cards.forEach((c, idx) => {
+    cards.forEach(c => {
       const globalIdx = flatVisible.length;
       flatVisible.push(c);
-      if (idx > 0) html += '<span class="flow-arrow" aria-hidden="true">→</span>';
-      html += '<article class="card" style="width:' + (dims.boxW + 26) + 'px">' +
-        '<div class="card-meta">' +
-          '<div class="card-title-wrap">' +
+      const liveEmbed = c.live + (c.live.includes("?") ? "&embed=1" : "?embed=1");
+      html += '<article class="card ' + (c.kind === "edge" ? "is-edge" : "") + '">' +
+        '<div class="card-top">' +
+          '<div class="card-id-group">' +
+            '<span class="seq-num">' + c.seq + '</span>' +
+            '<span class="spec-id">' + c.spec + '</span>' +
+          '</div>' +
+          '<span class="role-tag ' + c.roleTone + '">' + c.roleLabel + '</span>' +
+        '</div>' +
+        '<div class="card-title-row">' +
+          '<div>' +
             '<span class="card-route">' + c.route + '</span>' +
             '<h3 class="card-title">' + c.title + '</h3>' +
           '</div>' +
-          '<div class="card-badges"><span class="role-tag ' + c.roleTone + '">' + c.roleLabel + '</span></div>' +
         '</div>' +
-        '<p class="card-desc">' + c.desc + '</p>' +
-        '<div class="viewport-shell is-loading" style="--vp-w:' + dims.vpW + 'px;--vp-h:' + dims.vpH + 'px;--scale:' + dims.scale + ';--box-w:' + dims.boxW + 'px;--box-h:' + dims.boxH + 'px">' +
-          '<iframe src="' + c.src + '" loading="lazy" tabindex="-1" title="' + c.title + '" onload="this.classList.add(\'loaded\');this.parentElement.classList.remove(\'is-loading\')"></iframe>' +
-          '<button type="button" class="click-veil" data-open-modal="' + globalIdx + '" aria-label="' + c.title + ' 라이브 미리보기 열기">' +
-            '<span class="veil-pill">클릭하여 라이브 조작</span>' +
-          '</button>' +
-        '</div>' +
-        '<div class="card-foot">' +
-          '<span>' + c.file + '</span>' +
-          '<a href="' + c.standalone + '" target="_blank" rel="noopener">새 탭 ↗</a>' +
+        '<button type="button" class="shot-btn" data-open-modal="' + globalIdx + '" aria-label="' + c.title + ' 라이브 목업 체험">' +
+          '<img src="' + c.img + '" alt="' + c.title + ' 2x 스크린샷" loading="lazy">' +
+          '<span class="shot-veil"><span class="veil-pill">클릭하여 라이브 목업 체험 ↗</span></span>' +
+        '</button>' +
+        '<dl class="annot-box">' +
+          '<div class="annot-row"><dt>분기 조건</dt><dd>' + c.trigger + '</dd></div>' +
+          '<div class="annot-row"><dt>현장 이유</dt><dd>' + c.why + '</dd></div>' +
+          '<div class="annot-row guard"><dt>서버 가드</dt><dd>' + c.guard + '</dd></div>' +
+        '</dl>' +
+        '<div class="cta-bar">' +
+          '<button type="button" class="cta-primary" data-open-modal="' + globalIdx + '">라이브 체험 ↗</button>' +
+          '<a class="cta-sec" href="' + c.live + '" target="_blank" rel="noopener" title="새 탭에서 실제 페이지 열기">새 탭</a>' +
+          '<button type="button" class="cta-sec" data-copy-url="' + c.live + '" title="Figma CTA용 공개 URL 복사">URL 복사</button>' +
+          '<a class="cta-sec" href="' + c.img + '" target="_blank" rel="noopener" title="2x 원본 PNG 열기">2x PNG</a>' +
         '</div>' +
       '</article>';
     });
@@ -597,25 +748,29 @@ function renderBoard() {
   }
 
   countEl.textContent = flatVisible.length + "장";
-  lanesEl.innerHTML = html || '<div class="empty-filter">선택한 역할 필터에 해당하는 화면이 없습니다.</div>';
+  lanesEl.innerHTML = html || '<div class="empty-filter">선택한 필터에 해당하는 화면이 없습니다.</div>';
 }
 
 function updateModalContent() {
   const c = flatVisible[modalIndex];
   if (!c) return;
+  const embedSrc = c.live + (c.live.includes("?") ? "&embed=1" : "?embed=1");
+  mSeq.textContent = c.seq;
+  mSpec.textContent = c.spec;
   mRoute.textContent = c.route;
   mTitle.textContent = c.title;
   mRole.textContent = c.roleLabel;
   mRole.className = "role-tag " + c.roleTone;
-  mOpenTab.href = c.standalone;
+  mNote.innerHTML = '<span><b>분기</b>' + c.trigger + '</span><span><b>서버 가드</b>' + c.guard + '</span>';
+  mOpenTab.href = c.live;
   mFrameWrap.className = "live-frame-wrap " + modalDevice;
   mDeviceBtn.textContent = modalDevice === "mobile" ? "데스크톱 보기" : "모바일 보기";
-  mIframe.src = c.src;
+  mIframe.src = embedSrc;
 }
 
 function openModal(idx) {
   modalIndex = idx;
-  modalDevice = deviceMode;
+  modalDevice = "mobile";
   updateModalContent();
   if (!modal.open) modal.showModal();
 }
@@ -628,26 +783,29 @@ document.getElementById("role-filters").addEventListener("click", ev => {
   renderBoard();
 });
 
-document.getElementById("device-toggle").addEventListener("click", ev => {
-  const b = ev.target.closest("button[data-device]");
+document.getElementById("size-toggle").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-size]");
   if (!b) return;
-  deviceMode = b.dataset.device;
-  document.querySelectorAll("#device-toggle button").forEach(x => x.classList.toggle("active", x === b));
+  cardWidth = Number(b.dataset.size);
+  document.querySelectorAll("#size-toggle button").forEach(x => x.classList.toggle("active", x === b));
   renderBoard();
 });
 
-document.getElementById("zoom-toggle").addEventListener("click", ev => {
-  const b = ev.target.closest("button[data-zoom]");
-  if (!b) return;
-  zoomFactor = Number(b.dataset.zoom);
-  document.querySelectorAll("#zoom-toggle button").forEach(x => x.classList.toggle("active", x === b));
-  renderBoard();
+const annotToggle = document.getElementById("annot-toggle");
+annotToggle.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle("hide-annots");
+  annotToggle.classList.toggle("active", !hidden);
+  annotToggle.setAttribute("aria-pressed", String(!hidden));
 });
 
 lanesEl.addEventListener("click", ev => {
-  const btn = ev.target.closest("[data-open-modal]");
-  if (!btn) return;
-  openModal(Number(btn.dataset.openModal));
+  const openBtn = ev.target.closest("[data-open-modal]");
+  if (openBtn) return openModal(Number(openBtn.dataset.openModal));
+  const copyBtn = ev.target.closest("[data-copy-url]");
+  if (copyBtn) {
+    const url = absoluteUrl(copyBtn.dataset.copyUrl);
+    copyText(url, "공개 CTA URL을 복사했어요 (Figma 버튼에 바로 붙여넣기 가능).");
+  }
 });
 
 document.getElementById("m-close").addEventListener("click", () => { modal.close(); mIframe.src = "about:blank"; });
@@ -655,6 +813,10 @@ document.getElementById("m-device").addEventListener("click", () => {
   modalDevice = modalDevice === "mobile" ? "desktop" : "mobile";
   mFrameWrap.className = "live-frame-wrap " + modalDevice;
   mDeviceBtn.textContent = modalDevice === "mobile" ? "데스크톱 보기" : "모바일 보기";
+});
+document.getElementById("m-copy").addEventListener("click", () => {
+  const c = flatVisible[modalIndex];
+  if (c) copyText(absoluteUrl(c.live), "공개 CTA URL을 복사했어요.");
 });
 document.getElementById("m-prev").addEventListener("click", () => {
   modalIndex = (modalIndex - 1 + flatVisible.length) % flatVisible.length;

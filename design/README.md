@@ -27,7 +27,7 @@
 ## 1. 바로 열어보기
 
 ### 방법 A: 파일 직접 열기 (`file://`)
-- 저장소 루트에서 **`design/index.html`** 을 브라우저로 바로 열면 4개 동선 스윔레인(독립 14페이지 · 총 16장) 와이어프레임 보드가 로드됩니다.
+- 저장소 루트에서 **`design/index.html`** 을 브라우저로 바로 열면 4개 동선 스윔레인(**독립 14페이지 · 22개 분기/엣지 케이스 캡처**) 와이어프레임 보드가 즉시 로드됩니다.
 - 개별 화면은 `design/pages/*.html` 파일을 직접 열어도 독립 실행됩니다.
 
 ### 방법 B: 로컬 정적 서버 실행 (권장)
@@ -38,7 +38,7 @@ python3 -m http.server 8080
 
 ### 방법 C: Cloudflare Workers / Pages 라이브 프리뷰
 - 프로덕션: https://bulkuk.gocks1180.workers.dev/design/
-- 브랜치별 프리뷰: Cloudflare Pages(`dist-design`) 또는 Workers를 통해 디자인 브랜치 푸시 시 자동 배포됩니다.
+- 각 분기 캡처 이미지(`design/captures/01_*.png` ~ `22_*.png`)와 라이브 목업 딥링크(`design/pages/*.html?...`)가 동일 공개 도메인에서 서빙되므로 Figma 보드의 스크린샷·CTA 버튼에 바로 매핑할 수 있습니다.
 
 ---
 
@@ -46,8 +46,9 @@ python3 -m http.server 8080
 
 ```text
 design/
-├── index.html                    # Smart Lazy iframe 와이어프레임 보드 (4 스윔레인 · 16장 · 라이브 포커스 모달)
+├── index.html                    # 스크린샷 + 엣지 케이스 주석 + 라이브 체험 CTA 보드 (4 스윔레인 · 22카드)
 ├── README.md                     # 이 문서
+├── captures/                     # 22개 주요 분기·엣지 케이스 2x 고해상도 PNG (780×1688, Figma·보드 공용)
 ├── previews/                     # README 문서용 정적 화면 캡처 (home-desktop.png, home-mobile.png)
 ├── shared/
 │   ├── tokens.css                # DESIGN.md v2 CSS 토큰 (올리브-차콜 다크, 앰버 #F7BA55, 메뉴판 크림지 #E8DFC5)
@@ -80,9 +81,9 @@ design/
 
 | 화면 ID | M1 라우트 (`frontend/src/app/`) | 디자인 원본 파일 | 접근 권한 (RBAC) | 지원 프리뷰 쿼리 파라미터 |
 | :--- | :--- | :--- | :--- | :--- |
-| `M1-S01` | `/auth` | [`pages/auth.html`](pages/auth.html) | 비로그인 / 신규 직원 | `?embed=1` |
+| `M1-S01` | `/auth` | [`pages/auth.html`](pages/auth.html) | 비로그인 / 신규 직원 | `?embed=1&modal=invite\|invite-error` |
 | `M1-S02` | `/auth/inactive` | [`pages/auth-inactive.html`](pages/auth-inactive.html) | 퇴사자(`is_active = false`) | `?embed=1` |
-| `M1-S03` | `/` | [`pages/home.html`](pages/home.html) | 전 직원 | `?role=...&state=before-open\|open\|closed\|prev-unclosed\|day0-empty&offline=1&sheet=gps-fail` |
+| `M1-S03` | `/` | [`pages/home.html`](pages/home.html) | 전 직원 | `?role=...&state=before-open\|open\|closed\|prev-unclosed\|day0-empty&offline=1&sheet=gps-fail\|gps-accuracy` |
 | `M1-S04` | `/operations` | [`pages/operations.html`](pages/operations.html) | 사장 · 매니저 · 당일 오픈 담당 크루 | `?role=...&state=before-open\|open\|closed` |
 | `M1-S05` | `/operations/close` | [`pages/operations-close.html`](pages/operations-close.html) | 사장 · 매니저 | `?role=manager\|owner&state=open\|manager-solo-close\|payroll-locked&modal=fix\|absent\|solo-gps-ok` |
 | `M1-S06` | `/shifts` | [`pages/shifts.html`](pages/shifts.html) | 전 직원 | `?role=...&tab=schedule\|requests&modal=new-shift\|request` |
@@ -97,9 +98,9 @@ design/
 
 ---
 
-## 4. 보드 구현 특징 (경량 `iframe` 최적화)
+## 4. 보드 구현 특징 (스크린샷 기반 CTA · Figma 연동 최적화)
 
-1. **실제 기기 뷰포트 격리:** 각 `iframe`은 내부적으로 실제 `390×844`(모바일) 또는 `1280×800`(데스크톱) 뷰포트로 렌더링되며 CSS `transform: scale()`로 축소 배치되어 미디어쿼리가 100% 정확하게 동작합니다.
-2. **지연 로딩 & 역할 필터:** `loading="lazy"`와 상단 필터(`전체` / `온보딩` / `크루` / `매니저` / `사장`)로 필요한 동선만 가볍게 띄웁니다.
-3. **스크롤 트랩 차단 + 라이브 모달:** 보드 카드에서는 투명 오버레이로 스크롤 갇힘을 막고, 카드를 클릭하면 라이브 포커스 모달에서 실제 출퇴근 체크·마감 보정·문의 접수까지 조작할 수 있습니다.
-4. **Stitch Canvas 연동:** 디자인 시스템 기준 문서([`DESIGN.md`](../DESIGN.md)) 및 업로드 매니페스트([`.stitch/manifest.json`](../.stitch/manifest.json))와 동기화되어 관리됩니다.
+1. **초고속 2x 정적 캡처 프리뷰 (iframe 부하 0%):** 보드 진입 시 22장의 `780×1688` 2x PNG(`captures/*.png`)를 즉시 렌더링해 다중 `iframe` 로딩 지연·스크롤 갇힘·렌더링 깨짐을 원천 제거했습니다.
+2. **분기별 엣지 케이스 주석 내장:** 각 카드에 `분기 조건` · `현장 이유` · `서버 가드` 3단 주석을 붙여 `핵심 흐름 (11)` / `엣지 케이스 (11)` 및 역할별로 필터링할 수 있습니다.
+3. **온디맨드 라이브 체험 CTA + 1-Click URL 복사:** 스크린샷이나 `[라이브 체험 ↗]` 버튼을 클릭할 때만 실제 인터랙티브 목업이 반응형 모달(모바일 390px / 데스크톱 1280px 전환)로 열리며, `[URL 복사]` 및 `[2x PNG]` 버튼으로 Figma 보드 CTA에 공개 URL을 바로 매핑할 수 있습니다.
+4. **Stitch Canvas & Figma 연동:** 디자인 시스템 기준 문서([`DESIGN.md`](../DESIGN.md)) 및 업로드 매니페스트([`.stitch/manifest.json`](../.stitch/manifest.json))와 동기화되어 관리됩니다.
