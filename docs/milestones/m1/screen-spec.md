@@ -73,7 +73,7 @@
 
 ## 3. 화면별 상세 정의 (`M1-S01` ~ `M1-S14`)
 
-> 🌐 **전체 22개 분기 한눈에 보기:** [벌컥 M1 와이어프레임 & 엣지 케이스 보드 ↗](https://bulkuk.gocks1180.workers.dev/design/)  
+> 🌐 **전체 22개 분기 한눈에 보기:** [벌컥 M1 와이어프레임 & 엣지 케이스 보드 ↗](https://bulkuk.pages.dev/design/)  
 > 각 섹션의 **스크린샷 또는 `▶ 라이브 체험 ↗` 링크를 클릭하면** 다른 문서를 찾아가지 않고도 해당 분기 상태의 실제 인터랙티브 목업을 즉시 확인할 수 있습니다.
 
 ### `M1-S01` 온보딩 · 계정 연결 (`/auth`)
@@ -83,14 +83,14 @@
 <table>
   <tr>
     <td align="center" width="50%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth.html"><img src="../../../design/captures/01_auth_default.png" width="190" alt="온보딩 기본 화면" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/auth.html"><img src="../../../design/captures/01_auth_default.png" width="190" alt="온보딩 기본 화면" /></a><br/>
       <b>Default · 9:16 온보딩</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth.html">▶ 라이브 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/auth.html">▶ 라이브 체험 ↗</a>
     </td>
     <td align="center" width="50%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth.html?modal=invite-error"><img src="../../../design/captures/02_auth_invite_error.png" width="190" alt="초대 코드 만료 오류" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/auth.html?modal=invite-error"><img src="../../../design/captures/02_auth_invite_error.png" width="190" alt="초대 코드 만료 오류" /></a><br/>
       <b>Edge · 초대 코드 만료/중복 차단 (<code>M1-B02</code>)</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth.html?modal=invite-error">▶ 예외 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/auth.html?modal=invite-error">▶ 예외 체험 ↗</a>
     </td>
   </tr>
 </table>
@@ -112,8 +112,8 @@
 <table>
   <tr>
     <td align="center" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth-inactive.html"><img src="../../../design/captures/03_auth_inactive.png" width="190" alt="퇴사자 접근 차단" /></a><br/>
-      <b>Edge · 퇴사 계정 즉시 차단</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/auth-inactive.html">▶ 라이브 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/auth-inactive.html"><img src="../../../design/captures/03_auth_inactive.png" width="190" alt="퇴사자 접근 차단" /></a><br/>
+      <b>Edge · 퇴사 계정 즉시 차단</b> · <a href="https://bulkuk.pages.dev/design/pages/auth-inactive.html">▶ 라이브 체험 ↗</a>
     </td>
   </tr>
 </table>
@@ -127,24 +127,24 @@
 <table>
   <tr>
     <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=open"><img src="../../../design/captures/04_home_manager_open.png" width="165" alt="운영 홈 영업 중" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=manager&state=open"><img src="../../../design/captures/04_home_manager_open.png" width="165" alt="운영 홈 영업 중" /></a><br/>
       <b>영업 중 (매니저 5탭)</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=open">▶ 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=manager&state=open">▶ 체험 ↗</a>
     </td>
     <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=before-open"><img src="../../../design/captures/05_home_crew_before_open.png" width="165" alt="크루 오픈 담당 홈" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=crew&state=before-open"><img src="../../../design/captures/05_home_crew_before_open.png" width="165" alt="크루 오픈 담당 홈" /></a><br/>
       <b>오픈 전 (크루 4탭)</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=before-open">▶ 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=crew&state=before-open">▶ 체험 ↗</a>
     </td>
     <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=day0-empty"><img src="../../../design/captures/06_home_day0_empty.png" width="165" alt="Day-0 빈 상태" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=manager&state=day0-empty"><img src="../../../design/captures/06_home_day0_empty.png" width="165" alt="Day-0 빈 상태" /></a><br/>
       <b>Edge · Day-0 빈 상태</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=day0-empty">▶ 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=manager&state=day0-empty">▶ 체험 ↗</a>
     </td>
     <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=open&offline=1"><img src="../../../design/captures/07_home_offline.png" width="165" alt="오프라인 단절" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=manager&state=open&offline=1"><img src="../../../design/captures/07_home_offline.png" width="165" alt="오프라인 단절" /></a><br/>
       <b>Edge · 오프라인 차단</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=manager&state=open&offline=1">▶ 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=manager&state=open&offline=1">▶ 체험 ↗</a>
     </td>
   </tr>
 </table>
@@ -170,8 +170,8 @@
 <table>
   <tr>
     <td align="center" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations.html?role=manager&state=before-open"><img src="../../../design/captures/11_ops_before_open_checklist.png" width="190" alt="오픈 전 필수 매뉴얼 체크" /></a><br/>
-      <b>오픈 전 · 필수 매뉴얼 체크리스트</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations.html?role=manager&state=before-open">▶ 오픈 전 체험 ↗</a> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations.html?role=manager&state=open">▶ 영업 중 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=before-open"><img src="../../../design/captures/11_ops_before_open_checklist.png" width="190" alt="오픈 전 필수 매뉴얼 체크" /></a><br/>
+      <b>오픈 전 · 필수 매뉴얼 체크리스트</b> · <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=before-open">▶ 오픈 전 체험 ↗</a> · <a href="https://bulkuk.pages.dev/design/pages/operations.html?role=manager&state=open">▶ 영업 중 체험 ↗</a>
     </td>
   </tr>
 </table>
@@ -194,19 +194,19 @@
 <table>
   <tr>
     <td align="center" width="33%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=open"><img src="../../../design/captures/12_close_step1_unresolved.png" width="180" alt="STEP 1 미해결 차단" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/operations-close.html?role=manager&state=open"><img src="../../../design/captures/12_close_step1_unresolved.png" width="180" alt="STEP 1 미해결 차단" /></a><br/>
       <b>Edge · STEP 1 미해결 차단</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=open">▶ 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/operations-close.html?role=manager&state=open">▶ 체험 ↗</a>
     </td>
     <td align="center" width="33%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok"><img src="../../../design/captures/13_close_manager_solo_clockout.png" width="180" alt="매니저 단독 마감 동시 퇴근" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok"><img src="../../../design/captures/13_close_manager_solo_clockout.png" width="180" alt="매니저 단독 마감 동시 퇴근" /></a><br/>
       <b>Edge · 매니저 단독 마감 동시 퇴근</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok">▶ 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok">▶ 체험 ↗</a>
     </td>
     <td align="center" width="33%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=payroll-locked"><img src="../../../design/captures/14_close_payroll_locked_409.png" width="180" alt="급여 확정 월 잠금" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/operations-close.html?role=manager&state=payroll-locked"><img src="../../../design/captures/14_close_payroll_locked_409.png" width="180" alt="급여 확정 월 잠금" /></a><br/>
       <b>Edge · 급여 확정 월 잠금 (409)</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/operations-close.html?role=manager&state=payroll-locked">▶ 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/operations-close.html?role=manager&state=payroll-locked">▶ 체험 ↗</a>
     </td>
   </tr>
 </table>
@@ -231,8 +231,8 @@
 <table>
   <tr>
     <td align="center" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/shifts.html?role=manager"><img src="../../../design/captures/19_shifts_weekly.png" width="190" alt="주간 근무표" /></a><br/>
-      <b>주간 근무표 CRUD &amp; 결재</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/shifts.html?role=manager">▶ 주간 근무표 ↗</a> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/shifts.html?role=manager&tab=requests">▶ 변경 결재 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/shifts.html?role=manager"><img src="../../../design/captures/19_shifts_weekly.png" width="190" alt="주간 근무표" /></a><br/>
+      <b>주간 근무표 CRUD &amp; 결재</b> · <a href="https://bulkuk.pages.dev/design/pages/shifts.html?role=manager">▶ 주간 근무표 ↗</a> · <a href="https://bulkuk.pages.dev/design/pages/shifts.html?role=manager&tab=requests">▶ 변경 결재 ↗</a>
     </td>
   </tr>
 </table>
@@ -252,8 +252,8 @@
 <table>
   <tr>
     <td align="center" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/payroll.html?role=manager"><img src="../../../design/captures/20_payroll_monthly_manager.png" width="190" alt="월급제 매니저 급여" /></a><br/>
-      <b>월급제 · 시급제 급여 명세</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/payroll.html?role=manager">▶ 매니저(월급제) 체험 ↗</a> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/payroll.html?role=crew">▶ 크루(시급제) 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/payroll.html?role=manager"><img src="../../../design/captures/20_payroll_monthly_manager.png" width="190" alt="월급제 매니저 급여" /></a><br/>
+      <b>월급제 · 시급제 급여 명세</b> · <a href="https://bulkuk.pages.dev/design/pages/payroll.html?role=manager">▶ 매니저(월급제) 체험 ↗</a> · <a href="https://bulkuk.pages.dev/design/pages/payroll.html?role=crew">▶ 크루(시급제) 체험 ↗</a>
     </td>
   </tr>
 </table>
@@ -279,8 +279,8 @@
 <table>
   <tr>
     <td align="center" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/admin.html?role=owner&tab=pay&modal=adjust"><img src="../../../design/captures/21_admin_payroll_adjust.png" width="190" alt="사장 월말 급여 조정" /></a><br/>
-      <b>월말 급여 조정 시트 (<code>M1-B11</code>)</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/admin.html?role=owner&tab=pay&modal=adjust">▶ 조정 시트 체험 ↗</a> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/admin.html?role=owner&tab=staff">▶ 직원·초대 ↗</a> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/admin.html?role=owner&tab=settings">▶ GPS 설정 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/admin.html?role=owner&tab=pay&modal=adjust"><img src="../../../design/captures/21_admin_payroll_adjust.png" width="190" alt="사장 월말 급여 조정" /></a><br/>
+      <b>월말 급여 조정 시트 (<code>M1-B11</code>)</b> · <a href="https://bulkuk.pages.dev/design/pages/admin.html?role=owner&tab=pay&modal=adjust">▶ 조정 시트 체험 ↗</a> · <a href="https://bulkuk.pages.dev/design/pages/admin.html?role=owner&tab=staff">▶ 직원·초대 ↗</a> · <a href="https://bulkuk.pages.dev/design/pages/admin.html?role=owner&tab=settings">▶ GPS 설정 ↗</a>
     </td>
   </tr>
 </table>
@@ -288,7 +288,7 @@
 ---
 
 ### `M1-S09` 개발자 문의 목록 · 작성 (`/support`)
-* **권한:** 전 재직자 · **[▶ 개발자 문의 라이브 체험 ↗](https://bulkuk.gocks1180.workers.dev/design/pages/support.html?role=manager)**
+* **권한:** 전 재직자 · **[▶ 개발자 문의 라이브 체험 ↗](https://bulkuk.pages.dev/design/pages/support.html?role=manager)**
 * **탭 구성:** `문의 작성` (`?tab=new`) · `내 문의 내역 · N건 진행 중` / `전체 문의 · N건 진행 중` (`?tab=list`)
 * **입력 규칙:** 4유형(`BUG`/`FEATURE`/`HOWTO`/`URGENT`), 제목(`1~80자`), 내용(`1~1,000자`), 스크린샷 선택(`JPEG/PNG/WebP`, `<= 5MB`, `1280px` 리사이즈 후 `inquiry-screenshots` 직접 업로드), 비식별 `device_context` 자동 첨부.
 
@@ -301,8 +301,8 @@
 <table>
   <tr>
     <td align="center" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/support-detail.html?id=inq-1&role=owner"><img src="../../../design/captures/22_support_detail_signed_url.png" width="190" alt="개발자 문의 상세" /></a><br/>
-      <b>단기 Signed URL · 진단 메타 · 답변 관리</b> · <a href="https://bulkuk.gocks1180.workers.dev/design/pages/support-detail.html?id=inq-1&role=owner">▶ 라이브 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/support-detail.html?id=inq-1&role=owner"><img src="../../../design/captures/22_support_detail_signed_url.png" width="190" alt="개발자 문의 상세" /></a><br/>
+      <b>단기 Signed URL · 진단 메타 · 답변 관리</b> · <a href="https://bulkuk.pages.dev/design/pages/support-detail.html?id=inq-1&role=owner">▶ 라이브 체험 ↗</a>
     </td>
   </tr>
 </table>
@@ -314,24 +314,24 @@
 <table>
   <tr>
     <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-recipes.html?role=owner"><img src="../../../design/captures/15_store_recipes_grid.png" width="165" alt="매장 레시피북" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/store-recipes.html?role=owner"><img src="../../../design/captures/15_store_recipes_grid.png" width="165" alt="매장 레시피북" /></a><br/>
       <b><code>M1-S11</code> 레시피북</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-recipes.html?role=owner">▶ 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/store-recipes.html?role=owner">▶ 체험 ↗</a>
     </td>
     <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-recipe-detail.html?id=rec-perfect&role=crew"><img src="../../../design/captures/16_store_recipe_detail_perfect.png" width="165" alt="레시피 상세" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/store-recipe-detail.html?id=rec-perfect&role=crew"><img src="../../../design/captures/16_store_recipe_detail_perfect.png" width="165" alt="레시피 상세" /></a><br/>
       <b><code>M1-S12</code> 레시피 상세</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-recipe-detail.html?id=rec-perfect&role=crew">▶ 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/store-recipe-detail.html?id=rec-perfect&role=crew">▶ 체험 ↗</a>
     </td>
     <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-manuals.html?role=owner&tab=close"><img src="../../../design/captures/17_store_manuals_close.png" width="165" alt="오픈 마감 매뉴얼" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/store-manuals.html?role=owner&tab=close"><img src="../../../design/captures/17_store_manuals_close.png" width="165" alt="오픈 마감 매뉴얼" /></a><br/>
       <b><code>M1-S13</code> 오픈·마감 매뉴얼</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-manuals.html?role=owner&tab=close">▶ 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/store-manuals.html?role=owner&tab=close">▶ 체험 ↗</a>
     </td>
     <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-supplies.html?role=manager"><img src="../../../design/captures/18_store_supplies_urgent.png" width="165" alt="매장 필요 물품" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/store-supplies.html?role=manager"><img src="../../../design/captures/18_store_supplies_urgent.png" width="165" alt="매장 필요 물품" /></a><br/>
       <b><code>M1-S14</code> 필요 물품</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/store-supplies.html?role=manager">▶ 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/store-supplies.html?role=manager">▶ 체험 ↗</a>
     </td>
   </tr>
 </table>
@@ -371,19 +371,19 @@
 <table>
   <tr>
     <td align="center" width="33%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=open&sheet=gps-fail"><img src="../../../design/captures/08_gps_radius_fail_78m.png" width="180" alt="GPS 반경 초과 78m" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=crew&state=open&sheet=gps-fail"><img src="../../../design/captures/08_gps_radius_fail_78m.png" width="180" alt="GPS 반경 초과 78m" /></a><br/>
       <b>403 · 반경 초과 (78m)</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=open&sheet=gps-fail">▶ 예외 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=crew&state=open&sheet=gps-fail">▶ 예외 체험 ↗</a>
     </td>
     <td align="center" width="33%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=open&sheet=gps-accuracy"><img src="../../../design/captures/09_gps_accuracy_warn_65m.png" width="180" alt="GPS 정확도 불량 65m" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=crew&state=open&sheet=gps-accuracy"><img src="../../../design/captures/09_gps_accuracy_warn_65m.png" width="180" alt="GPS 정확도 불량 65m" /></a><br/>
       <b>Warn · 실내 정확도 (±65m)</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=open&sheet=gps-accuracy">▶ 예외 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=crew&state=open&sheet=gps-accuracy">▶ 예외 체험 ↗</a>
     </td>
     <td align="center" width="33%" valign="top">
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=prev-unclosed&sheet=attendance"><img src="../../../design/captures/10_gps_prev_unclosed_409.png" width="180" alt="전일 18h 미마감 차단" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=crew&state=prev-unclosed&sheet=attendance"><img src="../../../design/captures/10_gps_prev_unclosed_409.png" width="180" alt="전일 18h 미마감 차단" /></a><br/>
       <b>409 · 전일 18h 미마감 차단</b><br/>
-      <a href="https://bulkuk.gocks1180.workers.dev/design/pages/home.html?role=crew&state=prev-unclosed&sheet=attendance">▶ 예외 체험 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=crew&state=prev-unclosed&sheet=attendance">▶ 예외 체험 ↗</a>
     </td>
   </tr>
 </table>
