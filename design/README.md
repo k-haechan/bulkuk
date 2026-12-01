@@ -5,6 +5,25 @@
 
 ---
 
+## 홈 화면 미리보기 (`/`)
+
+<table>
+  <tr>
+    <th align="center" width="72%">데스크톱 (Desktop · 1280px)</th>
+    <th align="center" width="28%">모바일 PWA (Mobile · 390px)</th>
+  </tr>
+  <tr>
+    <td align="center" valign="middle">
+      <img src="previews/home-desktop.png" alt="벌컥 M1 운영 홈 데스크톱 화면" width="100%" />
+    </td>
+    <td align="center" valign="middle">
+      <img src="previews/home-mobile.png" alt="벌컥 M1 운영 홈 모바일 PWA 화면" width="100%" />
+    </td>
+  </tr>
+</table>
+
+---
+
 ## 1. 바로 열어보기
 
 ### 방법 A: 파일 직접 열기 (`file://`)
@@ -25,6 +44,7 @@ python3 -m http.server 8080
 design/
 ├── index.html                    # Smart Lazy iframe 와이어프레임 보드 (역할 필터 · 모바일/데스크톱 토글 · 라이브 포커스 모달)
 ├── README.md                     # 이 문서
+├── previews/                     # README 문서용 정적 화면 캡처 (home-desktop.png, home-mobile.png)
 ├── shared/
 │   ├── tokens.css                # DESIGN.md v2 CSS 토큰 (올리브-차콜 다크, 앰버 #F7BA55, 메뉴판 크림지 #E8DFC5)
 │   ├── base.css                  # 공용 반응형 셸, 히어로, 마감 노트, 바텀시트, 9:16 온보딩 비율 스타일

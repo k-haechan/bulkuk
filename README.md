@@ -4,6 +4,27 @@
 
 ---
 
+## M1 화면 미리보기 — 운영 홈 (`/`)
+
+송리단길 벌컥 실제 매장 인테리어와 빈티지 메뉴판 컨셉([`DESIGN.md`](DESIGN.md))을 반영한 M1 운영 홈 화면입니다. 전체 9개 페이지 흐름은 [`design/index.html`](design/index.html) 와이어프레임 보드([가이드](design/README.md))에서 확인할 수 있습니다.
+
+<table>
+  <tr>
+    <th align="center" width="72%">데스크톱 (Desktop · 1280px)</th>
+    <th align="center" width="28%">모바일 PWA (Mobile · 390px)</th>
+  </tr>
+  <tr>
+    <td align="center" valign="middle">
+      <img src="design/previews/home-desktop.png" alt="벌컥 M1 운영 홈 데스크톱 화면" width="100%" />
+    </td>
+    <td align="center" valign="middle">
+      <img src="design/previews/home-mobile.png" alt="벌컥 M1 운영 홈 모바일 PWA 화면" width="100%" />
+    </td>
+  </tr>
+</table>
+
+---
+
 ## 문서 구조
 
 ### 1. AI 코딩 에이전트 & 프로젝트 컨텍스트
