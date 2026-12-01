@@ -174,13 +174,13 @@
 | `allowances_json` | `jsonb` | NOT NULL, DEFAULT `'{}'::jsonb` | 시급제 야간·주휴수당 및 휴게 공제 상세 |
 | `adjustment_amount` | `integer` | NOT NULL, DEFAULT `0` | 월말 확정 시 사장 선택 조정 금액 (양수 보너스 / 음수 결근·공제 차감) |
 | `adjustment_note` | `text` | NULLABLE | 선택 조정 금액 사유 메모 |
-| `total_pay` | `integer` | NOT NULL | 총 지급액 (`base_pay + allowances + adjustment_amount`, 하한 0원) |
+| `total_pay` | `integer` | NOT NULL, CHECK (`total_pay >= 0`) | 총 지급액 (`base_pay + allowances + adjustment_amount`, 하한 0원) |
 | `adjusted_count` | `integer` | NOT NULL, DEFAULT `0` | 해당 월 근태 보정 건수 |
 | `confirmed_by` | `uuid` | FK → `profiles(id)`, NOT NULL | 확정자 (`OWNER`) |
 | `confirmed_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 확정 시각 |
 
 * **불변성 보장:** `UNIQUE (store_id, profile_id, year_month)` 적용 + RLS에서 `UPDATE` / `DELETE` 정책을 일절 부여하지 않아 DB 레벨 불변성 강제. 또한 `payroll_snapshots`가 존재하는 `year_month`의 과거 근태(`attendance_logs`)는 `adjustAttendance`에서 보정을 차단(`409 PAYROLL_LOCKED`)한다.
-* **집계·귀속 기준:** `confirm_payroll`은 자정 경과 여부와 무관하게 `to_char(daily_operations.business_date, 'YYYY-MM') = year_month`이고 `daily_operations.status = 'CLOSED'`이며 `clock_in_at IS NOT NULL AND clock_out_at IS NOT NULL`인 확정 근태를 기준으로 집계한다. (`MONTHLY` 직원은 해당 월 근무일수·`total_work_minutes`를 기록하되 `base_pay = monthly_salary_snapshot`으로 산출)
+* **집계·귀속 기준:** `confirm_payroll`은 재직 직원(`profiles`, `OWNER` 제외) 기준 `LEFT JOIN`으로 `to_char(daily_operations.business_date, 'YYYY-MM') = year_month`이고 `daily_operations.status = 'CLOSED'`이며 `clock_in_at IS NOT NULL AND clock_out_at IS NOT NULL`인 확정 근태를 집계한다. (`MONTHLY` 직원은 출근 기록이 0건인 월에도 정산 대상에 포함해 `base_pay = monthly_salary_snapshot`으로 산출하고 필요 시 `adjustment_amount`로 조정)
 
 #### `support_inquiries` — 앱 내 개발자 문의 및 처리 상태
 | 컬럼 | 타입 | 제약 / 기본값 | 설명 |
@@ -365,7 +365,7 @@
 | `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 담당 `CREW` | 미출근 `OWNER`인 경우 `lib/gps/verify.ts`로 서버 GPS 반경 직접 검증(단일 왕복) → `open_store` RPC: 전일 미마감 차단 + 오픈 필수 매뉴얼(`phase = 'OPEN' AND is_required = true`) 체크 완료 서버 2차 검증 → `daily_operations` 생성(`OPENED`, `opened_at`, `prev_handover_confirmed_at`, `open_checklist_snapshot`) → 동일 `business_date`의 미연결 `attendance_logs.operation_id` 자동 backfill | `STORE_OPENED` (`#오픈-마감`) |
 | `adjustAttendance` | `OWNER`, `MANAGER` | 대상 `business_date` 연월의 `payroll_snapshots` 기확정 여부 검증(확정 시 `409 PAYROLL_LOCKED` 차단) → `attendance_logs` 보정(`status = 'ADJUSTED'`, `adjusted_by`, `adjusted_at = now()`, `adjustment_reason`) | `ATTENDANCE_ADJUSTED` (`#출퇴근-근무표`) |
 | `markShiftAbsent` | `OWNER`, `MANAGER` | 당일 미출근 근무 예정자 `shifts.is_absent = true`, `absent_note` 기록 (급여 미반영, 마감 데드락 방지) | *(없음)* |
-| `closeStore` | `OWNER`, `MANAGER` | `MANAGER` 본인 미퇴근 & 동시 퇴근 옵션 선택 시 `lib/gps/verify.ts` 검증 후 본인 `clock_out_at = now()`(`NORMAL`) 동시 기록 → 타 근무자 퇴근 미체크 0건 & 미해소 근무 예정자(`OWNER`·`is_absent` 제외) 0건 & 마감 필수 매뉴얼(`phase = 'CLOSE' AND is_required = true`) 체크 완료 서버 2차 검증 → `attendance_confirmed_at`·`close_checklist_snapshot`·`closing_handover_memo`·`closed_by`·`closed_at = now()` 저장 및 `CLOSED` 종결 (미처리 `supply_requests` 건수 요약 집계 포함) | `STORE_CLOSED` (`#오픈-마감`) *(동시 퇴근 시 `CLOCK_OUT` `#출퇴근-근무표` 병행)* |
+| `closeStore` | `OWNER`, `MANAGER` | `MANAGER` 본인 미퇴근 & 동시 퇴근 옵션 선택 시 `lib/gps/verify.ts` 검증 후 → `close_store` RPC(단일 원자 트랜잭션): 본인 `attendance_logs.clock_out_at = now()`(`NORMAL`) 동시 기록 + 타 근무자 퇴근 미체크 0건 & 미해소 근무 예정자(`OWNER`·`is_absent` 제외) 0건 & 마감 필수 매뉴얼(`phase = 'CLOSE' AND is_required = true`) 체크 완료 서버 2차 검증 → `daily_operations` `attendance_confirmed_at`·`close_checklist_snapshot`·`closing_handover_memo`·`closed_by`·`closed_at = now()` 저장 및 `CLOSED` 종결 (미처리 `supply_requests` 건수 요약 집계 포함) | `STORE_CLOSED` (`#오픈-마감`) *(동시 퇴근 시 `CLOCK_OUT` `#출퇴근-근무표` 병행)* |
 | `createShift` / `updateShift` / `deleteShift` | `OWNER`, `MANAGER` | 소속 `store_id`의 재직자 대상 `shifts` 등록·수정·삭제 (`scheduled_start_at < scheduled_end_at`, 이미 `CLOSED`된 영업일 수정 차단) | *(없음)* |
 | `requestShiftChange` | 본인 `CREW` / `MANAGER` | `request_shift_change` RPC(`SECURITY DEFINER`): 본인 소유·미래/미마감 영업일·`request_status !== 'PENDING'`·자기 자신 대타 금지·동일 매장 재직자(`is_active = true`, `OWNER` 제외) 대타 검증·`requested_start_at < requested_end_at` 검증 후 허용 컬럼만 제한 수정 | `SHIFT_REQUESTED` (`#출퇴근-근무표`) |
 | `reviewShift` | `OWNER`, `MANAGER` | `review_shift` RPC: `request_status`(`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 + `APPROVED` 시 대타(`original_profile_id` 보존 후 `profile_id` 갱신) 및 변경 시각(`scheduled_start_at`/`scheduled_end_at`) 원자 반영 | `SHIFT_REVIEWED` (`#출퇴근-근무표`) |

@@ -28,7 +28,7 @@
   │   ├─ M3: purchase_orders, purchase_order_items, purchase_price_history
   │   └─ M4: fixed_cost_templates, monthly_fixed_costs, expense_receipts
   ├─ PostgreSQL Atomic RPCs (최소한의 다중 테이블 원자 트랜잭션)
-  │   └─ M1: create_staff_profile, redeem_invite_code, open_store, request_shift_change, review_shift, confirm_payroll
+  │   └─ M1: create_staff_profile, redeem_invite_code, open_store, close_store, request_shift_change, review_shift, confirm_payroll
   ├─ PostgreSQL Read Models (Lightweight CQRS, PII Excluded)
   │   ├─ M1.5 (Bot Add-on): v_bot_attendance_logs, v_bot_shifts, v_bot_daily_operations,
   │   │                     v_bot_support_inquiries, v_bot_store_diagnostics
