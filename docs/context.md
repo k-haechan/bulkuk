@@ -87,6 +87,7 @@ bulkuk/
 │   ├── intent.md                    # 프로젝트 의도, 매장 특성, 이해관계자, 비협상 원칙
 │   ├── context.md                   # 시스템 아키텍처, 스택, 환경, 공통 RBAC/RLS/보안/이관 Runbook
 │   ├── plan.md                      # 전체 로드맵 및 현재 마일스톤 실행 체크리스트
+│   ├── backlog.md                   # 마일스톤 외 신규 아이디어 및 조건부 보류 백로그
 │   ├── bots/                        # 디스코드 채널별 독립 AI 봇 페르소나, M1.5 /api/bot-query 명세 & System Prompt
 │   └── milestones/
 │       ├── m1/                      # brd.md, prd.md, trd.md (1차 선물 버전)

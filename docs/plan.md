@@ -3,7 +3,7 @@
 이 문서는 **‘벌컥(Bulkuk)’**의 전체 마일스톤 로드맵과 현재 진행 중인 마일스톤(**M1**)의 단계별 실행 체크리스트를 관리합니다.
 
 * **현재 활성 마일스톤:** `M1 — 1차 선물 버전 (근태·오픈/마감·급여)`
-* **참고 공통 문서:** [`intent.md`](intent.md) · [`context.md`](context.md)
+* **참고 공통 문서:** [`intent.md`](intent.md) · [`context.md`](context.md) · [`backlog.md`](backlog.md)
 
 ---
 

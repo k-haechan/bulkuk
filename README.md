@@ -12,6 +12,7 @@
 - [`docs/intent.md`](docs/intent.md) — 프로젝트 의도(Why), 매장 현장 특성, 이해관계자, 비협상 원칙
 - [`docs/context.md`](docs/context.md) — 시스템 아키텍처, 기술 스택, 2단계 환경 분리(`dev`/`prod`), 통합 RBAC/RLS, 보안, 소유권 이관 Runbook
 - [`docs/plan.md`](docs/plan.md) — 전체 마일스톤 로드맵 및 현재 마일스톤(M1) 단계별 실행 체크리스트
+- [`docs/backlog.md`](docs/backlog.md) — 마일스톤 외 신규 아이디어 및 조건부 보류 백로그 (리뷰 관리 봇 등)
 
 ### 2. 마일스톤별 기획 · 기술 명세 (Docs-as-Code)
 
