@@ -19,6 +19,9 @@
 * `inquiry_category`: `'BUG' | 'FEATURE' | 'HOWTO' | 'URGENT'`
 * `inquiry_status`: `'OPEN' | 'IN_PROGRESS' | 'RESOLVED'`
 * `recipe_category`: `'DRINK' | 'FOOD'` *(UI 표시: `주류` / `음식`)*
+* `manual_phase`: `'OPEN' | 'CLOSE'` *(UI 표시: `오픈 매뉴얼` / `마감 매뉴얼`)*
+* `supply_urgency`: `'NORMAL' | 'URGENT'` *(UI 표시: `보통` / `긴급`)*
+* `supply_request_status`: `'NEEDED' | 'PURCHASED'` *(UI 표시: `필요함` / `구매 완료`)*
 
 ### 1.2 M1 코어 테이블 명세
 
@@ -111,13 +114,16 @@
 | `opened_by` | `uuid` | FK → `profiles(id)`, NOT NULL | 오픈 담당자 |
 | `opened_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 서버 기준 실제 오픈 시각 |
 | `prev_handover_confirmed_at` | `timestamptz` | NOT NULL | 전일 마감 전달사항 확인 시각 |
+| `open_checklist_snapshot` | `jsonb` | NOT NULL, DEFAULT `'[]'::jsonb` | 오픈 시점 확인한 매뉴얼 항목 ID·제목·필수 여부·체크 여부 스냅샷 |
 | `attendance_confirmed_at` | `timestamptz` | NULLABLE | 관리자 출퇴근 이상 없음 확인 시각 |
+| `close_checklist_snapshot` | `jsonb` | NOT NULL, DEFAULT `'[]'::jsonb` | 마감 시점 확인한 매뉴얼 항목 ID·제목·필수 여부·체크 여부 스냅샷 |
 | `closing_handover_memo` | `text` | NULLABLE | 내일 오픈 전달사항 |
 | `no_handover_issue` | `boolean` | NOT NULL, DEFAULT `false` | [전달할 특이사항 없음] 체크 여부 |
 | `closed_by` | `uuid` | FK → `profiles(id)`, NULLABLE | 마감 담당 관리자 |
 | `closed_at` | `timestamptz` | NULLABLE | 서버 기준 실제 마감 시각 |
 
 * **부분 유니크 인덱스:** `CREATE UNIQUE INDEX uq_daily_operations_single_open ON daily_operations (store_id) WHERE status = 'OPENED';` — 매장당 동시에 1개의 영업일만 `OPENED` 상태를 유지하도록 DB 레벨에서 중복 오픈을 원천 차단한다.
+* **체크리스트 스냅샷 보존:** 추후 `operation_manuals` 항목이 수정·삭제되더라도 과거 영업일의 오픈·마감 매뉴얼 확인 이력이 `open_checklist_snapshot` / `close_checklist_snapshot`에 원형 보존된다.
 
 #### `attendance_logs` — 출퇴근 체크 및 관리자 보정 감사 로그
 | 컬럼 | 타입 | 제약 / 기본값 | 설명 |
@@ -193,7 +199,40 @@
 
 * **인덱스:** `CREATE INDEX idx_recipes_store_category ON recipes (store_id, category, display_order, name);`
 
-### 1.3 Supabase Storage 비공개 버킷 (`inquiry-screenshots`, `recipe-images`)
+#### `operation_manuals` — 오픈·마감 매뉴얼 항목
+| 컬럼 | 타입 | 제약 / 기본값 | 설명 |
+| :--- | :--- | :--- | :--- |
+| `id` | `uuid` | PK, `gen_random_uuid()` | 매뉴얼 항목 ID |
+| `store_id` | `uuid` | FK → `stores(id) ON DELETE CASCADE`, NOT NULL | 소속 매장 |
+| `phase` | `manual_phase` | NOT NULL | `'OPEN'`(오픈 매뉴얼) / `'CLOSE'`(마감 매뉴얼) |
+| `title` | `text` | NOT NULL | 절차 제목 (예: `탄산(CO2) 메인 밸브 잠금`, `생맥주 타워 드립 트레이 세척`) |
+| `description` | `text` | NULLABLE | 상세 실행 방법·주의사항 |
+| `image_path` | `text` | NULLABLE | Supabase Storage `manual-images` 경로 (선택적 참고 사진) |
+| `is_required` | `boolean` | NOT NULL, DEFAULT `false` | 오픈·마감 완료 전 필수 체크 강제 여부 |
+| `display_order` | `integer` | NOT NULL, DEFAULT `0` | 절차 실행 정렬 순서 |
+| `created_by` | `uuid` | FK → `profiles(id)`, NOT NULL | 등록자 (`OWNER`) |
+| `updated_by` | `uuid` | FK → `profiles(id)`, NOT NULL | 최종 수정자 (`OWNER`) |
+| `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
+
+* **인덱스:** `CREATE INDEX idx_operation_manuals_store_phase ON operation_manuals (store_id, phase, display_order);`
+
+#### `supply_requests` — 매장 필요 물품 보드
+| 컬럼 | 타입 | 제약 / 기본값 | 설명 |
+| :--- | :--- | :--- | :--- |
+| `id` | `uuid` | PK, `gen_random_uuid()` | 필요 물품 요청 ID |
+| `store_id` | `uuid` | FK → `stores(id) ON DELETE CASCADE`, NOT NULL | 소속 매장 |
+| `item_name` | `text` | NOT NULL | 물품명 (예: `키친타월`, `레몬`, `종이컵`, `예비 탄산`) |
+| `quantity_note` | `text` | NULLABLE | 수량·규격 메모 (예: `2박스`, `대용량`) |
+| `urgency` | `supply_urgency` | NOT NULL, DEFAULT `'NORMAL'` | `'NORMAL'`(보통) / `'URGENT'`(긴급) |
+| `status` | `supply_request_status` | NOT NULL, DEFAULT `'NEEDED'` | `'NEEDED'`(필요함) / `'PURCHASED'`(구매 완료) |
+| `requested_by` | `uuid` | FK → `profiles(id)`, NOT NULL | 등록 직원 (`OWNER`/`MANAGER`/`CREW`) |
+| `purchased_by` | `uuid` | FK → `profiles(id)`, NULLABLE | 구매 완료 처리자 (`OWNER`/`MANAGER`) |
+| `purchased_at` | `timestamptz` | NULLABLE | 서버 기준 구매 완료 처리 시각 |
+| `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
+
+* **인덱스:** `CREATE INDEX idx_supply_requests_store_status ON supply_requests (store_id, status, urgency DESC, created_at DESC);`
+
+### 1.3 Supabase Storage 비공개 버킷 (`inquiry-screenshots`, `recipe-images`, `manual-images`)
 * **공통 정책:** 비공개(Private) 버킷, 허용 MIME(`image/jpeg`, `image/png`, `image/webp`), 최대 파일 크기 **5MB**. Next.js Server Action 기본 `1MB` 바디 제한을 피하기 위해 프론트엔드에서 최대 폭 `1280px`로 리사이즈·압축한 뒤 **클라이언트에서 Supabase Storage로 직접 업로드**하고 Server Action에는 경로 문자열만 전달한다.
 * **`inquiry-screenshots` (개발자 문의 스크린샷):**
   * 경로 규칙: `{store_id}/{reporter_id}/{inquiry_id}.{ext}`
@@ -202,6 +241,10 @@
   * 경로 규칙: `{store_id}/{recipe_id}.{ext}`
   * Storage RLS: `(storage.foldername(name))[1] = current_store_id()::text` 기준 소속 매장 재직자 전원(`OWNER`/`MANAGER`/`CREW`) `SELECT` 허용(신선한 단기 Signed URL), `INSERT`/`UPDATE`/`DELETE`는 **`OWNER` 단독** 허용.
   * **고아 파일 정리:** `updateRecipe`(이미지 교체·제거) 및 `deleteRecipe` 시 이전 `image_path`를 서버에서 Best-Effort 삭제해 무료 티어 1GB 스토리지 누수를 방지한다.
+* **`manual-images` (오픈·마감 매뉴얼 참고 사진):**
+  * 경로 규칙: `{store_id}/{manual_id}.{ext}`
+  * Storage RLS: `(storage.foldername(name))[1] = current_store_id()::text` 기준 소속 매장 재직자 전원(`OWNER`/`MANAGER`/`CREW`) `SELECT` 허용(신선한 단기 Signed URL), `INSERT`/`UPDATE`/`DELETE`는 **`OWNER` 단독** 허용.
+  * **고아 파일 정리:** `updateManualItem`(이미지 교체·제거) 및 `deleteManualItem` 시 이전 `image_path`를 서버에서 Best-Effort 삭제해 무료 티어 1GB 스토리지 누수를 방지한다.
 
 ---
 
@@ -215,7 +258,7 @@
   * 내부 조회 조건: **`WHERE auth_user_id = auth.uid() AND is_active = true`**
   * 실행 권한: `REVOKE ALL ON FUNCTION ... FROM PUBLIC; GRANT EXECUTE ON FUNCTION ... TO authenticated;`
 * 모든 `SECURITY DEFINER` RPC(`redeem_invite_code`, `request_shift_change`, `review_shift` 등) 역시 `SET search_path = public` 및 `REVOKE EXECUTE FROM anon`을 강제한다.
-* **퇴사자(`is_active = false`) 완전 차단:** 헬퍼 함수가 `NULL`을 반환하므로 과거 급여 명세·레시피북을 포함한 모든 테이블 RLS가 즉시 차단되며, Next.js 세션 가드에서도 `/auth/inactive`로 리다이렉트한다.
+* **퇴사자(`is_active = false`) 완전 차단:** 헬퍼 함수가 `NULL`을 반환하므로 과거 급여 명세·매장 허브(레시피북·매뉴얼·필요 물품)를 포함한 모든 테이블 RLS가 즉시 차단되며, Next.js 세션 가드에서도 `/auth/inactive`로 리다이렉트한다.
 
 ### 2.2 테이블별 RLS 매트릭스
 
@@ -231,6 +274,8 @@
 | `payroll_snapshots` | 소속 매장 SELECT / INSERT (UPDATE·DELETE 불가) | 본인 행 SELECT | 본인 행 SELECT |
 | `support_inquiries` | 소속 매장 SELECT / INSERT / UPDATE(상태·답변 메모) | 본인 행 SELECT / INSERT | 본인 행 SELECT / INSERT |
 | `recipes` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
+| `operation_manuals` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
+| `supply_requests` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(구매 완료·재오픈·본인 수정) / 본인 DELETE | 소속 매장 SELECT / INSERT / 본인 미완료(`NEEDED`) 건 UPDATE·DELETE |
 
 * **개발자(`DEVELOPER`) 문의 상태 갱신:** M1에서는 개발자가 Supabase `Developer` 권한(대시보드/SQL 또는 추후 운영 도구)으로 `support_inquiries`의 `status`·`resolution_note`·`resolved_at`을 갱신하며, `OWNER`도 앱 내에서 상태·메모를 갱신할 수 있다.
 
@@ -299,15 +344,18 @@
 | :--- | :--- | :--- | :--- |
 | `redeemInviteCode` | 로그인 완료(`auth.uid()` 존재) | `redeem_invite_code` RPC(`SECURITY DEFINER`): `used_at IS NULL AND expires_at > now()` 검증 → `profiles.auth_user_id = auth.uid()` + `invite_codes.used_at = now()` 원자적 갱신 (Day-0 `OWNER` 선물 코드 포함) | *(없음)* |
 | `createStaffProfile` | `OWNER` | `create_staff_profile` RPC: `profiles` + `employee_pay_profiles` + `invite_codes` 원자적 생성 (소속 `store_id` 강제) | *(없음)* |
-| `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 담당 `CREW` | `open_store` RPC: 전일 미마감 차단 → `daily_operations` 생성(`OPENED`, `opened_at`, `prev_handover_confirmed_at`) → 동일 `business_date`의 미연결 `attendance_logs.operation_id` 자동 backfill | `STORE_OPENED` (`#오픈-마감`) |
+| `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 담당 `CREW` | `open_store` RPC: 전일 미마감 차단 + 오픈 필수 매뉴얼(`phase = 'OPEN' AND is_required = true`) 체크 완료 서버 2차 검증 → `daily_operations` 생성(`OPENED`, `opened_at`, `prev_handover_confirmed_at`, `open_checklist_snapshot`) → 동일 `business_date`의 미연결 `attendance_logs.operation_id` 자동 backfill | `STORE_OPENED` (`#오픈-마감`) |
 | `adjustAttendance` | `OWNER`, `MANAGER` | `attendance_logs` 보정(`status = 'ADJUSTED'`, `adjusted_by`, `adjusted_at = now()`, `adjustment_reason`) | `ATTENDANCE_ADJUSTED` (`#출퇴근-근무표`) |
 | `markShiftAbsent` | `OWNER`, `MANAGER` | 당일 미출근 근무 예정자 `shifts.is_absent = true`, `absent_note` 기록 (급여 미반영, 마감 데드락 방지) | *(없음)* |
-| `closeStore` | `OWNER`, `MANAGER` | 퇴근 미체크 0건 & 미해소 근무 예정자(`OWNER`·`is_absent` 제외) 0건 검증 → `attendance_confirmed_at`·`closing_handover_memo`·`closed_by`·`closed_at = now()` 저장 및 `CLOSED` 종결 | `STORE_CLOSED` (`#오픈-마감`) |
+| `closeStore` | `OWNER`, `MANAGER` | 퇴근 미체크 0건 & 미해소 근무 예정자(`OWNER`·`is_absent` 제외) 0건 & 마감 필수 매뉴얼(`phase = 'CLOSE' AND is_required = true`) 체크 완료 서버 2차 검증 → `attendance_confirmed_at`·`close_checklist_snapshot`·`closing_handover_memo`·`closed_by`·`closed_at = now()` 저장 및 `CLOSED` 종결 (미처리 `supply_requests` 건수 요약 집계 포함) | `STORE_CLOSED` (`#오픈-마감`) |
 | `requestShiftChange` | 본인 `CREW` / `MANAGER` | `request_shift_change` RPC(`SECURITY DEFINER`): `request_status = 'PENDING'`, `requested_substitute_id`, `requested_start_at`, `requested_end_at`, `request_note` 허용 컬럼만 제한 수정 | `SHIFT_REQUESTED` (`#출퇴근-근무표`) |
 | `reviewShift` | `OWNER`, `MANAGER` | `review_shift` RPC: `request_status`(`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 + `APPROVED` 시 대타(`original_profile_id` 보존 후 `profile_id` 갱신) 및 변경 시각(`scheduled_start_at`/`scheduled_end_at`) 원자 반영 | `SHIFT_REVIEWED` (`#출퇴근-근무표`) |
 | `confirmPayroll` | `OWNER` | `confirm_payroll` RPC: `CLOSED` 영업일 확정 근태 + `employee_pay_profiles.pay_rules` 기준 불변 `payroll_snapshots` 일괄 INSERT (`confirmed_at = now()`) | *(급여 PII 보호 — 디스코드 미발송)* |
 | `createSupportInquiry` | `OWNER`, `MANAGER`, `CREW` | `support_inquiries` INSERT(`status = 'OPEN'`, `screenshot_path` 경로 소유권 검증, `device_context` 비식별 검증) | `INQUIRY_CREATED` (`#개발자-문의`) |
 | `createRecipe` / `updateRecipe` / `deleteRecipe` | **`OWNER` 단독** | `recipes` INSERT/UPDATE/DELETE(`image_path` 소속 `store_id` 접두사 검증, `ingredients` 정형 JSON 검증, 이미지 교체·삭제 시 이전 `recipe-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
+| `createManualItem` / `updateManualItem` / `deleteManualItem` | **`OWNER` 단독** | `operation_manuals` INSERT/UPDATE/DELETE(`phase`·`is_required`·`display_order` 반영, `image_path` 소속 `store_id` 접두사 검증, 이미지 교체·삭제 시 이전 `manual-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
+| `createSupplyRequest` | `OWNER`, `MANAGER`, `CREW` | `supply_requests` INSERT(`status = 'NEEDED'`, `requested_by = current_profile_id()`, `urgency`) | **`urgency === 'URGENT'` 시에만** `SUPPLY_URGENT_REQUESTED` (`#오픈-마감`) |
+| `markSupplyPurchased` / `reopenSupplyRequest` / `updateSupplyRequest` / `deleteSupplyRequest` | 구매 완료·재오픈: `OWNER`, `MANAGER` / 수정·삭제: `OWNER` 전체, `MANAGER`·`CREW` 본인 `NEEDED` 건 | `markSupplyPurchased`: `status = 'PURCHASED'`, `purchased_by`, `purchased_at = now()` 기록 / `reopenSupplyRequest`: `status = 'NEEDED'`, `purchased_by = NULL`, `purchased_at = NULL` 복원 / `updateSupplyRequest`·`deleteSupplyRequest`: 소유권·상태 검증 후 처리 | *(피로도 방지 — 디스코드 미발송)* |
 
 ### 3.4 `POST /api/cron/daily-sync` (정기 배치 · Keep-Alive Route Handler)
 * **인증:** 요청 헤더 `X-Cron-Secret`과 Cloudflare 런타임 시크릿 `CRON_SECRET`을 상수 시간 비교(timing-safe compare) 검증 (`401` 차단).
