@@ -236,7 +236,7 @@ dialog.focus-modal::backdrop { background: rgba(8, 10, 8, .78); backdrop-filter:
 
   <div class="toolbar">
     <div class="seg" role="group" aria-label="역할 필터" id="role-filters">
-      <button type="button" data-filter="all" class="active">전체 (12)</button>
+      <button type="button" data-filter="all" class="active">전체 (16)</button>
       <button type="button" data-filter="onboarding">온보딩</button>
       <button type="button" data-filter="crew">크루</button>
       <button type="button" data-filter="manager">매니저</button>
@@ -263,9 +263,9 @@ dialog.focus-modal::backdrop { background: rgba(8, 10, 8, .78); backdrop-filter:
       <p>각 카드는 <code>design/pages/*.html</code> 실제 소스를 경량 지연 로딩 <code>iframe</code>으로 띄웁니다. 카드를 클릭하면 모달에서 바로 인터랙션을 조작할 수 있어요.</p>
     </div>
     <div class="board-stats">
-      <span>독립 페이지 <strong>10개</strong></span>
-      <span>상태 변형 포함 <strong>12장</strong></span>
-      <span>표시 중 <strong id="visible-count">12장</strong></span>
+      <span>독립 페이지 <strong>14개</strong></span>
+      <span>상태 변형 포함 <strong>16장</strong></span>
+      <span>표시 중 <strong id="visible-count">16장</strong></span>
     </div>
   </section>
 
@@ -334,7 +334,7 @@ const LANES = [
     id: "operations",
     num: 2,
     title: "현장 일일 운영 사이클 (홈 · 오픈 · 마감)",
-    desc: "오픈 전 전일 전달사항 확인 → 영업 중 GPS 출퇴근 체크 → 새벽 통합 일일 마감",
+    desc: "오픈 전 매뉴얼·전달사항 확인 → 영업 중 GPS 출퇴근·필요 물품 → 새벽 통합 일일 마감(매니저 동시 퇴근 포함)",
     cards: [
       {
         id: "home-manager",
@@ -343,7 +343,7 @@ const LANES = [
         src: "pages/home.html?embed=1&role=manager&state=open",
         standalone: "pages/home.html?role=manager&state=open",
         title: "운영 홈 (영업 중)",
-        desc: "송리단길 매장 외관 히어로 · 4대 지표 · 오늘의 근무자 · 크림지 마감 노트",
+        desc: "송리단길 히어로 · 4대 지표 · 필요 물품 퀵 카드 · 오늘의 근무자 · 마감 노트",
         roleLabel: "매니저",
         roleTone: "role-manager",
         tags: ["manager", "owner"]
@@ -355,7 +355,7 @@ const LANES = [
         src: "pages/home.html?embed=1&role=crew&state=before-open",
         standalone: "pages/home.html?role=crew&state=before-open",
         title: "크루 오픈 담당 홈 (오픈 전)",
-        desc: "당일 오픈 담당 크루에게 전일 전달사항 확인 · 매장 오픈 카드를 최상단 노출",
+        desc: "오픈 필수 매뉴얼 체크리스트 · 전일 전달사항 확인 · 매장 오픈 카드 최상단 노출",
         roleLabel: "크루 · 오픈 담당",
         roleTone: "role-crew",
         tags: ["crew"]
@@ -367,7 +367,7 @@ const LANES = [
         src: "pages/operations.html?embed=1&role=manager&state=before-open",
         standalone: "pages/operations.html?role=manager&state=before-open",
         title: "매장 오픈 시작",
-        desc: "전일 마감 전달사항 필수 확인 체크 후 서버 시각으로 당일 영업일 오픈",
+        desc: "오픈 필수 매뉴얼 체크 + 전일 전달사항 확인 후 서버 시각으로 당일 영업일 오픈",
         roleLabel: "매니저·오픈 담당",
         roleTone: "role-manager",
         tags: ["crew", "manager", "owner"]
@@ -379,7 +379,7 @@ const LANES = [
         src: "pages/operations.html?embed=1&role=manager&state=open",
         standalone: "pages/operations.html?role=manager&state=open",
         title: "오픈·마감 (영업 중)",
-        desc: "당일 오픈 완료 타임라인, 오픈 담당 목록, 관리자 일일 마감 진입",
+        desc: "오픈 체크 스냅샷 진행 타임라인, 오픈 담당 목록, 관리자 일일 마감 진입",
         roleLabel: "매니저·사장",
         roleTone: "role-manager",
         tags: ["manager", "owner"]
@@ -391,7 +391,7 @@ const LANES = [
         src: "pages/operations-close.html?embed=1&role=manager&state=open",
         standalone: "pages/operations-close.html?role=manager&state=open",
         title: "관리자 2단계 일일 마감",
-        desc: "STEP 1 퇴근 미체크·미출근 예정자 해소 → STEP 2 내일 오픈 전달사항 작성",
+        desc: "STEP 1 근태 보정·매니저 동시 퇴근 → STEP 2 마감 매뉴얼 체크·필요 물품·전달사항",
         roleLabel: "매니저·사장",
         roleTone: "role-manager",
         tags: ["manager", "owner"]
@@ -399,10 +399,66 @@ const LANES = [
     ]
   },
   {
-    id: "management",
+    id: "store-hub",
     num: 3,
+    title: "[매장] 허브 (레시피북 · 오픈/마감 매뉴얼 · 필요 물품)",
+    desc: "M1-F8~F10 매장 현장 지식·소모품 허브 — 전 직원 열람, 레시피/매뉴얼 사장 편집, 긴급 물품 디스코드 알림",
+    cards: [
+      {
+        id: "store-recipes",
+        route: "/store/recipes",
+        file: "pages/store-recipes.html",
+        src: "pages/store-recipes.html?embed=1&role=owner",
+        standalone: "pages/store-recipes.html?role=owner",
+        title: "매장 레시피북",
+        desc: "생맥주 푸어링 4종(퍼펙트·클래식·퓨어·밀코)·사케·안주 검색 및 사장 CRUD",
+        roleLabel: "전 직원 (사장 편집)",
+        roleTone: "role-all",
+        tags: ["crew", "manager", "owner"]
+      },
+      {
+        id: "store-recipe-detail",
+        route: "/store/recipes/[id]",
+        file: "pages/store-recipe-detail.html",
+        src: "pages/store-recipe-detail.html?embed=1&id=rec-perfect&role=crew",
+        standalone: "pages/store-recipe-detail.html?id=rec-perfect&role=crew",
+        title: "레시피 상세 (현장 뷰)",
+        desc: "탭 확대 라이트박스 · 재료/비율 2열 표 · 어두운 바/주방 고대비 조리 가이드",
+        roleLabel: "전 직원",
+        roleTone: "role-crew",
+        tags: ["crew", "manager", "owner"]
+      },
+      {
+        id: "store-manuals",
+        route: "/store/manuals",
+        file: "pages/store-manuals.html",
+        src: "pages/store-manuals.html?embed=1&role=owner",
+        standalone: "pages/store-manuals.html?role=owner",
+        title: "오픈·마감 매뉴얼",
+        desc: "OPEN/CLOSE 탭 · 필수 체크 항목 지정 · 사진 확대 아코디언 · 오픈/마감 강제 연동",
+        roleLabel: "전 직원 (사장 편집)",
+        roleTone: "role-all",
+        tags: ["crew", "manager", "owner"]
+      },
+      {
+        id: "store-supplies",
+        route: "/store/supplies",
+        file: "pages/store-supplies.html",
+        src: "pages/store-supplies.html?embed=1&role=manager",
+        standalone: "pages/store-supplies.html?role=manager",
+        title: "매장 필요 물품",
+        desc: "3초 등록 · URGENT 긴급 항목 디스코드 알림 · 관리자 구매 완료 토글 · 완료 아코디언",
+        roleLabel: "전 직원 (관리자 처리)",
+        roleTone: "role-manager",
+        tags: ["crew", "manager", "owner"]
+      }
+    ]
+  },
+  {
+    id: "management",
+    num: 4,
     title: "근무표 · 급여 · 매장 관리 · 개발자 문의",
-    desc: "주간 근무표 & 대타 결재, 개인 급여/불변 스냅샷, 사장 전용 관리, 전 직원 문의",
+    desc: "주간 근무표 CRUD & 대타 결재, 월급제/시급제 급여 명세, 사장 전용 조정·확정, 전 직원 개발자 문의",
     cards: [
       {
         id: "shifts",
@@ -411,7 +467,7 @@ const LANES = [
         src: "pages/shifts.html?embed=1&role=manager",
         standalone: "pages/shifts.html?role=manager",
         title: "주간 근무표 & 변경 결재",
-        desc: "오픈 담당·일반 근무 일정 조회 및 대타·근무 변경 요청 원터치 승인/반려",
+        desc: "근무 일정 등록·수정·삭제(마감 완료일 차단) 및 대타·시간 변경 원터치 결재",
         roleLabel: "전 직원",
         roleTone: "role-all",
         tags: ["crew", "manager", "owner"]
@@ -420,10 +476,10 @@ const LANES = [
         id: "payroll",
         route: "/payroll",
         file: "pages/payroll.html",
-        src: "pages/payroll.html?embed=1&role=crew",
-        standalone: "pages/payroll.html?role=crew",
-        title: "내 급여 명세",
-        desc: "당월 실시간 예상 급여와 확정 불변 스냅샷 전환, 보정 건수·출퇴근 내역",
+        src: "pages/payroll.html?embed=1&role=manager",
+        standalone: "pages/payroll.html?role=manager",
+        title: "내 급여 명세 (월급·시급)",
+        desc: "월급제(MONTHLY)·시급제(HOURLY) 분기, 월말 조정 내역 및 불변 스냅샷 조회",
         roleLabel: "크루·매니저",
         roleTone: "role-crew",
         tags: ["crew", "manager"]
@@ -435,7 +491,7 @@ const LANES = [
         src: "pages/admin.html?embed=1&role=owner",
         standalone: "pages/admin.html?role=owner",
         title: "매장 관리 (사장 전용)",
-        desc: "월말 급여 확정 스냅샷 · 직원/초대 코드/퇴사 처리 · 송리단길 GPS 30~50m 설정",
+        desc: "LEFT JOIN 급여 확정·조정(±) · 월급/시급 직원 관리 · 초대 재발급 · GPS 30~50m",
         roleLabel: "사장 전용",
         roleTone: "role-owner",
         tags: ["owner"]

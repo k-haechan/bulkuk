@@ -27,7 +27,7 @@
 ## 1. 바로 열어보기
 
 ### 방법 A: 파일 직접 열기 (`file://`)
-- 저장소 루트에서 **`design/index.html`** 을 브라우저로 바로 열면 3개 동선 스윔레인(총 11장) 와이어프레임 보드가 로드됩니다.
+- 저장소 루트에서 **`design/index.html`** 을 브라우저로 바로 열면 4개 동선 스윔레인(독립 14페이지 · 총 16장) 와이어프레임 보드가 로드됩니다.
 - 개별 화면은 `design/pages/*.html` 파일을 직접 열어도 독립 실행됩니다.
 
 ### 방법 B: 로컬 정적 서버 실행 (권장)
@@ -36,9 +36,9 @@ python3 -m http.server 8080
 # 브라우저에서 http://localhost:8080/design/ 열기
 ```
 
-### 방법 C: Cloudflare Workers 라이브 프리뷰
+### 방법 C: Cloudflare Workers / Pages 라이브 프리뷰
 - 프로덕션: https://bulkuk.gocks1180.workers.dev/design/
-- 브랜치별 프리뷰: `Previews Base` 설정을 통해 비-프로덕션 브랜치(`design/m1-stitch` 등) 푸시 시 자동 배포됩니다.
+- 브랜치별 프리뷰: Cloudflare Pages(`dist-design`) 또는 Workers를 통해 디자인 브랜치 푸시 시 자동 배포됩니다.
 
 ---
 
@@ -46,20 +46,24 @@ python3 -m http.server 8080
 
 ```text
 design/
-├── index.html                    # Smart Lazy iframe 와이어프레임 보드 (역할 필터 · 모바일/데스크톱 토글 · 라이브 포커스 모달)
+├── index.html                    # Smart Lazy iframe 와이어프레임 보드 (4 스윔레인 · 16장 · 라이브 포커스 모달)
 ├── README.md                     # 이 문서
 ├── previews/                     # README 문서용 정적 화면 캡처 (home-desktop.png, home-mobile.png)
 ├── shared/
 │   ├── tokens.css                # DESIGN.md v2 CSS 토큰 (올리브-차콜 다크, 앰버 #F7BA55, 메뉴판 크림지 #E8DFC5)
-│   ├── base.css                  # 공용 반응형 셸, 히어로, 마감 노트, 바텀시트, 9:16 온보딩 비율 스타일
-│   ├── data.js                   # M1 샘플 데이터, 쿼리 파라미터(?role=, ?state=, ?tab=, ?embed=1) 상태 격리 로더
-│   └── shell.js                  # 공용 사이드바/하단 탭, 공식 SVG 로고 참조, GPS 출퇴근 체크/역할 전환/알림 시트
-└── pages/                        # Next.js frontend/src/app/ 라우트와 1:1 매핑되는 독립 HTML 페이지 (10종)
+│   ├── base.css                  # 공용 반응형 셸, 5탭 하단 바, 히어로, [매장] 허브, 바텀시트, 9:16 온보딩 스타일
+│   ├── data.js                   # M1 v3 샘플 데이터 (레시피/매뉴얼/필요 물품/월급제·시급제/예외 시나리오)
+│   └── shell.js                  # 공용 사이드바/하단 4·5탭, 공식 SVG 로고 참조, GPS/필요 물품 3초 등록/라이트박스 시트
+└── pages/                        # Next.js frontend/src/app/ 라우트와 1:1 매핑되는 독립 HTML 페이지 (14종)
     ├── auth.html                 # /auth
     ├── auth-inactive.html        # /auth/inactive
     ├── home.html                 # /
     ├── operations.html           # /operations
     ├── operations-close.html     # /operations/close
+    ├── store-recipes.html        # /store/recipes
+    ├── store-recipe-detail.html  # /store/recipes/[id]
+    ├── store-manuals.html        # /store/manuals
+    ├── store-supplies.html       # /store/supplies
     ├── shifts.html               # /shifts
     ├── payroll.html              # /payroll
     ├── admin.html                # /admin
@@ -78,14 +82,18 @@ design/
 | :--- | :--- | :--- | :--- | :--- |
 | `M1-S01` | `/auth` | [`pages/auth.html`](pages/auth.html) | 비로그인 / 신규 직원 | `?embed=1` |
 | `M1-S02` | `/auth/inactive` | [`pages/auth-inactive.html`](pages/auth-inactive.html) | 퇴사자(`is_active = false`) | `?embed=1` |
-| `M1-S03` | `/` | [`pages/home.html`](pages/home.html) | 전 직원 | `?role=crew\|manager\|owner&state=before-open\|open\|closed` |
+| `M1-S03` | `/` | [`pages/home.html`](pages/home.html) | 전 직원 | `?role=...&state=before-open\|open\|closed\|prev-unclosed\|day0-empty&offline=1&sheet=gps-fail` |
 | `M1-S04` | `/operations` | [`pages/operations.html`](pages/operations.html) | 사장 · 매니저 · 당일 오픈 담당 크루 | `?role=...&state=before-open\|open\|closed` |
-| `M1-S05` | `/operations/close` | [`pages/operations-close.html`](pages/operations-close.html) | 사장 · 매니저 | `?role=manager\|owner` |
-| `M1-S06` | `/shifts` | [`pages/shifts.html`](pages/shifts.html) | 전 직원 | `?role=...&tab=schedule\|requests` |
+| `M1-S05` | `/operations/close` | [`pages/operations-close.html`](pages/operations-close.html) | 사장 · 매니저 | `?role=manager\|owner&state=open\|manager-solo-close\|payroll-locked&modal=fix\|absent\|solo-gps-ok` |
+| `M1-S06` | `/shifts` | [`pages/shifts.html`](pages/shifts.html) | 전 직원 | `?role=...&tab=schedule\|requests&modal=new-shift\|request` |
 | `M1-S07` | `/payroll` | [`pages/payroll.html`](pages/payroll.html) | 크루 · 매니저 | `?role=crew\|manager` |
-| `M1-S08` | `/admin` | [`pages/admin.html`](pages/admin.html) | 사장 전용 (`OWNER`) | `?tab=pay\|staff\|settings` |
+| `M1-S08` | `/admin` | [`pages/admin.html`](pages/admin.html) | 사장 전용 (`OWNER`) | `?tab=pay\|staff\|settings&modal=employee\|adjust` |
 | `M1-S09` | `/support` | [`pages/support.html`](pages/support.html) | 전 직원 | `?role=...&tab=new\|list` |
 | `M1-S10` | `/support/[id]` | [`pages/support-detail.html`](pages/support-detail.html) | 작성자 본인 · 사장 | `?id=inq-1&role=owner\|crew` |
+| `M1-S11` | `/store/recipes` | [`pages/store-recipes.html`](pages/store-recipes.html) | 전 직원 (`OWNER` 편집) | `?role=crew\|owner&modal=new-recipe` |
+| `M1-S12` | `/store/recipes/[id]` | [`pages/store-recipe-detail.html`](pages/store-recipe-detail.html) | 전 직원 (`OWNER` 편집) | `?id=rec-perfect&role=crew\|owner` |
+| `M1-S13` | `/store/manuals` | [`pages/store-manuals.html`](pages/store-manuals.html) | 전 직원 (`OWNER` 편집) | `?tab=open\|close&role=crew\|owner&modal=new-manual` |
+| `M1-S14` | `/store/supplies` | [`pages/store-supplies.html`](pages/store-supplies.html) | 전 직원 (관리자 처리) | `?role=crew\|manager\|owner&sheet=quick-supply` |
 
 ---
 

@@ -2,7 +2,11 @@
 
 /* ==========================================================================
    벌컥 (Bulkuk) M1 — Shared Responsive Shell, Icons, UI Primitives & Sheets
-   Links directly to sibling design/pages/*.html and ../../frontend/public/*
+   Synced with origin/main (6d9a798):
+   - 4/5-tab Bottom/Sidebar IA including [매장] Hub (/store/*)
+   - Open Manual Required Checklist inside openBlock
+   - Quick Supply Request Sheet & Image Lightbox
+   - Full GPS + Edge-Case Scenario Switcher
    ========================================================================== */
 
 window.BKShell = (() => {
@@ -13,13 +17,24 @@ window.BKShell = (() => {
     wordmarkEn: "../../frontend/public/brand/bulkuk-wordmark-en-white.svg",
     wordmarkKo: "../../frontend/public/brand/bulkuk-wordmark-ko-amber.svg",
     menuGlass: "../../frontend/public/images/menu-glass.webp",
-    storefront: "../../frontend/public/images/storefront.webp"
+    storefront: "../../frontend/public/images/storefront.webp",
+    pour: "../../frontend/public/images/pour.webp"
   };
+
+  function resolveImg(key) {
+    if (!key) return "";
+    if (key.startsWith("data:") || key.startsWith("http") || key.startsWith("..")) return key;
+    return ASSETS[key] || "";
+  }
 
   const PAGE_MAP = {
     "/": "home.html",
     "/operations": "operations.html",
     "/operations/close": "operations-close.html",
+    "/store/recipes": "store-recipes.html",
+    "/store/recipes/detail": "store-recipe-detail.html",
+    "/store/manuals": "store-manuals.html",
+    "/store/supplies": "store-supplies.html",
     "/shifts": "shifts.html",
     "/payroll": "payroll.html",
     "/admin": "admin.html",
@@ -33,6 +48,10 @@ window.BKShell = (() => {
     "/": "운영 홈",
     "/operations": "오픈·마감",
     "/operations/close": "일일 마감",
+    "/store/recipes": "매장 · 레시피",
+    "/store/recipes/detail": "레시피 상세",
+    "/store/manuals": "매장 · 매뉴얼",
+    "/store/supplies": "매장 · 필요 물품",
     "/shifts": "근무표",
     "/payroll": "내 급여",
     "/admin": "매장 관리",
@@ -45,6 +64,7 @@ window.BKShell = (() => {
   const ART = {
     home: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     ops: '<path d="M3 10h18L19 4H5l-2 6Zm1 0v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9M8 20v-6h5v6M3 10a3 3 0 0 0 5 2 3 3 0 0 0 4 0 3 3 0 0 0 4 0 3 3 0 0 0 5-2"/>',
+    store: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8M8 11h5"/>',
     shifts: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h2m4 0h2m-8 3h2"/>',
     payroll: '<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a3 3 0 0 0 0 6h6"/><circle cx="16" cy="13" r=".7"/>',
     admin: '<path d="M3 6h7m5 0h6M3 12h2m6 0h10M3 18h10m5 0h3"/><circle cx="12.5" cy="6" r="2.5"/><circle cx="8" cy="12" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/>',
@@ -57,6 +77,8 @@ window.BKShell = (() => {
     pin: '<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2"/>',
     gps: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
     note: '<path d="M5 3h11l4 4v14H5zM15 3v5h5M8 12h8m-8 4h6"/>',
+    cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.8a1 1 0 0 0 1-.8L21 8H6"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 11v6m4-6v6"/>',
     chevron: '<path d="m9 5 7 7-7 7"/>',
     down: '<path d="m6 9 6 6 6-6"/>',
     left: '<path d="m14 5-7 7 7 7"/>',
@@ -161,19 +183,40 @@ window.BKShell = (() => {
       '<span class="metric-value">' + num + "<small>" + unit + "</small></span></button>";
   }
 
-  function openBlock(st, me, ack) {
+  function manualChecklistHtml(manuals, checkMap, changePrefix) {
+    if (!manuals.length) return "";
+    return '<div class="manual-check-list">' + manuals.map(m =>
+      '<label class="check-item">' +
+      '<input type="checkbox" data-change="' + changePrefix + ':' + e(m.id) + '" ' + (checkMap[m.id] ? "checked" : "") + '>' +
+      '<div><strong>' + e(m.title) + (m.required ? " " + pill("필수", "rose") : " " + pill("참고", "neutral")) + '</strong>' +
+      (m.desc ? '<small>' + e(m.desc) + '</small>' : "") + '</div></label>'
+    ).join("") + '</div>';
+  }
+
+  function openBlock(st, me, ack, openChecks = {}) {
     const pending = BK.activeRecord(st);
     const isLead = me.role !== "CREW";
     if (pending && pending.day !== st.day) {
       return '<div class="warning danger-box">' + ic("alert", 20) + "<div><strong>" + dateLabel(pending.day) + " 마감이 완료되지 않았습니다.</strong><p>전일 마감을 먼저 완료해야 새 영업일을 오픈할 수 있어요.</p>" +
         (isLead ? btn("관리자 마감 바로가기", "nav:/operations/close", "btn secondary small") : '<small class="muted">매니저 또는 사장님께 마감을 요청해 주세요.</small>') + "</div></div>";
     }
+    const openManuals = (st.manuals || []).filter(m => m.phase === "OPEN").sort((a, b) => a.order - b.order);
+    const missingReq = openManuals.filter(m => m.required && !openChecks[m.id]).length;
     const own = BK.shifts(st, st.day).find(x => x.emp === me.id);
     const needClockIn = me.role !== "OWNER" && !own?.cin;
-    return '<div class="openbox"><label class="checkline"><input type="checkbox" data-change="ack" ' + (ack ? "checked" : "") + "> 전일 전달사항 확인 완료</label>" +
+
+    const checklistPanel = openManuals.length
+      ? panel("오픈 매뉴얼 체크리스트",
+          '<p class="hint">필수 항목을 모두 체크해야 매장 오픈을 시작할 수 있습니다 (완료 시 체크 스냅샷 영구 보존).</p>' +
+          manualChecklistHtml(openManuals, openChecks, "open-check"),
+          pill(missingReq ? "필수 " + missingReq + "건 남음" : "필수 체크 완료", missingReq ? "rose" : "green"))
+      : "";
+
+    return checklistPanel +
+      '<div class="openbox"><label class="checkline"><input type="checkbox" data-change="ack" ' + (ack ? "checked" : "") + "> 전일 전달사항 확인 완료</label>" +
       (needClockIn
         ? btn("출근 체크 먼저 하기", "attendance", "btn secondary", "gps", st.offline)
-        : btn("매장 오픈 시작하기", "open-store", "btn amber", "sun", st.offline || !ack || !BK.allowedOpen(st, me))) +
+        : btn("매장 오픈 시작하기", "open-store", "btn amber", "sun", st.offline || !ack || missingReq > 0 || !BK.allowedOpen(st, me))) +
       "</div>";
   }
 
@@ -190,6 +233,39 @@ window.BKShell = (() => {
     if (isEmbed) sp.set("embed", "1");
     const qs = sp.toString();
     return qs ? file + "?" + qs : file;
+  }
+
+  function storeHubTabs(ctx, active) {
+    const neededCnt = (ctx.st.supplies || []).filter(x => x.status === "NEEDED").length;
+    const roleQs = ctx.isolated && ctx.q.role ? "role=" + encodeURIComponent(ctx.q.role) : "";
+    const tabs = [
+      ["recipes", "/store/recipes", "레시피"],
+      ["manuals", "/store/manuals", "매뉴얼"],
+      ["supplies", "/store/supplies", "필요 물품" + (neededCnt ? " (" + neededCnt + ")" : "")]
+    ];
+    return '<nav class="hub-nav" aria-label="매장 허브 메뉴">' + tabs.map(([key, route, label]) =>
+      '<a href="' + buildHref(route, roleQs, ctx.q.embed) + '" class="' + (active === key ? "active" : "") + '">' + e(label) + '</a>'
+    ).join("") + '</nav>';
+  }
+
+  function supplyQuickCard(st) {
+    const needed = (st.supplies || []).filter(x => x.status === "NEEDED");
+    const urgentCnt = needed.filter(x => x.urgency === "URGENT").length;
+    return '<section class="supply-quick">' +
+      '<div class="supply-quick-left">' +
+      '<span class="metric-ico ' + (urgentCnt ? "rose-ink" : "amber-ink") + '">' + ic("cart", 20) + '</span>' +
+      '<div><strong>매장 필요 물품 ' + needed.length + '건 ' + (urgentCnt ? pill("긴급 " + urgentCnt + "건", "rose") : "") + '</strong>' +
+      '<small>' + (needed.length ? e(needed.slice(0, 2).map(x => x.itemName).join(", ")) + (needed.length > 2 ? " 외 " + (needed.length - 2) + "건" : "") : "부족한 소모품·재료를 3초 만에 등록해 주세요.") + '</small></div>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      btn("바로 등록", "quick-supply", "btn amber small", "plus", st.offline) +
+      btn("목록", "nav:/store/supplies", "btn secondary small") +
+      '</div></section>';
+  }
+
+  function openLightbox(ctx, src, title) {
+    if (!src) return;
+    ctx.show(title || "이미지 확대", '<img class="lightbox-img" src="' + e(src) + '" alt="' + e(title || "") + '">');
   }
 
   function mount(config) {
@@ -247,27 +323,37 @@ window.BKShell = (() => {
       },
       render,
       repaint() { ctx.closeSheet(); render(); },
-      openAttendance: attendanceSheet
+      openAttendance: attendanceSheet,
+      openQuickSupply: quickSupplySheet,
+      openLightbox: (src, title) => openLightbox(ctx, src, title)
     };
 
+    // 최신 M1 4/5탭 IA (CREW 4탭 · MANAGER 5탭 · OWNER 5탭)
     function navItems() {
       return [
         ["/", "home", "홈"],
         ...(ctx.isLead() ? [["/operations", "ops", "오픈·마감"]] : []),
+        ["/store/recipes", "store", "매장"],
         ["/shifts", "shifts", "근무표"],
         ctx.isOwner() ? ["/admin", "admin", "관리"] : ["/payroll", "payroll", "내 급여"]
       ];
     }
 
-    function navBase(r) { return r.startsWith("/operations") ? "/operations" : r; }
+    function navBase(r) {
+      if (r.startsWith("/operations")) return "/operations";
+      if (r.startsWith("/store")) return "/store/recipes";
+      return r;
+    }
 
     function navHtml(mobile = false) {
       const cur = navBase(config.route);
       const roleQs = isolated && q.role ? "role=" + encodeURIComponent(q.role) : "";
+      const urgentSup = (st.supplies || []).filter(x => x.status === "NEEDED" && x.urgency === "URGENT").length;
       return navItems().map(([url, icon, title]) =>
         '<a href="' + buildHref(url, roleQs, q.embed) + '" class="navitem ' + (url === cur ? "active" : "") + '" ' + (url === cur ? 'aria-current="page"' : "") + ">" +
-        ic(icon, mobile ? 20 : 18) + "<span>" + title + "</span>" +
+        ic(icon, mobile ? 19 : 18) + "<span>" + title + "</span>" +
         (url === "/shifts" && ctx.isLead() && ctx.waiting().length && !mobile ? '<b class="navnum">' + ctx.waiting().length + "</b>" : "") +
+        (url === "/store/recipes" && urgentSup && !mobile ? '<b class="navnum" style="background:#46332f;color:#efac96">' + urgentSup + "</b>" : "") +
         "</a>"
       ).join("");
     }
@@ -301,7 +387,7 @@ window.BKShell = (() => {
         '<a href="' + homeHref + '" class="topbrand" aria-label="벌컥 홈"><img class="brand-ko" src="' + ASSETS.wordmarkKo + '" alt="벌컥"><img class="brand-en" src="' + ASSETS.wordmarkEn + '" alt="BULKUK"></a>' +
         '<div class="crumb">' + ic("ops", 16) + " 송리단길 벌컥 <b>/</b> <strong>" + e(routeTitle) + "</strong></div>" +
         '<div class="topright">' +
-        '<button type="button" class="iconbtn ' + (config.route === "/support" ? "active-ico" : "") + '" data-act="nav:/support" aria-label="개발자 문의">' + ic("support", 18) + '<span class="ico-label">문의</span></button>' +
+        '<button type="button" class="iconbtn ' + (config.route.startsWith("/support") ? "active-ico" : "") + '" data-act="nav:/support" aria-label="개발자 문의">' + ic("support", 18) + '<span class="ico-label">문의</span></button>' +
         '<button type="button" class="iconbtn bell" data-act="notifications" aria-label="알림">' + ic("bell", 18) + (ctx.waiting().length && ctx.isLead() ? "<i></i>" : "") + "</button>" +
         '<span class="vline"></span>' +
         '<button type="button" class="person" data-act="role" aria-label="역할 전환">' + avatar(p) + "<span>" + e(p.name) + " <small>" + BK.roles[p.role] + "</small></span>" + ic("down", 14) + "</button>" +
@@ -311,18 +397,20 @@ window.BKShell = (() => {
 
     function roleSheet() {
       ctx.show("역할 전환 & 엣지 케이스 체험",
-        '<p class="hint">역할을 바꾸면 하단 탭·권한·노출 화면이 M1 RBAC 그대로 전환됩니다.</p>' +
+        '<p class="hint">역할을 바꾸면 하단 4/5탭·권한·노출 화면이 M1 RBAC 그대로 전환됩니다.</p>' +
         ["d", "s", "o"].map(id => {
           const p = BK.member(st, id);
           return '<button type="button" class="pick" data-act="switch:' + id + '">' + avatar(p) +
-            "<span><strong>" + e(p.name) + "</strong><small>" + BK.roles[p.role] + (id === "s" ? " · 오늘 오픈 담당" : "") + "</small></span>" +
+            "<span><strong>" + e(p.name) + "</strong><small>" + BK.roles[p.role] + (p.payType === "MONTHLY" && p.role !== "OWNER" ? " · 월급제" : p.role !== "OWNER" ? " · 시급제" : "") + (id === "s" ? " · 오늘 오픈 담당" : "") + "</small></span>" +
             (ctx.me().id === id ? ic("check") : ic("chevron", 16)) + "</button>";
         }).join("") +
         '<div class="divider"></div>' +
         '<strong style="font-size:13.5px;color:#d6d9cc">엣지 케이스 시나리오 테스트</strong>' +
         '<div class="scenario-grid">' +
         btn("정상 영업 중", "scenario:open", "btn secondary small") +
-        btn("오픈 전 (전달사항)", "scenario:before-open", "btn secondary small") +
+        btn("오픈 전 (매뉴얼·전달사항)", "scenario:before-open", "btn secondary small") +
+        btn("매니저 단독 마감 (동시 퇴근)", "scenario:manager-solo-close", "btn secondary small") +
+        btn("급여 확정 월 보정 잠금", "scenario:payroll-locked", "btn danger small") +
         btn("전일 18h 미마감 차단", "scenario:prev-unclosed", "btn danger small") +
         btn("Day-0 첫 영업일 (빈 상태)", "scenario:day0-empty", "btn secondary small") +
         '</div>' +
@@ -331,6 +419,20 @@ window.BKShell = (() => {
         btn("카카오 · 6자리 초대 코드 온보딩 (/auth)", "nav:/auth", "btn secondary wide", "login") +
         btn("퇴사자 접근 차단 화면 (/auth/inactive)", "nav:/auth/inactive", "btn secondary wide", "ban") +
         btn("데모 데이터 초기화", "reset-demo", "textbtn center"));
+    }
+
+    function quickSupplySheet() {
+      ctx.show("필요 물품 3초 등록",
+        '<p class="hint">긴급(URGENT)으로 등록하면 디스코드 #오픈-마감 채널에 즉시 알림이 전송됩니다. (보통 항목은 알림 없음)</p>' +
+        '<form data-form="quick-supply">' +
+        inputText("물품명 (필수)", "itemName", 'required maxlength="60" placeholder="예: 키친타월, 생레몬, 예비 탄산"') +
+        inputText("수량 · 규격 메모 (선택)", "quantityNote", 'maxlength="80" placeholder="예: 2박스, 대용량"') +
+        '<label class="field">긴급 여부</label>' +
+        '<div class="chips">' +
+        '<label><input type="radio" name="urgency" value="NORMAL" checked><span>보통 (NORMAL)</span></label>' +
+        '<label><input type="radio" name="urgency" value="URGENT"><span>긴급 (URGENT · 디스코드 알림)</span></label>' +
+        '</div>' +
+        '<button class="btn amber wide" type="submit" ' + (st.offline ? "disabled" : "") + '>필요 물품 등록하기</button></form>');
     }
 
     function noticeSheet() {
@@ -393,6 +495,8 @@ window.BKShell = (() => {
 
       if (act === "nav") return ctx.go(parts.slice(1).join(":"));
       if (act === "role") return roleSheet();
+      if (act === "quick-supply") return quickSupplySheet();
+      if (act === "lightbox") return openLightbox(ctx, resolveImg(id), extra || "");
       if (act === "switch") {
         st.active = id;
         const p = BK.member(st, id);
@@ -505,7 +609,7 @@ window.BKShell = (() => {
         }
         return ctx.repaint();
       }
-      if (config.onAction) config.onAction(act, id, extra, ctx);
+      if (config.onAction) config.onAction(act, id, extra, ctx, t);
     });
 
     document.addEventListener("change", ev => {
@@ -520,7 +624,29 @@ window.BKShell = (() => {
       const form = ev.target;
       if (!form.matches("[data-form]")) return;
       ev.preventDefault();
-      if (config.onSubmit) config.onSubmit(form.dataset.form, new FormData(form), form, ctx);
+      const fd = new FormData(form);
+      if (form.dataset.form === "quick-supply") {
+        const name = String(fd.get("itemName") || "").trim();
+        if (!name) return;
+        const urgency = fd.get("urgency") || "NORMAL";
+        st.supplies.unshift({
+          id: BK.uid(),
+          itemName: name,
+          quantityNote: String(fd.get("quantityNote") || "").trim(),
+          urgency,
+          status: "NEEDED",
+          requestedBy: ctx.me().id,
+          createdAt: st.day + " 방금 전",
+          purchasedBy: null,
+          purchasedAt: null
+        });
+        if (urgency === "URGENT") {
+          st.events.unshift({ text: ctx.me().name + " · 긴급 필요 물품 등록: " + name + " (#오픈-마감)", at: st.day });
+        }
+        ctx.persist(urgency === "URGENT" ? "긴급 필요 물품 등록! #오픈-마감 채널에 알림을 보냈어요." : "필요 물품을 등록했어요.");
+        return ctx.repaint();
+      }
+      if (config.onSubmit) config.onSubmit(form.dataset.form, fd, form, ctx);
     });
 
     dialog.addEventListener("click", ev => {
@@ -529,8 +655,8 @@ window.BKShell = (() => {
 
     render();
 
-    // Auto-open sheets for deterministic edge-case preview & Figma screenshot capture
     if (q.sheet === "attendance") attendanceSheet(true);
+    else if (q.sheet === "quick-supply") quickSupplySheet();
     else if (q.sheet === "gps-ok") {
       geo = { ok: true, demo: true, until: Date.now() + 60000, title: "매장 반경 이내 · 14m", message: "현재 위치 14m (정확도 ±9m) · 허용 반경 " + st.config.radius + "m · 서버 검증 통과" };
       attendanceSheet(false);
@@ -550,8 +676,9 @@ window.BKShell = (() => {
   }
 
   return {
-    ASSETS, PAGE_MAP, TITLES, ic, pill, avatar, btn, inputText, heading, panel,
+    ASSETS, resolveImg, PAGE_MAP, TITLES, ic, pill, avatar, btn, inputText, heading, panel,
     empty, tabsBar, empName, dateLabel, attStatus, staffList, noteCard, hero,
-    metric, openBlock, monthSelect, buildHref, mount
+    metric, manualChecklistHtml, openBlock, monthSelect, buildHref, storeHubTabs,
+    supplyQuickCard, openLightbox, mount
   };
 })();

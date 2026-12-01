@@ -31,23 +31,56 @@ BKShell.mount({
     const p = ctx.me();
     const locked = ctx.st.snapshots[period];
     const rows = BK.payrollRows(ctx.st, period);
-    const line = rows.find(r => r.id === p.id) || { total: 0, minutes: 0, rate: p.rate, fixes: 0, extra: p.extra };
+    const line = rows.find(r => r.id === p.id) || {
+      payType: p.payType || "HOURLY",
+      total: 0,
+      basePay: p.payType === "MONTHLY" ? (p.monthlySalary || 0) : 0,
+      minutes: 0,
+      workDays: 0,
+      rate: p.rate,
+      monthlySalary: p.monthlySalary || 0,
+      adjustmentAmount: 0,
+      adjustmentNote: "",
+      fixes: 0,
+      extra: p.extra
+    };
+    const isMonthly = line.payType === "MONTHLY";
     const personal = ctx.st.shifts
       .filter(r => r.day.startsWith(period) && r.emp === p.id && !r.absent && r.cin != null)
       .sort((a, b) => b.day.localeCompare(a.day));
 
-    return heading("내 급여", e(p.name) + " · " + BK.roles[p.role], monthSelect(ctx.st, period)) +
-      '<div class="formwrap">' +
-      panel(locked ? "확정 급여 명세 (불변 스냅샷)" : "당월 예상 급여",
-        '<div class="bigmoney">' + BK.won(line.estimated ?? line.total) + '</div>' +
-        '<p class="hint">' + (locked ? "월말 확정 시점의 불변 스냅샷입니다. 이후 시급 변경에 영향을 받지 않습니다." : "마감 완료된 근무와 이달 남은 근무 일정을 반영한 예상 금액입니다.") + '</p>' +
-        '<dl class="details">' +
+    const adjText = line.adjustmentAmount
+      ? BK.signedWon(line.adjustmentAmount) + (line.adjustmentNote ? " (" + e(line.adjustmentNote) + ")" : "")
+      : "없음";
+
+    const detailsHtml = isMonthly
+      ? '<dl class="details">' +
+        '<div><dt>급여 형태</dt><dd>' + pill("고정 월급제 · MONTHLY", "blue") + '</dd></div>' +
+        '<div><dt>월 기본급</dt><dd>' + BK.won(line.basePay || line.monthlySalary) + '</dd></div>' +
+        '<div><dt>실제 근무일수 · 시간</dt><dd>' + (line.workDays || 0) + '일 · ' + BK.hrs(line.minutes) + '</dd></div>' +
+        '<div><dt>월말 조정 (보너스·공제)</dt><dd>' + adjText + '</dd></div>' +
+        '<div><dt>근태 보정 건수</dt><dd>' + line.fixes + '건</dd></div>' +
+        '</dl>'
+      : '<dl class="details">' +
+        '<div><dt>급여 형태</dt><dd>' + pill("시급제 · HOURLY", "neutral") + '</dd></div>' +
         '<div><dt>확정 근무 시간</dt><dd>' + BK.hrs(line.minutes) + '</dd></div>' +
         '<div><dt>적용 시급</dt><dd>' + BK.won(line.rate) + '</dd></div>' +
+        '<div><dt>월말 조정 (보너스·공제)</dt><dd>' + adjText + '</dd></div>' +
         '<div><dt>근태 보정 건수</dt><dd>' + line.fixes + '건</dd></div>' +
         '<div><dt>급여 기준</dt><dd>' + e(line.extra || "기본 시급 적용") + '</dd></div>' +
-        '</dl>',
-        pill(locked ? "확정 완료" : "실시간 예상", locked ? "violet" : "gold")) +
+        '</dl>';
+
+    return heading("내 급여", e(p.name) + " · " + BK.roles[p.role] + " · " + BK.payTypes[line.payType || "HOURLY"], monthSelect(ctx.st, period)) +
+      '<div class="formwrap">' +
+      panel(locked ? "확정 급여 명세 (불변 스냅샷)" : (isMonthly ? "당월 고정 월급 명세" : "당월 예상 급여"),
+        '<div class="bigmoney">' + BK.won(line.estimated ?? line.total) + '</div>' +
+        '<p class="hint">' + (locked
+          ? "월말 확정 시점의 불변 스냅샷입니다. 이후 시급·월급 변경에 영향을 받지 않습니다."
+          : (isMonthly
+            ? "고정 월급제(MONTHLY) 기준 금액이며, 실제 출퇴근 기록과 월말 조정 내역이 영업일 기준으로 함께 집계됩니다."
+            : "마감 완료된 근무와 이달 남은 근무 일정을 반영한 예상 금액입니다.")) + '</p>' +
+        detailsHtml,
+        pill(locked ? "확정 완료" : (isMonthly ? "월급제" : "실시간 예상"), locked ? "violet" : (isMonthly ? "blue" : "gold"))) +
       panel("출퇴근 상세 내역", personal.length ? personal.map(r =>
         '<div class="simple-row"><b>' + ctx.dateLabel(r.day) + (r.fixes.length ? ' ' + pill("보정됨", "gold") : '') + '</b><span>' + BK.longTime(r.cin) + ' – ' + BK.longTime(r.cout) + '</span></div>'
       ).join("") : empty("조회할 출퇴근 기록이 없습니다.")) +

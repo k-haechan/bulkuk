@@ -19,13 +19,14 @@
 <script>
 "use strict";
 let ack = false;
+let openChecks = {};
 
 BKShell.mount({
   route: "/",
   title: "운영 홈",
   defaultRole: "manager",
   renderMain(ctx) {
-    const { heading, btn, noteCard, openBlock, hero, metric, panel, staffList } = BKShell;
+    const { heading, btn, noteCard, openBlock, hero, metric, panel, staffList, supplyQuickCard } = BKShell;
     const rows = ctx.dayRows();
     const unresolvedCount = rows.filter(r => r.flag || (!r.absent && r.cin == null)).length;
     const pendingReq = ctx.isLead() ? ctx.waiting().length : ctx.waiting().filter(r => r.emp === ctx.me().id).length;
@@ -36,7 +37,7 @@ BKShell.mount({
       BK.fmt(ctx.st.day, { year: "numeric", month: "long", day: "numeric", weekday: "long" }) + " 영업일",
       btn("내 출퇴근", "attendance", "btn amber", "gps")
     ) +
-    (needsOpen ? '<div class="priority">' + noteCard(ctx.st) + openBlock(ctx.st, ctx.me(), ack) + "</div>" : "") +
+    (needsOpen ? '<div class="priority">' + noteCard(ctx.st) + openBlock(ctx.st, ctx.me(), ack, openChecks) + "</div>" : "") +
     hero(ctx.st, ctx.me()) +
     '<div class="sectiontitle"><h2>오늘의 운영 현황</h2><span class="meta">영업일 기준 · 서버 시각</span></div>' +
     '<div class="metrics">' +
@@ -45,6 +46,7 @@ BKShell.mount({
     metric("alert", "rose-ink", "근태 확인", unresolvedCount, "건", ctx.isLead() ? "issues" : "attendance") +
     metric("requests", "violet-ink", ctx.isLead() ? "결재 대기" : "내 변경 요청", pendingReq, "건", "requests") +
     "</div>" +
+    supplyQuickCard(ctx.st) +
     '<div class="homegrid">' +
     panel("오늘의 근무자", staffList(ctx.st, rows), btn("근무표 보기", "schedule-today", "textbtn", "shifts")) +
     (needsOpen ? "" : noteCard(ctx.st)) +
@@ -52,9 +54,18 @@ BKShell.mount({
   },
   onAction(act, _id, _extra, ctx) {
     if (act === "open-store") {
-      ctx.st.records[ctx.st.day] = { day: ctx.st.day, openBy: ctx.me().id, opened: BK.clock(), closed: null, ack: true };
+      const openManuals = (ctx.st.manuals || []).filter(m => m.phase === "OPEN").sort((a, b) => a.order - b.order);
+      ctx.st.records[ctx.st.day] = {
+        day: ctx.st.day,
+        openBy: ctx.me().id,
+        opened: BK.clock(),
+        closed: null,
+        openChecklist: openManuals.map(m => ({ manual_id: m.id, title: m.title, is_required: m.required, checked: Boolean(openChecks[m.id]) })),
+        ack: true
+      };
       ack = false;
-      ctx.st.events.unshift({ text: ctx.me().name + " · 매장 오픈 완료 (#오픈-마감)", at: ctx.st.day });
+      openChecks = {};
+      ctx.st.events.unshift({ text: ctx.me().name + " · 매장 오픈 완료 (매뉴얼 체크 스냅샷 저장 · #오픈-마감)", at: ctx.st.day });
       ctx.persist("매장을 오픈했어요.");
       ctx.render();
     }
@@ -62,6 +73,10 @@ BKShell.mount({
   onChange(t, ctx) {
     if (t.dataset.change === "ack") {
       ack = t.checked;
+      ctx.render();
+    } else if (t.dataset.change?.startsWith("open-check:")) {
+      const mid = t.dataset.change.slice("open-check:".length);
+      openChecks[mid] = t.checked;
       ctx.render();
     }
   }

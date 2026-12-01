@@ -27,24 +27,37 @@ function employeeSheet(ctx, id) {
   const { inputText, btn, pill } = BKShell;
   const { e } = BK;
   const p = BK.member(ctx.st, id);
-  if (p?.role === "OWNER") return ctx.show("매장 사장님", '<p>' + e(p.name) + ' · 송리단길 벌컥 전체 관리 권한</p>');
+  if (p?.role === "OWNER") {
+    return ctx.show("매장 사장님 (OWNER)",
+      '<p><strong>' + e(p.name) + '</strong> · 송리단길 벌컥 전체 관리 권한</p>' +
+      '<p class="hint">사장 본인 계정 비활성화(자폭)로 인한 매장 잠금 사고를 막기 위해 OWNER 계정의 퇴사 처리는 서버에서 영구 차단됩니다.</p>' +
+      btn("퇴사 처리 불가 (사장 본인 보호)", "noop", "btn danger wide", "lock", true));
+  }
   const pr = p?.payRules || { breakPolicy: "STATUTORY", nightAllowance: false, weeklyHolidayPay: true, roundingUnit: 10 };
+  const payType = p?.payType || "HOURLY";
   const inv = Object.entries(ctx.st.invites).find(([, v]) => v.emp === id && !v.demo);
-  ctx.show(p ? "직원 정보 · 급여 규칙 · 초대 · 퇴사" : "신규 직원 사전 등록",
+  ctx.show(p ? "직원 정보 · 급여 형태 · 초대 · 퇴사" : "신규 직원 사전 등록",
     '<form data-form="employee" data-id="' + e(id) + '">' +
     inputText("이름", "name", 'required maxlength="20" value="' + e(p?.name || "") + '"') +
     '<div class="twocol">' +
     '<label class="field">직급<select name="role"><option value="CREW">크루 (CREW)</option><option value="MANAGER" ' + (p?.role === "MANAGER" ? "selected" : "") + '>매니저 (MANAGER)</option></select></label>' +
-    inputText("기본 시급 (원)", "rate", 'type="number" required min="0" max="1000000" value="' + (p?.rate || 12000) + '"') +
+    '<label class="field">급여 형태 (pay_type)<select name="payType" data-change="emp-pay-type"><option value="HOURLY" ' + (payType === "HOURLY" ? "selected" : "") + '>시급제 (HOURLY)</option><option value="MONTHLY" ' + (payType === "MONTHLY" ? "selected" : "") + '>월급제 (MONTHLY)</option></select></label>' +
     '</div>' +
+    '<div id="monthly-fields" style="display:' + (payType === "MONTHLY" ? "block" : "none") + '">' +
+    inputText("고정 월급 (원)", "monthlySalary", 'type="number" min="0" max="50000000" step="10000" value="' + (p?.monthlySalary || 2800000) + '"') +
+    '<p class="hint">월급제 직원은 출근 0건이어도 월말 급여 정산에 고정 월급으로 자동 포함(LEFT JOIN)됩니다.</p>' +
+    '</div>' +
+    '<div id="hourly-fields" style="display:' + (payType === "HOURLY" ? "block" : "none") + '">' +
+    inputText("기본 시급 (원)", "rate", 'type="number" min="0" max="1000000" value="' + (p?.rate || 12000) + '"') +
     '<div class="divider"></div>' +
-    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px"><strong style="font-size:14px">급여 규칙 (pay_rules)</strong>' + pill("스냅샷 불변 보장", "violet") + '</div>' +
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px"><strong style="font-size:14px">시급 급여 규칙 (pay_rules)</strong>' + pill("스냅샷 불변 보장", "violet") + '</div>' +
     '<div class="twocol">' +
     '<label class="field">휴게시간 공제<select name="breakPolicy"><option value="STATUTORY" ' + (pr.breakPolicy === "STATUTORY" ? "selected" : "") + '>법정 휴게 (4h/30분·8h/60분)</option><option value="NONE" ' + (pr.breakPolicy === "NONE" ? "selected" : "") + '>공제 없음</option></select></label>' +
     '<label class="field">원 단위 절사<select name="roundingUnit"><option value="10" ' + ((pr.roundingUnit || 10) === 10 ? "selected" : "") + '>10원 단위 절사</option><option value="1" ' + (pr.roundingUnit === 1 ? "selected" : "") + '>1원 단위</option></select></label>' +
     '</div>' +
     '<label class="checkline"><input type="checkbox" name="weeklyHolidayPay" ' + (pr.weeklyHolidayPay ? "checked" : "") + '> 주휴수당 적용 (주 15시간 이상 개근)</label>' +
     '<label class="checkline"><input type="checkbox" name="nightAllowance" ' + (pr.nightAllowance ? "checked" : "") + '> 야간수당 0.5배 가산 (22:00~06:00 · 5인 미만 선택)</label>' +
+    '</div>' +
     '<div class="divider"></div>' +
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><strong style="font-size:14px">연락처 · 계좌 (선택)</strong>' + pill("PII 격리 · 디스코드 미전송", "neutral") + '</div>' +
     '<div class="twocol">' +
@@ -52,8 +65,34 @@ function employeeSheet(ctx, id) {
     inputText("급여 계좌", "bankAccount", 'maxlength="40" value="' + e(p?.bankAccount || "") + '" placeholder="은행명 · 계좌번호"') +
     '</div>' +
     '<button class="btn amber wide" type="submit">저장하기</button></form>' +
-    (p && !p.linked ? '<div class="divider"></div>' + (inv ? '<p class="code">' + e(inv[0]) + '</p>' + btn("카톡 공유용 복사", "copy-invite:" + inv[0], "btn secondary wide", "copy") : btn("6자리 초대 코드 발급", "invite:" + id, "btn secondary wide", "plus")) : "") +
+    (p && !p.linked
+      ? '<div class="divider"></div>' +
+        '<p class="hint">새 6자리 초대 코드를 재발급하면 기존 미사용 초대 코드는 자동으로 즉시 만료됩니다.</p>' +
+        (inv
+          ? '<p class="code">' + e(inv[0]) + '</p>' +
+            '<div style="display:flex;gap:8px">' +
+            btn("카톡 공유용 복사", "copy-invite:" + inv[0], "btn secondary wide", "copy") +
+            btn("코드 재발급", "invite:" + id, "btn secondary small", "plus") +
+            '</div>'
+          : btn("6자리 초대 코드 발급", "invite:" + id, "btn secondary wide", "plus"))
+      : "") +
     (p ? '<div class="divider"></div>' + (p.active === false ? btn("재직 복구 (접근 허용)", "toggle-active:" + p.id, "btn secondary wide") : btn("퇴사 처리 (앱 접근 즉시 차단)", "toggle-active:" + p.id, "btn danger wide", "ban")) : ""));
+}
+
+function adjustSheet(ctx, empId) {
+  if (!ctx.isOwner() || ctx.st.snapshots[period]) return;
+  const row = BK.payrollRows(ctx.st, period).find(r => r.id === empId);
+  if (!row) return;
+  const adj = BK.getAdjustment(ctx.st, period, empId);
+  const baseAmt = row.payType === "MONTHLY" ? row.basePay : (row.estimated - row.adjustmentAmount);
+  const previewTotal = Math.max(0, baseAmt + adj.amount);
+  ctx.show(row.name + " · 월말 급여 조정",
+    '<p class="hint">' + period + ' 정산 시 보너스(+) 또는 가불·공제(-)를 반영합니다. 총 지급액은 0원 미만으로 내려가지 않습니다(total_pay &ge; 0).</p>' +
+    '<div class="locbox"><div><strong>기본 산출액 · ' + BK.won(baseAmt) + '</strong><p id="adj-preview" data-base="' + baseAmt + '">조정 후 예상 지급액: <strong>' + BK.won(previewTotal) + '</strong></p></div></div>' +
+    '<form data-form="adjust" data-id="' + BK.e(empId) + '">' +
+    BKShell.inputText("조정 금액 (±원 · 음수 공제 가능)", "amount", 'type="number" step="1000" value="' + adj.amount + '" placeholder="예: 50000 또는 -30000"') +
+    BKShell.inputText("조정 사유 메모 (선택)", "note", 'maxlength="120" value="' + BK.e(adj.note) + '" placeholder="예: 주말 대타 보너스, 유니폼 지원, 가불 공제"') +
+    '<button class="btn amber wide" type="submit">조정 금액 저장</button></form>');
 }
 
 BKShell.mount({
@@ -70,17 +109,36 @@ BKShell.mount({
     if (adminView === "pay") {
       const rows = BK.payrollRows(ctx.st, period);
       const lock = ctx.st.snapshots[period];
-      contents = panel(lock ? "확정 인건비 스냅샷" : "예상 인건비 정산",
+      contents = panel(lock ? "확정 인건비 스냅샷" : "예상 인건비 정산 (LEFT JOIN)",
         '<div class="bigmoney">' + BK.won(rows.reduce((a, r) => a + (r.estimated ?? r.total), 0)) + '</div>' +
-        '<p class="hint">' + (lock ? "확정일 " + lock.at + " · 불변 스냅샷 보관 중" : "예상액은 예정 근무 포함, 확정 시 완료된 근무 기준으로 스냅샷이 고정됩니다.") + '</p>' +
-        rows.map(r => '<div class="pick"><span><strong>' + e(r.name) + '</strong><small>' + BK.hrs(r.minutes) + ' 확정 · 보정 ' + r.fixes + '건</small></span><b>' + BK.won(r.estimated ?? r.total) + '</b></div>').join("") +
+        '<p class="hint">' + (lock
+          ? "확정일 " + lock.at + " · 불변 스냅샷 보관 중 (해당 월 근태 보정 시 409 PAYROLL_LOCKED 자동 차단)"
+          : "OWNER 제외 재직자 전원(월급제·시급제·0시간 근무자 포함)이 집계되며, 확정 전 직원별 조정 금액(±)을 입력할 수 있습니다.") + '</p>' +
+        rows.map(r => {
+          const isM = r.payType === "MONTHLY";
+          const sub = isM
+            ? "고정 월급제 · " + (r.workDays || 0) + "일 (" + BK.hrs(r.minutes) + ")"
+            : BK.hrs(r.minutes) + " 확정 · 보정 " + r.fixes + "건";
+          const adjLine = r.adjustmentAmount
+            ? ' · 조정 ' + BK.signedWon(r.adjustmentAmount) + (r.adjustmentNote ? ' (' + e(r.adjustmentNote) + ')' : '')
+            : '';
+          return '<div class="close-row"><div class="close-row-top">' +
+            '<div><strong>' + e(r.name) + ' ' + pill(isM ? "월급제" : "시급제", isM ? "blue" : "neutral") + '</strong><small>' + sub + adjLine + '</small></div>' +
+            '<b style="font-size:15px;color:#fff;white-space:nowrap">' + BK.won(r.estimated ?? r.total) + '</b></div>' +
+            (!lock ? '<div class="close-actions">' + btn(r.adjustmentAmount ? "조정 수정" : "조정 (+/-)", "adjust:" + r.id, "btn secondary small", "edit") + '</div>' : '') +
+            '</div>';
+        }).join("") +
         (lock ? "" : btn(period === ctx.st.day.slice(0, 7) ? "이번 달 급여 확정" : "선택 월 급여 확정", "freeze-review", "btn amber wide", "lock")),
         monthSelect(ctx.st, period));
     } else if (adminView === "staff") {
       contents = panel("직원 · 초대 코드 관리",
         ctx.st.people.map(p =>
           '<button type="button" class="pick" data-act="employee:' + e(p.id) + '">' + avatar(p) +
-          '<span><strong>' + e(p.name) + '</strong><small>' + BK.roles[p.role] + ' · ' + (p.role === "OWNER" ? "매장 전체 관리" : BK.won(p.rate) + "/시간 · " + e(p.extra)) + '</small></span>' +
+          '<span><strong>' + e(p.name) + '</strong><small>' + BK.roles[p.role] + ' · ' +
+          (p.role === "OWNER"
+            ? "매장 전체 관리 · 본인 비활성화 차단"
+            : (p.payType === "MONTHLY" ? "월급제 " + BK.won(p.monthlySalary) : "시급제 " + BK.won(p.rate) + "/시간")) +
+          '</small></span>' +
           (p.active === false ? pill("퇴사 · 차단", "rose") : (p.linked ? pill("연결됨", "green") : pill("초대 대기", "gold"))) +
           ic("edit", 16) + '</button>'
         ).join(""),
@@ -100,25 +158,33 @@ BKShell.mount({
   },
   onReady(ctx) {
     if (ctx.q.modal === "employee") employeeSheet(ctx, "s");
+    else if (ctx.q.modal === "adjust") adjustSheet(ctx, "d");
   },
   onAction(act, id, _extra, ctx) {
     if (act === "admin-view") { adminView = id; ctx.render(); }
+    if (act === "adjust") return adjustSheet(ctx, id);
     if (act === "freeze-review") {
-      const sum = BK.payRows(ctx.st, period).reduce((a, r) => a + r.total, 0);
+      const rows = BK.payRows(ctx.st, period);
+      const sum = rows.reduce((a, r) => a + r.total, 0);
+      const adjCount = rows.filter(r => r.adjustmentAmount !== 0).length;
       ctx.show("월말 급여 확정 (불변 스냅샷)",
-        '<p>' + period + ' 완료 근무 기준 총 인건비 <strong>' + BK.won(sum) + '</strong>을 불변 스냅샷으로 확정합니다. 확정 후에는 수정할 수 없습니다.</p>' +
+        '<p>' + period + ' 완료 근무 및 월급제·조정(' + adjCount + '건) 기준 총 인건비 <strong>' + BK.won(sum) + '</strong>을 불변 스냅샷으로 확정합니다.</p>' +
+        '<p class="hint">확정 후에는 해당 월의 급여와 과거 근태 기록을 수정할 수 없습니다(409 PAYROLL_LOCKED).</p>' +
         BKShell.btn("이번 달 급여 확정", "freeze", "btn amber wide", "lock"));
     }
     if (act === "freeze") {
       ctx.st.snapshots[period] = { rows: BK.payRows(ctx.st, period), at: BK.today() };
-      ctx.persist("월말 급여 불변 스냅샷을 확정했어요.");
+      ctx.persist("월말 급여 불변 스냅샷을 확정했어요 (해당 월 근태 잠금).");
       ctx.repaint();
     }
     if (act === "employee") return employeeSheet(ctx, id);
     if (act === "invite") {
+      Object.keys(ctx.st.invites).forEach(k => {
+        if (ctx.st.invites[k]?.emp === id && !ctx.st.invites[k]?.demo) delete ctx.st.invites[k];
+      });
       const code = String(100000 + Math.floor(Math.random() * 900000));
       ctx.st.invites[code] = { emp: id };
-      ctx.persist("6자리 초대 코드를 발급했어요.");
+      ctx.persist("새 6자리 초대 코드를 발급했어요 (기존 미사용 코드 자동 만료).");
       return employeeSheet(ctx, id);
     }
     if (act === "copy-invite") {
@@ -129,6 +195,7 @@ BKShell.mount({
     if (act === "toggle-active") {
       const p = BK.member(ctx.st, id);
       if (!p) return;
+      if (p.role === "OWNER") return ctx.notify("사장 본인 계정은 비활성화할 수 없습니다.");
       p.active = p.active === false;
       ctx.persist(p.active ? p.name + " 계정을 재직 복구했어요." : p.name + " 퇴사 처리(접근 차단) 완료했어요.");
       ctx.render();
@@ -141,11 +208,26 @@ BKShell.mount({
   },
   onChange(t, ctx) {
     if (t.dataset.change === "month") { period = t.value; ctx.render(); }
+    if (t.dataset.change === "emp-pay-type") {
+      const isM = t.value === "MONTHLY";
+      const mf = document.querySelector("#monthly-fields");
+      const hf = document.querySelector("#hourly-fields");
+      if (mf) mf.style.display = isM ? "block" : "none";
+      if (hf) hf.style.display = isM ? "none" : "block";
+    }
   },
   onInput(t) {
     if (t.name === "radius") {
       const o = document.querySelector("#radius-label");
       if (o) o.textContent = t.value + "m";
+    }
+    if (t.name === "amount" && t.form?.dataset.form === "adjust") {
+      const el = document.querySelector("#adj-preview");
+      if (el) {
+        const base = Number(el.dataset.base || 0);
+        const total = Math.max(0, base + (Number(t.value) || 0));
+        el.innerHTML = "조정 후 예상 지급액: <strong>" + BK.won(total) + "</strong>" + (base + (Number(t.value) || 0) < 0 ? " (0원 하한 적용)" : "");
+      }
     }
   },
   onSubmit(kind, fd, form, ctx) {
@@ -154,11 +236,18 @@ BKShell.mount({
       ctx.persist("GPS 허용 반경을 " + ctx.st.config.radius + "m로 저장했어요.");
       ctx.render();
     }
+    if (kind === "adjust") {
+      const empId = form.dataset.id;
+      BK.setAdjustment(ctx.st, period, empId, Number(fd.get("amount") || 0), String(fd.get("note") || ""));
+      ctx.persist("월말 급여 조정 금액을 저장했어요.");
+      return ctx.repaint();
+    }
     if (kind === "employee") {
       let p = BK.member(ctx.st, form.dataset.id);
       const n = String(fd.get("name") || "").trim();
       if (!n) return;
       if (!p) { p = { id: BK.uid(), tone: "sage", linked: false, active: true }; ctx.st.people.push(p); }
+      const payType = fd.get("payType") || "HOURLY";
       const payRules = {
         breakPolicy: fd.get("breakPolicy") || "STATUTORY",
         nightAllowance: fd.has("nightAllowance"),
@@ -168,13 +257,15 @@ BKShell.mount({
       Object.assign(p, {
         name: n,
         role: fd.get("role"),
-        rate: Number(fd.get("rate")),
+        payType,
+        rate: payType === "HOURLY" ? Number(fd.get("rate") || 0) : 0,
+        monthlySalary: payType === "MONTHLY" ? Number(fd.get("monthlySalary") || 0) : 0,
         payRules,
-        extra: BK.formatPayRules(payRules),
+        extra: BK.formatPayRules(payRules, payType),
         phone: String(fd.get("phone") || "").trim(),
         bankAccount: String(fd.get("bankAccount") || "").trim()
       });
-      ctx.persist("직원 정보 및 급여 규칙(pay_rules)을 저장했어요.");
+      ctx.persist("직원 정보 및 급여 설정을 저장했어요.");
       ctx.render();
       employeeSheet(ctx, p.id);
     }

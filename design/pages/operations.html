@@ -19,6 +19,15 @@
 <script>
 "use strict";
 let ack = false;
+let openChecks = {};
+
+function checklistSummary(list) {
+  if (!list || !list.length) return "체크리스트 없음";
+  const done = list.filter(x => x.checked).length;
+  const reqDone = list.filter(x => x.is_required && x.checked).length;
+  const reqAll = list.filter(x => x.is_required).length;
+  return done + "/" + list.length + "건 체크 (필수 " + reqDone + "/" + reqAll + "건)";
+}
 
 BKShell.mount({
   route: "/operations",
@@ -30,12 +39,12 @@ BKShell.mount({
     const r = ctx.record();
     let block = "";
     if (!r) {
-      block = noteCard(ctx.st) + openBlock(ctx.st, ctx.me(), ack);
+      block = noteCard(ctx.st) + openBlock(ctx.st, ctx.me(), ack, openChecks);
     } else if (r.closed == null) {
       block = panel("영업일 진행 상황",
         '<div class="timeline">' +
         '<div><i></i><strong>매장 오픈 완료</strong><span>' + e(ctx.empName(r.openBy)) + ' · ' + BK.time(r.opened) + ' (서버 시각)</span></div>' +
-        '<div><i></i><strong>전일 전달사항 확인</strong><span>오픈 담당자 확인 기록 완료</span></div>' +
+        '<div><i></i><strong>오픈 매뉴얼 · 전달사항 확인</strong><span>' + checklistSummary(r.openChecklist) + ' · 스냅샷 영구 보존</span></div>' +
         '<div><i></i><strong>일일 마감 대기</strong><span>자정을 넘긴 새벽 마감도 동일 영업일(' + BK.fmt(r.day, { month: "2-digit", day: "2-digit" }) + ')에 귀속됩니다.</span></div>' +
         '</div>' +
         (ctx.isLead() ? btn("관리자 일일 마감 시작", "nav:/operations/close", "btn amber wide", "moon") : ""),
@@ -45,13 +54,15 @@ BKShell.mount({
         '<dl class="details">' +
         '<div><dt>오픈</dt><dd>' + BK.time(r.opened) + ' · ' + e(ctx.empName(r.openBy)) + '</dd></div>' +
         '<div><dt>마감</dt><dd>' + BK.longTime(r.closed) + ' · ' + e(ctx.empName(r.closeBy)) + '</dd></div>' +
+        '<div><dt>오픈 체크 스냅샷</dt><dd>' + checklistSummary(r.openChecklist) + '</dd></div>' +
+        '<div><dt>마감 체크 스냅샷</dt><dd>' + checklistSummary(r.closeChecklist) + '</dd></div>' +
         '<div><dt>내일 오픈 전달사항</dt><dd>' + e(r.note) + '</dd></div>' +
         '</dl>' +
         btn("다음 영업일 체험하기", "next-day", "btn amber wide", "shifts"),
         pill("마감 완료", "violet"));
     }
 
-    return heading("오픈·마감", ctx.dateLabel(ctx.st.day) + " 영업일") +
+    return heading("오픈·마감", ctx.dateLabel(ctx.st.day) + " 영업일", btn("매뉴얼 보기", "nav:/store/manuals", "btn secondary small", "store")) +
       '<div class="opsgrid"><div class="stack">' + block + '</div><div class="stack">' +
       (r ? noteCard(ctx.st) : "") +
       panel("당일 오픈 담당", staffList(ctx.st, ctx.dayRows().filter(x => x.open))) +
@@ -59,15 +70,25 @@ BKShell.mount({
   },
   onAction(act, _id, _extra, ctx) {
     if (act === "open-store") {
-      ctx.st.records[ctx.st.day] = { day: ctx.st.day, openBy: ctx.me().id, opened: BK.clock(), closed: null, ack: true };
+      const openManuals = (ctx.st.manuals || []).filter(m => m.phase === "OPEN").sort((a, b) => a.order - b.order);
+      ctx.st.records[ctx.st.day] = {
+        day: ctx.st.day,
+        openBy: ctx.me().id,
+        opened: BK.clock(),
+        closed: null,
+        openChecklist: openManuals.map(m => ({ manual_id: m.id, title: m.title, is_required: m.required, checked: Boolean(openChecks[m.id]) })),
+        ack: true
+      };
       ack = false;
-      ctx.st.events.unshift({ text: ctx.me().name + " · 매장 오픈 완료 (#오픈-마감)", at: ctx.st.day });
+      openChecks = {};
+      ctx.st.events.unshift({ text: ctx.me().name + " · 매장 오픈 완료 (매뉴얼 체크 스냅샷 저장 · #오픈-마감)", at: ctx.st.day });
       ctx.persist("매장을 오픈했어요.");
       ctx.render();
     }
     if (act === "next-day") {
       ctx.st.day = BK.offset(ctx.st.day, 1);
       ack = false;
+      openChecks = {};
       ctx.persist("다음 영업일로 전환했어요.");
       ctx.render();
     }
@@ -75,6 +96,10 @@ BKShell.mount({
   onChange(t, ctx) {
     if (t.dataset.change === "ack") {
       ack = t.checked;
+      ctx.render();
+    } else if (t.dataset.change?.startsWith("open-check:")) {
+      const mid = t.dataset.change.slice("open-check:".length);
+      openChecks[mid] = t.checked;
       ctx.render();
     }
   }
