@@ -81,6 +81,9 @@ BKShell.mount({
       ) +
       '</div>';
   },
+  onReady(ctx) {
+    if (ctx.q.modal === "new-manual" && ctx.isOwner()) manualFormSheet(ctx);
+  },
   onAction(act, id, _extra, ctx) {
     if (act === "phase") { phaseTab = id; ctx.render(); }
     if (act === "new-man") return manualFormSheet(ctx);
