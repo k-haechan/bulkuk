@@ -98,6 +98,9 @@ BKShell.mount({
 
     return heading("매장 관리", "송리단길 벌컥 · 사장 전용") + tabsBar(groups, adminView, "admin-view") + '<div class="formwrap">' + contents + '</div>';
   },
+  onReady(ctx) {
+    if (ctx.q.modal === "employee") employeeSheet(ctx, "s");
+  },
   onAction(act, id, _extra, ctx) {
     if (act === "admin-view") { adminView = id; ctx.render(); }
     if (act === "freeze-review") {

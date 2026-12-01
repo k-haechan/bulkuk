@@ -124,6 +124,10 @@ BKShell.mount({
         ? '<div class="formwrap">' + panel("주간 일정", calendar, btn("오늘", "week-today", "textbtn")) + panel(ctx.dateLabel(focusDay) + " 근무 예정자", schedule, pill(rows.length + "명")) + '</div>'
         : panel(ctx.isLead() ? "대타·근무 변경 결재" : "내 대타·변경 요청", requestCards(ctx)));
   },
+  onReady(ctx) {
+    if (ctx.q.modal === "new-shift") newShiftSheet(ctx);
+    else if (ctx.q.modal === "request") reqSheet(ctx);
+  },
   onAction(act, id, _extra, ctx) {
     if (act === "shift-view") { shiftView = id; ctx.render(); }
     if (act === "date") { focusDay = id; ctx.render(); }

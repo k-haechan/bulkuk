@@ -188,12 +188,16 @@ window.BK = (() => {
       state: (sp.get("state") || "").toLowerCase(),
       tab: (sp.get("tab") || "").toLowerCase(),
       id: sp.get("id") || "",
+      sheet: (sp.get("sheet") || "").toLowerCase(),
+      modal: (sp.get("modal") || "").toLowerCase(),
+      offline: sp.get("offline") === "1",
       embed: sp.get("embed") === "1"
     };
   }
 
   function applyOpState(st, opState) {
     if (!opState) return;
+    st.scenario = opState;
     if (opState === "before-open") {
       delete st.records[st.day];
     } else if (opState === "open") {
@@ -208,6 +212,26 @@ window.BK = (() => {
         note: "주말 대비 생맥주 잔 3트레이 사전 세척 완료했습니다.\n내일 오픈 시 코스터 잔량만 한 번 더 체크해 주세요.",
         ack: true
       };
+    } else if (opState === "prev-unclosed") {
+      // 전일 영업일이 18시간 이상 미마감(OPENED) 상태로 남아 오픈·출근 체크 모두 차단되는 엣지 케이스
+      const prev = offset(st.day, -1);
+      delete st.records[st.day];
+      st.shifts.filter(r => r.day === st.day).forEach(r => { r.cin = null; r.cout = null; r.flag = false; });
+      st.records[prev] = {
+        day: prev,
+        openBy: "d",
+        opened: 990,
+        closed: null,
+        overdueHours: 20,
+        ack: true
+      };
+    } else if (opState === "day0-empty") {
+      // Day-0 첫 영업일: 전일 전달사항·당일 근무 일정·결재 요청·문의가 모두 0건인 Empty 상태
+      st.records = {};
+      st.shifts = st.shifts.filter(r => r.day !== st.day);
+      st.requests = [];
+      st.inquiries = [];
+      st.events = [];
     }
   }
 
@@ -221,9 +245,9 @@ window.BK = (() => {
 
   function initState(opts = {}) {
     const q = params();
-    // 와이어프레임 보드 iframe(?embed=1) 또는 명시적 상태 프리뷰는 독립 메모리 시드로 격리
-    const isolated = q.embed || Boolean(q.role || q.state);
+    const isolated = q.embed || Boolean(q.role || q.state || q.offline || q.sheet || q.modal);
     const st = isolated ? seed() : loadRaw();
+    st.offline = Boolean(q.offline || st.offline);
 
     if (q.role && roleDefaultUser[q.role]) {
       st.active = roleDefaultUser[q.role];
@@ -304,7 +328,7 @@ window.BK = (() => {
     KEY, roles, roleDefaultUser, inquiryCats, inquiryStatuses, e,
     today, offset, fmt, week, won, time, longTime, mins, member, shifts,
     allowedOpen, duration, hrs, clock, uid, isUnresolved, seed, formatPayRules,
-    params, initState, save, lastClosed, activeRecord, payRows, payrollRows,
-    relevantMonths, geoDistance
+    params, applyOpState, initState, save, lastClosed, activeRecord, payRows,
+    payrollRows, relevantMonths, geoDistance
   };
 })();

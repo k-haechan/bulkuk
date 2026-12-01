@@ -258,11 +258,29 @@ main { padding: 28px clamp(18px, 3.5vw, 56px) 54px; max-width: 1440px; margin: a
 .openbox { justify-content: space-between; flex-wrap: wrap; }
 .warning { border-color: #77583b; background: #26201a; color: #f0c993; }
 .warning.danger-box { border-color: #6b433b; background: #291e1c; color: #f0b49f; }
+.offline-bar {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 9px 16px; background: #3b2622; border-bottom: 1px solid #6b433b;
+  color: #f3c1b0; font-size: 13px; font-weight: 600; text-align: center;
+}
+.inline-err {
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: 11px 13px; border-radius: 10px; margin: 10px 0;
+  background: #2e201d; border: 1px solid #6b433b; color: #f0b49f; font-size: 13px; line-height: 1.5;
+}
+.inline-warn {
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: 11px 13px; border-radius: 10px; margin: 10px 0;
+  background: #2a2419; border: 1px solid #77583b; color: #f0c993; font-size: 13px; line-height: 1.5;
+}
+.scenario-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .warning p, .locbox p, .hint, .empty { font-size: 14px; }
 .locbox { background: #262b23; margin: 14px 0; color: #d5d7c9; }
 .locbox.bad { background: #2e2220; border-color: #6b433b; color: #f0b49f; }
+.locbox.warn { background: #2c2519; border-color: #77583b; color: #f0c993; }
 .locbox p { margin-top: 3px; color: #b1b6a6; }
 .locbox.bad p { color: #e2b1a1; }
+.locbox.warn p { color: #e3c898; }
 .checkline { display: flex; align-items: center; gap: 10px; padding: 12px 0; color: #dce0d3; font-size: 15px; cursor: pointer; }
 .checkline:has(:disabled) { color: #7e8277; cursor: not-allowed; }
 input[type=checkbox], input[type=radio], input[type=range] { accent-color: #f5b858; }

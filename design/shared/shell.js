@@ -172,8 +172,8 @@ window.BKShell = (() => {
     const needClockIn = me.role !== "OWNER" && !own?.cin;
     return '<div class="openbox"><label class="checkline"><input type="checkbox" data-change="ack" ' + (ack ? "checked" : "") + "> 전일 전달사항 확인 완료</label>" +
       (needClockIn
-        ? btn("출근 체크 먼저 하기", "attendance", "btn secondary", "gps")
-        : btn("매장 오픈 시작하기", "open-store", "btn amber", "sun", !ack || !BK.allowedOpen(st, me))) +
+        ? btn("출근 체크 먼저 하기", "attendance", "btn secondary", "gps", st.offline)
+        : btn("매장 오픈 시작하기", "open-store", "btn amber", "sun", st.offline || !ack || !BK.allowedOpen(st, me))) +
       "</div>";
   }
 
@@ -272,12 +272,19 @@ window.BKShell = (() => {
       ).join("");
     }
 
+    function offlineBarHtml() {
+      return st.offline
+        ? '<div class="offline-bar" role="alert">' + ic("alert", 16) + '<span>오프라인 상태입니다 · 출퇴근 체크와 오픈·마감 저장은 네트워크 연결이 필요합니다.</span></div>'
+        : "";
+    }
+
     function shellHtml() {
       const p = ctx.me();
       const routeTitle = config.title || TITLES[config.route] || "운영 홈";
       const homeHref = buildHref("/", isolated && q.role ? "role=" + encodeURIComponent(q.role) : "", q.embed);
       if (config.authShell) {
         return '<div class="content" style="margin-left:0">' +
+          offlineBarHtml() +
           '<header class="top">' +
           '<a href="' + homeHref + '" class="topbrand" style="display:flex" aria-label="벌컥 홈"><img class="brand-ko" src="' + ASSETS.wordmarkKo + '" alt="벌컥"><img class="brand-en" src="' + ASSETS.wordmarkEn + '" alt="BULKUK"></a>' +
           '<div class="topright">' +
@@ -288,9 +295,9 @@ window.BKShell = (() => {
         '<a href="' + homeHref + '" class="brand"><img class="brand-wordmark" src="' + ASSETS.wordmarkEn + '" alt="BULKUK"><span class="brand-sub"><img src="' + ASSETS.wordmarkKo + '" alt="벌컥"><span>송리단길 매장 운영</span></span></a>' +
         '<div class="side-rule"></div>' +
         '<nav aria-label="주 메뉴">' + navHtml(false) + "</nav>" +
-        '<div class="sidefoot"><span class="demo-dot"></span> M1 디자인' + btn("역할 전환", "role", "switch-btn", "switch") + "</div>" +
+        '<div class="sidefoot"><span class="demo-dot"></span> M1 목업 SSOT' + btn("역할·예외", "role", "switch-btn", "switch") + "</div>" +
         "</aside>" +
-        '<div class="content"><header class="top">' +
+        '<div class="content">' + offlineBarHtml() + '<header class="top">' +
         '<a href="' + homeHref + '" class="topbrand" aria-label="벌컥 홈"><img class="brand-ko" src="' + ASSETS.wordmarkKo + '" alt="벌컥"><img class="brand-en" src="' + ASSETS.wordmarkEn + '" alt="BULKUK"></a>' +
         '<div class="crumb">' + ic("ops", 16) + " 송리단길 벌컥 <b>/</b> <strong>" + e(routeTitle) + "</strong></div>" +
         '<div class="topright">' +
@@ -303,7 +310,7 @@ window.BKShell = (() => {
     }
 
     function roleSheet() {
-      ctx.show("프로토타입 역할 & 화면 체험",
+      ctx.show("역할 전환 & 엣지 케이스 체험",
         '<p class="hint">역할을 바꾸면 하단 탭·권한·노출 화면이 M1 RBAC 그대로 전환됩니다.</p>' +
         ["d", "s", "o"].map(id => {
           const p = BK.member(st, id);
@@ -311,6 +318,15 @@ window.BKShell = (() => {
             "<span><strong>" + e(p.name) + "</strong><small>" + BK.roles[p.role] + (id === "s" ? " · 오늘 오픈 담당" : "") + "</small></span>" +
             (ctx.me().id === id ? ic("check") : ic("chevron", 16)) + "</button>";
         }).join("") +
+        '<div class="divider"></div>' +
+        '<strong style="font-size:13.5px;color:#d6d9cc">엣지 케이스 시나리오 테스트</strong>' +
+        '<div class="scenario-grid">' +
+        btn("정상 영업 중", "scenario:open", "btn secondary small") +
+        btn("오픈 전 (전달사항)", "scenario:before-open", "btn secondary small") +
+        btn("전일 18h 미마감 차단", "scenario:prev-unclosed", "btn danger small") +
+        btn("Day-0 첫 영업일 (빈 상태)", "scenario:day0-empty", "btn secondary small") +
+        '</div>' +
+        btn(st.offline ? "오프라인 모드 해제 (온라인 복구)" : "오프라인 네트워크 단절 체험", "toggle-offline", "btn " + (st.offline ? "amber" : "secondary") + " small wide") +
         '<div class="divider"></div>' +
         btn("카카오 · 6자리 초대 코드 온보딩 (/auth)", "nav:/auth", "btn secondary wide", "login") +
         btn("퇴사자 접근 차단 화면 (/auth/inactive)", "nav:/auth/inactive", "btn secondary wide", "ban") +
@@ -332,19 +348,34 @@ window.BKShell = (() => {
       const closed = ctx.record()?.closed != null;
       const done = shift?.cout != null;
       const active = shift?.cin != null;
-      const ok = geo?.ok && geo.until > Date.now();
-      const isBad = geo && !geo.ok && geo.bad;
+      const pendingPrev = BK.activeRecord(st);
+      const prevUnclosedBlock = !active && pendingPrev && pendingPrev.day !== st.day;
+      const ok = !st.offline && !prevUnclosedBlock && geo?.ok && geo.until > Date.now();
+      const boxTone = geo && !geo.ok ? (geo.warn ? "warn" : (geo.bad ? "bad" : "")) : "";
+
+      let blockerHtml = "";
+      if (st.offline) {
+        blockerHtml = '<div class="inline-err">' + ic("alert", 18) + '<div><strong>네트워크 오프라인 · 출퇴근 불가</strong><br>서버 시각 및 GPS 검증을 위해 온라인 연결 후 다시 시도해 주세요.</div></div>';
+      } else if (prevUnclosedBlock) {
+        blockerHtml = '<div class="inline-err">' + ic("alert", 18) + '<div><strong>전일 마감이 18시간 이상 완료되지 않았습니다 (409 PREV_OPERATION_UNCLOSED)</strong><br>어제 영업일에 오귀속되는 것을 막기 위해 신규 출근 체크가 차단되었습니다.' +
+          (ctx.isLead() ? '<div style="margin-top:8px">' + btn("관리자 마감 바로가기", "nav:/operations/close", "btn secondary small") + '</div>' : '<br>매니저 또는 사장님께 전일 마감을 요청해 주세요.') +
+          '</div></div>';
+      }
+
       ctx.show("GPS 출퇴근 체크",
         '<div class="attperson">' + avatar(ctx.me()) + "<div><strong>" + e(ctx.me().name) + "</strong><small>" + dateLabel(st.day) + " · " + (shift ? BK.longTime(shift.start) + " – " + BK.longTime(shift.end) : "예정 근무 일정 없음") + "</small></div></div>" +
-        '<div class="locbox ' + (isBad ? "bad" : "") + '">' + ic("gps", 22) + "<div><strong>" + (geo ? e(geo.title) : "매장 GPS 반경 확인") + "</strong><p>" + (geo ? e(geo.message) : "송리단길 벌컥 반경 " + st.config.radius + "m 이내에서 서버 시각으로 기록됩니다.") + "</p></div></div>" +
+        blockerHtml +
+        '<div class="locbox ' + boxTone + '">' + ic("gps", 22) + "<div><strong>" + (geo ? e(geo.title) : "매장 GPS 반경 확인") + "</strong><p>" + (geo ? e(geo.message) : "송리단길 벌컥 반경 " + st.config.radius + "m 이내에서 서버 시각으로 기록됩니다.") + "</p></div></div>" +
         (done ? '<p class="hint">출근 ' + BK.longTime(shift.cin) + " · 퇴근 " + BK.longTime(shift.cout) + "</p>" : "") +
         (closed || done
           ? '<p class="hint">' + (closed ? "이 영업일의 마감이 완료됐어요." : "오늘의 출퇴근 체크가 모두 완료됐어요.") + "</p>"
-          : btn(geo ? "위치 다시 측정하기" : "현재 위치 측정", "measure", "btn secondary wide", "gps") +
+          : btn(geo ? "위치 다시 측정하기" : "현재 위치 측정", "measure", "btn secondary wide", "gps", st.offline || prevUnclosedBlock) +
             btn(active ? "퇴근 체크하기" : "출근 체크하기", "punch", "btn amber wide", "check", !ok) +
-            '<div class="twocol" style="margin-top:8px">' +
+            '<div class="scenario-grid">' +
             btn("데모: 반경 이내 (14m)", "demo-gps-ok", "btn secondary small") +
             btn("데모: 반경 초과 (78m)", "demo-gps-fail", "btn danger small") +
+            btn("데모: 정확도 불량 (±65m)", "demo-gps-accuracy", "btn secondary small") +
+            btn("데모: 위치 권한 거부", "demo-gps-denied", "btn danger small") +
             "</div>"));
     }
 
@@ -377,6 +408,21 @@ window.BKShell = (() => {
         ctx.persist();
         return ctx.go("/");
       }
+      if (act === "scenario") {
+        const fresh = BK.seed();
+        fresh.active = st.active;
+        fresh.offline = st.offline;
+        BK.applyOpState(fresh, id);
+        Object.keys(st).forEach(k => delete st[k]);
+        Object.assign(st, fresh);
+        ctx.persist("시나리오를 전환했어요 (" + id + ").");
+        return ctx.repaint();
+      }
+      if (act === "toggle-offline") {
+        st.offline = !st.offline;
+        ctx.persist(st.offline ? "오프라인 모드를 켰습니다 (저장/출퇴근 차단)." : "온라인 상태로 복구했습니다.");
+        return ctx.repaint();
+      }
       if (act === "reset-demo") {
         const fresh = BK.seed();
         Object.keys(st).forEach(k => delete st[k]);
@@ -405,6 +451,10 @@ window.BKShell = (() => {
         attendanceSheet(false);
         navigator.geolocation.getCurrentPosition(pos => {
           if (token !== geoToken) return;
+          if (pos.coords.accuracy > 50) {
+            geo = { ok: false, warn: true, until: 0, title: "GPS 정확도 불량 (±" + Math.round(pos.coords.accuracy) + "m)", message: "창가·입구 쪽으로 이동해 [위치 다시 측정하기]를 눌러 주세요." };
+            return attendanceSheet(false);
+          }
           const d = BK.geoDistance(pos.coords.latitude, pos.coords.longitude, st.config.lat, st.config.lon);
           const ok = d <= st.config.radius;
           geo = {
@@ -414,21 +464,29 @@ window.BKShell = (() => {
           };
           attendanceSheet(false);
         }, () => {
-          geo = { ok: false, bad: true, title: "위치를 가져올 수 없어요", message: "하단 데모 버튼(14m / 78m)으로 바로 체험할 수 있어요." };
+          geo = { ok: false, bad: true, title: "브라우저 위치 권한 거부", message: "기기/브라우저 설정에서 위치 권한을 허용한 뒤 다시 시도해 주세요." };
           attendanceSheet(false);
         }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
         return;
       }
       if (act === "demo-gps-ok") {
-        geo = { ok: true, demo: true, until: Date.now() + 60000, title: "매장 반경 이내 · 14m", message: "현재 위치 14m · 허용 반경 " + st.config.radius + "m (서버 검증 통과)" };
+        geo = { ok: true, demo: true, until: Date.now() + 60000, title: "매장 반경 이내 · 14m", message: "현재 위치 14m (정확도 ±9m) · 허용 반경 " + st.config.radius + "m · 서버 검증 통과" };
         return attendanceSheet(false);
       }
       if (act === "demo-gps-fail") {
-        geo = { ok: false, bad: true, until: 0, title: "허용 반경 초과 · 78m", message: "현재 위치 78m · 허용 반경 " + st.config.radius + "m · 매장 안에서 다시 측정해 주세요." };
+        geo = { ok: false, bad: true, until: 0, title: "허용 반경 초과 · 78m (OUT_OF_RADIUS)", message: "현재 위치 78m · 허용 반경 " + st.config.radius + "m · 매장 안에서 다시 측정해 주세요." };
+        return attendanceSheet(false);
+      }
+      if (act === "demo-gps-accuracy") {
+        geo = { ok: false, warn: true, until: 0, title: "GPS 정확도 불량 · ±65m", message: "실내 전파 오차가 큽니다(50m 초과). 입구·창가 쪽에서 [위치 다시 측정하기]를 눌러 주세요." };
+        return attendanceSheet(false);
+      }
+      if (act === "demo-gps-denied") {
+        geo = { ok: false, bad: true, until: 0, title: "브라우저 위치 권한 거부", message: "설정 → 사이트 권한 → 위치 접근을 '허용'으로 변경한 뒤 다시 측정해 주세요." };
         return attendanceSheet(false);
       }
       if (act === "punch") {
-        if (!geo?.ok) return;
+        if (!geo?.ok || st.offline) return;
         let r = ctx.dayRows().find(x => x.emp === ctx.me().id);
         const nowM = BK.clock();
         if (!r) {
@@ -470,6 +528,24 @@ window.BKShell = (() => {
     });
 
     render();
+
+    // Auto-open sheets for deterministic edge-case preview & Figma screenshot capture
+    if (q.sheet === "attendance") attendanceSheet(true);
+    else if (q.sheet === "gps-ok") {
+      geo = { ok: true, demo: true, until: Date.now() + 60000, title: "매장 반경 이내 · 14m", message: "현재 위치 14m (정확도 ±9m) · 허용 반경 " + st.config.radius + "m · 서버 검증 통과" };
+      attendanceSheet(false);
+    } else if (q.sheet === "gps-fail") {
+      geo = { ok: false, bad: true, until: 0, title: "허용 반경 초과 · 78m (OUT_OF_RADIUS)", message: "현재 위치 78m · 허용 반경 " + st.config.radius + "m · 매장 안에서 다시 측정해 주세요." };
+      attendanceSheet(false);
+    } else if (q.sheet === "gps-accuracy") {
+      geo = { ok: false, warn: true, until: 0, title: "GPS 정확도 불량 · ±65m", message: "실내 전파 오차가 큽니다(50m 초과). 입구·창가 쪽에서 [위치 다시 측정하기]를 눌러 주세요." };
+      attendanceSheet(false);
+    } else if (q.sheet === "gps-denied") {
+      geo = { ok: false, bad: true, until: 0, title: "브라우저 위치 권한 거부", message: "설정 → 사이트 권한 → 위치 접근을 '허용'으로 변경한 뒤 다시 측정해 주세요." };
+      attendanceSheet(false);
+    }
+    if (config.onReady) config.onReady(ctx);
+
     return ctx;
   }
 

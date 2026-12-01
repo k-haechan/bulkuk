@@ -20,6 +20,22 @@
 "use strict";
 let inviteCandidate = null;
 
+function openInviteModal(ctx, initialCode = "246810", errMsg = "") {
+  ctx.show("6자리 초대 코드 입력",
+    (errMsg ? '<div class="inline-err">' + BKShell.ic("alert", 18) + '<div>' + BK.e(errMsg) + '</div></div>' : '') +
+    '<form data-form="connect">' +
+    '<label class="field">사장님께 받은 6자리 초대 코드<input name="code" inputmode="numeric" minlength="6" maxlength="6" required autocomplete="off" placeholder="246810" value="' + BK.e(initialCode) + '"></label>' +
+    '<p class="hint">체험 코드: <b>246810</b> (정상) · <b>999999</b> (만료/오류) · <b>111111</b> (중복 매핑 차단)</p>' +
+    '<button class="btn amber wide" type="submit">초대 코드 확인</button></form>');
+}
+
+function openConfirmModal(ctx, p) {
+  ctx.show("본인 정보가 맞나요?",
+    '<div class="attperson">' + BKShell.avatar(p) + '<div><strong>' + BK.e(p.name) + ' · ' + BK.roles[p.role] + '</strong><small>송리단길 벌컥 · 사전 등록된 직원</small></div></div>' +
+    '<p class="hint">확인 즉시 카카오 계정과 매장 프로필이 연결되며, 6자리 초대 코드는 1회 사용 처리됩니다.</p>' +
+    BKShell.btn("내 정보 맞아요 · 시작하기", "link-account", "btn amber wide", "check"));
+}
+
 BKShell.mount({
   route: "/auth",
   title: "계정 연결",
@@ -37,17 +53,19 @@ BKShell.mount({
       '<div class="auth-desk-head"><h1>송리단길 벌컥 시작하기</h1>' +
       '<p class="hint">사장님께 받은 6자리 초대 코드로 1분 안에 매장 계정을 연결할 수 있어요.</p></div>' +
       btn("카카오로 3초 시작하기", "kakao", "btn kakao wide", "login") +
-      '<small class="muted">프로토타입 체험 · 기본 초대 코드 246810 (이서윤 크루)</small>' +
+      '<small class="muted">프로토타입 체험 · 정상 246810 · 만료 999999 · 중복 111111</small>' +
       '</section></div>';
   },
-  onAction(act, _id, _extra, ctx) {
-    if (act === "kakao") {
-      ctx.show("6자리 초대 코드 입력",
-        '<form data-form="connect">' +
-        '<label class="field">사장님께 받은 6자리 초대 코드<input name="code" inputmode="numeric" minlength="6" maxlength="6" required autocomplete="off" placeholder="246810" value="246810"></label>' +
-        '<p class="hint">체험 코드 <b>246810</b> 입력 시 이서윤 크루 본인 확인 단계로 이동합니다.</p>' +
-        '<button class="btn amber wide" type="submit">초대 코드 확인</button></form>');
+  onReady(ctx) {
+    if (ctx.q.modal === "invite") openInviteModal(ctx, "246810");
+    else if (ctx.q.modal === "invite-error") openInviteModal(ctx, "999999", "만료되었거나 이미 사용된 6자리 초대 코드입니다. 사장님께 재발급을 요청해 주세요.");
+    else if (ctx.q.modal === "confirm") {
+      inviteCandidate = "246810";
+      openConfirmModal(ctx, BK.member(ctx.st, "s"));
     }
+  },
+  onAction(act, _id, _extra, ctx) {
+    if (act === "kakao") openInviteModal(ctx, "246810");
     if (act === "link-account") {
       const v = ctx.st.invites[inviteCandidate];
       const p = v && BK.member(ctx.st, v.emp);
@@ -62,13 +80,16 @@ BKShell.mount({
   onSubmit(kind, fd, _form, ctx) {
     if (kind !== "connect") return;
     const code = String(fd.get("code") || "").trim();
+    if (code === "111111") {
+      return openInviteModal(ctx, code, "이미 매장 계정에 연결된 카카오 계정입니다. 중복 매핑은 차단됩니다.");
+    }
     const v = ctx.st.invites[code];
     const p = v && BK.member(ctx.st, v.emp);
-    if (!p) return ctx.notify("만료되었거나 유효하지 않은 6자리 초대 코드예요.");
+    if (!p) {
+      return openInviteModal(ctx, code, "만료되었거나 이미 사용된 6자리 초대 코드입니다. 사장님께 재발급을 요청해 주세요.");
+    }
     inviteCandidate = code;
-    ctx.show("본인 정보가 맞나요?",
-      '<div class="attperson">' + BKShell.avatar(p) + '<div><strong>' + BK.e(p.name) + ' · ' + BK.roles[p.role] + '</strong><small>송리단길 벌컥 · 사전 등록된 직원</small></div></div>' +
-      BKShell.btn("내 정보 맞아요 · 시작하기", "link-account", "btn amber wide", "check"));
+    openConfirmModal(ctx, p);
   }
 });
 </script>

@@ -119,8 +119,20 @@ BKShell.mount({
         '<label class="field">오픈 담당자에게 남길 메모<textarea maxlength="1000" id="close-note" rows="4" placeholder="예: 탄산(CO2) 잔량, 냉각기 상태, 익일 오픈 유의사항 등을 남겨 주세요." ' + (noNote ? 'disabled' : '') + '>' + e(viewNote) + '</textarea></label>' +
         '<label class="checkline"><input type="checkbox" data-change="noNote" ' + (noNote ? 'checked' : '') + '> 전달할 특이사항 없음</label>',
         pill("STEP 2")) +
-      '<div class="formend">' + btn("일일 마감 완료하기", "finish-close", "btn amber", "check", !checked || !!unresolved.length || (!noNote && !viewNote.trim())) + '</div>' +
+      '<div class="formend">' + btn("일일 마감 완료하기", "finish-close", "btn amber", "check", ctx.st.offline || !checked || !!unresolved.length || (!noNote && !viewNote.trim())) + '</div>' +
       '</div>';
+  },
+  onReady(ctx) {
+    const rec = BK.activeRecord(ctx.st);
+    if (!rec) return;
+    const rows = BK.shifts(ctx.st, rec.day);
+    if (ctx.q.modal === "fix") {
+      const target = rows.find(r => !r.absent && r.cin != null && r.cout == null) || rows[0];
+      if (target) fixSheet(ctx, target.id);
+    } else if (ctx.q.modal === "absent") {
+      const target = rows.find(r => !r.absent && r.cin == null) || rows[0];
+      if (target) absentSheet(ctx, target.id);
+    }
   },
   onAction(act, id, _extra, ctx) {
     if (act === "fix") return fixSheet(ctx, id);
