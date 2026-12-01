@@ -18,6 +18,7 @@
 <script src="../shared/shell.js"></script>
 <script>
 "use strict";
+let step = 1;
 let checked = false;
 let noNote = false;
 let viewNote = "";
@@ -79,8 +80,9 @@ function getCloseState(ctx, rec) {
   const closeManuals = (ctx.st.manuals || []).filter(m => m.phase === "CLOSE").sort((a, b) => a.order - b.order);
   const missingCloseReq = closeManuals.filter(m => m.required && !closeChecks[m.id]).length;
   const needSelfGeo = usingSelfClose && !selfGeo?.ok;
-  const canFinish = !ctx.st.offline && checked && effectiveUnresolved.length === 0 && !needSelfGeo && missingCloseReq === 0 && (noNote || Boolean(viewNote.trim()));
-  return { rows, selfRow, usingSelfClose, effectiveUnresolved, closeManuals, missingCloseReq, needSelfGeo, canFinish };
+  const step1Ready = checked && effectiveUnresolved.length === 0 && !needSelfGeo;
+  const canFinish = !ctx.st.offline && step1Ready && missingCloseReq === 0 && (noNote || Boolean(viewNote.trim()));
+  return { rows, selfRow, usingSelfClose, effectiveUnresolved, closeManuals, missingCloseReq, needSelfGeo, step1Ready, canFinish };
 }
 
 BKShell.mount({
@@ -97,9 +99,20 @@ BKShell.mount({
       return heading("일일 마감", "영업 기록") + panel("마감할 영업일이 없습니다.", btn("오픈·마감으로 돌아가기", "nav:/operations", "btn secondary"));
     }
     const locked = isMonthLocked(ctx, rec.day);
-    const { rows, selfRow, usingSelfClose, effectiveUnresolved, closeManuals, missingCloseReq, needSelfGeo, canFinish } = getCloseState(ctx, rec);
+    const { rows, selfRow, usingSelfClose, effectiveUnresolved, closeManuals, missingCloseReq, needSelfGeo, step1Ready, canFinish } = getCloseState(ctx, rec);
+    if (step === 2 && !step1Ready) step = 1;
+
     const neededSup = (ctx.st.supplies || []).filter(x => x.status === "NEEDED");
     const urgentSup = neededSup.filter(x => x.urgency === "URGENT").length;
+
+    const stepperHtml = '<nav class="stepper" aria-label="일일 마감 단계">' +
+      '<button type="button" class="step-btn ' + (step === 1 ? "active" : "") + ' ' + (step1Ready ? "done" : "") + '" data-act="go-step:1">' +
+      '<span class="step-badge">' + (step1Ready ? ic("check", 14) : "1") + '</span>' +
+      '<span><strong>STEP 1 · 출퇴근 확인</strong><small>' + (step1Ready ? "확인 완료" : effectiveUnresolved.length ? "미해결 " + effectiveUnresolved.length + "건" : needSelfGeo ? "동시 퇴근 GPS 대기" : "이상 없음 체크 대기") + '</small></span></button>' +
+      '<button type="button" class="step-btn ' + (step === 2 ? "active" : "") + '" data-act="go-step:2" ' + (!step1Ready ? "disabled" : "") + '>' +
+      '<span class="step-badge">2</span>' +
+      '<span><strong>STEP 2 · 매뉴얼 · 전달</strong><small>' + (!step1Ready ? "STEP 1 완료 후 열림" : missingCloseReq ? "필수 매뉴얼 " + missingCloseReq + "건 남음" : "마감 완료 가능") + '</small></span></button>' +
+      '</nav>';
 
     const soloCardHtml = selfRow
       ? '<div class="warning" style="background:rgba(217,154,43,.09);border-color:rgba(217,154,43,.34);color:var(--ink);margin-bottom:14px">' +
@@ -175,11 +188,10 @@ BKShell.mount({
 
     const ctaLabel = usingSelfClose ? "일일 마감 + 내 퇴근 완료하기" : "일일 마감 완료하기";
 
-    return heading("일일 마감", ctx.dateLabel(rec.day) + " 영업일 · 새벽 마감 통합 귀속", btn("오픈·마감", "nav:/operations", "btn secondary small", "left")) +
-      '<div class="formwrap">' +
+    const step1View =
       lockBanner +
       (effectiveUnresolved.length
-        ? '<div class="warning danger-box">' + ic("alert", 20) + '<div><strong>미해결 근태 ' + effectiveUnresolved.length + '건 · 모두 해소해야 마감할 수 있어요.</strong><p>퇴근 미체크는 시각 직접 기입, 미출근 예정자는 시각 기입 또는 미근무 처리를 진행해 주세요.</p></div></div>'
+        ? '<div class="warning danger-box">' + ic("alert", 20) + '<div><strong>미해결 근태 ' + effectiveUnresolved.length + '건 · 모두 해소해야 다음 단계로 넘어갈 수 있어요.</strong><p>퇴근 미체크는 시각 직접 기입, 미출근 예정자는 시각 기입 또는 미근무 처리를 진행해 주세요.</p></div></div>'
         : '') +
       panel("STEP 1 · 금일 출퇴근 현황 확인 및 보정",
         '<p class="hint">사장님(OWNER)은 검증 대상에서 자동 제외되며, 모든 보정은 감사 로그로 영구 보관됩니다.</p>' +
@@ -187,6 +199,13 @@ BKShell.mount({
         listHtml +
         '<label class="checkline"><input type="checkbox" data-change="checked" ' + (checked && !effectiveUnresolved.length && !needSelfGeo ? 'checked' : '') + ' ' + (effectiveUnresolved.length || needSelfGeo ? 'disabled' : '') + '> 금일 출퇴근 이상 없음 확인</label>',
         pill(effectiveUnresolved.length ? "미해결 " + effectiveUnresolved.length + "건" : needSelfGeo ? "동시 퇴근 GPS 대기" : "STEP 1 완료", effectiveUnresolved.length ? "rose" : needSelfGeo ? "gold" : "green")) +
+      '<div class="step-nav">' +
+      btn("다음 단계 (STEP 2 · 매뉴얼 & 전달사항)", "go-step:2", "btn amber", "chevron", !step1Ready) +
+      '</div>';
+
+    const step2View =
+      '<div class="step-summary"><strong>' + ic("check", 16) + ' STEP 1 출퇴근 확인 완료 (' + rows.length + '명' + (usingSelfClose ? ' · 매니저 동시 퇴근 포함' : '') + ')</strong>' +
+      btn("STEP 1 다시 보기", "go-step:1", "btn secondary small", "left") + '</div>' +
       panel("STEP 2 · 마감 매뉴얼 체크 & 내일 오픈 전달사항",
         (closeManuals.length
           ? '<p class="hint">마감 필수 매뉴얼을 모두 체크해야 일일 마감을 완료할 수 있습니다 (완료 시 체크 스냅샷 영구 보존).</p>' +
@@ -196,7 +215,15 @@ BKShell.mount({
         '<label class="field" style="margin-top:14px">오픈 담당자에게 남길 메모<textarea maxlength="1000" id="close-note" rows="4" placeholder="예: 탄산(CO2) 잔량, 냉각기 상태, 익일 오픈 유의사항 등을 남겨 주세요." ' + (noNote ? 'disabled' : '') + '>' + e(viewNote) + '</textarea></label>' +
         '<label class="checkline"><input type="checkbox" data-change="noNote" ' + (noNote ? 'checked' : '') + '> 전달할 특이사항 없음</label>',
         pill(missingCloseReq ? "필수 매뉴얼 " + missingCloseReq + "건 남음" : "STEP 2 준비", missingCloseReq ? "rose" : "green")) +
-      '<div class="formend">' + btn(ctaLabel, "finish-close", "btn amber", "check", !canFinish) + '</div>' +
+      '<div class="step-nav">' +
+      btn("이전 단계 (STEP 1)", "go-step:1", "btn secondary", "left") +
+      btn(ctaLabel, "finish-close", "btn amber", "check", !canFinish) +
+      '</div>';
+
+    return heading("일일 마감", ctx.dateLabel(rec.day) + " 영업일 · 새벽 마감 통합 귀속", btn("오픈·마감", "nav:/operations", "btn secondary small", "left")) +
+      '<div class="formwrap">' +
+      stepperHtml +
+      (step === 1 ? step1View : step2View) +
       '</div>';
   },
   onReady(ctx) {
@@ -213,10 +240,22 @@ BKShell.mount({
       selfCloseClockOut = true;
       selfGeo = { ok: true, title: "매장 반경 이내 · 14m (검증 통과)", message: "현재 위치 14m (정확도 ±8m) · 허용 반경 " + ctx.st.config.radius + "m · close_store 동시 퇴근 준비 완료" };
       checked = true;
+      if (new URLSearchParams(location.search).get("step") === "2") step = 2;
       ctx.render();
     }
   },
   onAction(act, id, _extra, ctx) {
+    if (act === "go-step") {
+      const nextStep = Number(id);
+      const rec = BK.activeRecord(ctx.st);
+      if (nextStep === 2 && rec && !getCloseState(ctx, rec).step1Ready) {
+        return ctx.notify("STEP 1 출퇴근 확인을 먼저 완료해 주세요.");
+      }
+      step = nextStep === 2 ? 2 : 1;
+      ctx.render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     if (act === "fix") return fixSheet(ctx, id);
     if (act === "absent") return absentSheet(ctx, id);
     if (act === "solo-gps-ok") {
@@ -255,6 +294,7 @@ BKShell.mount({
       rec.note = noNote ? "전달할 특이사항 없음" : viewNote.trim();
       rec.closeBy = ctx.me().id;
       rec.closeChecklist = closeManuals.map(m => ({ manual_id: m.id, title: m.title, is_required: m.required, checked: Boolean(closeChecks[m.id]) }));
+      step = 1;
       checked = false;
       noNote = false;
       viewNote = "";
