@@ -12,7 +12,8 @@ window.BKShell = (() => {
     logoStacked: "../../frontend/public/brand/bulkuk-logo-stacked-duotone.svg",
     wordmarkEn: "../../frontend/public/brand/bulkuk-wordmark-en-white.svg",
     wordmarkKo: "../../frontend/public/brand/bulkuk-wordmark-ko-amber.svg",
-    menuGlass: "../../frontend/public/images/menu-glass.webp"
+    menuGlass: "../../frontend/public/images/menu-glass.webp",
+    storefront: "../../frontend/public/images/storefront.webp"
   };
 
   const PAGE_MAP = {
@@ -23,6 +24,7 @@ window.BKShell = (() => {
     "/payroll": "payroll.html",
     "/admin": "admin.html",
     "/support": "support.html",
+    "/support/detail": "support-detail.html",
     "/auth": "auth.html",
     "/auth/inactive": "auth-inactive.html"
   };
@@ -35,6 +37,7 @@ window.BKShell = (() => {
     "/payroll": "내 급여",
     "/admin": "매장 관리",
     "/support": "개발자 문의",
+    "/support/detail": "문의 상세",
     "/auth": "계정 연결",
     "/auth/inactive": "접근 제한 안내"
   };

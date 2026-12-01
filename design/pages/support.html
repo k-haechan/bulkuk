@@ -63,10 +63,11 @@ BKShell.mount({
           '<small>' + e(ctx.empName(q.reporter)) + ' (' + BK.roles[BK.member(ctx.st, q.reporter)?.role] + ') · ' + e(q.createdAt) + (q.hasShot ? ' · 스크린샷 첨부' : '') + '</small>' +
           '<p>' + e(q.description) + '</p>' +
           (q.resolutionNote ? '<div class="res-note"><small>처리 답변 메모</small>' + e(q.resolutionNote) + '</div>' : '') +
-          (ctx.isOwner() ? '<div class="actions">' +
-            (q.status !== "IN_PROGRESS" ? btn("확인 중으로 변경", "inq-status:" + q.id + ":IN_PROGRESS", "btn secondary small") : "") +
-            (q.status !== "RESOLVED" ? btn("해결 완료 처리", "inq-resolve:" + q.id, "btn amber small", "check") : "") +
-            '</div>' : '') +
+          '<div class="actions">' +
+          btn("상세 보기", "open-inq:" + q.id, "btn secondary small", "chevron") +
+          (ctx.isOwner() && q.status !== "IN_PROGRESS" ? btn("확인 중으로 변경", "inq-status:" + q.id + ":IN_PROGRESS", "btn secondary small") : "") +
+          (ctx.isOwner() && q.status !== "RESOLVED" ? btn("해결 완료 처리", "inq-resolve:" + q.id, "btn amber small", "check") : "") +
+          '</div>' +
           '</article>';
       }).join("") : empty("아직 등록된 문의가 없습니다."));
 
@@ -76,6 +77,7 @@ BKShell.mount({
   },
   onAction(act, id, extra, ctx) {
     if (act === "support-view") { supportView = id; ctx.render(); }
+    if (act === "open-inq") return ctx.go("/support/detail", "id=" + encodeURIComponent(id));
     if (act === "inq-status") {
       const q = ctx.st.inquiries.find(x => x.id === id);
       if (q) { q.status = extra; ctx.persist("문의 상태를 변경했어요."); ctx.render(); }

@@ -6,7 +6,7 @@
 
 ## M1 화면 미리보기 — 운영 홈 (`/`)
 
-송리단길 벌컥 실제 매장 인테리어와 빈티지 메뉴판 컨셉([`DESIGN.md`](DESIGN.md))을 반영한 M1 운영 홈 화면입니다. 전체 9개 페이지 흐름은 [`design/index.html`](design/index.html) 와이어프레임 보드([가이드](design/README.md))에서 확인할 수 있습니다.
+송리단길 벌컥 실제 매장 인테리어와 빈티지 메뉴판 컨셉([`DESIGN.md`](DESIGN.md))을 반영한 M1 운영 홈 화면입니다. 전체 10개 페이지 흐름은 [`design/index.html`](design/index.html) 와이어프레임 보드([가이드](design/README.md))와 [M1 화면 정의서](docs/milestones/m1/screen-spec.md)에서 확인할 수 있습니다.
 
 <table>
   <tr>

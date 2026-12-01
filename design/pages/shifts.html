@@ -69,6 +69,25 @@ function requestCards(ctx) {
   }).join("");
 }
 
+function newShiftSheet(ctx) {
+  if (!ctx.isLead()) return;
+  const staff = ctx.st.people.filter(p => p.role !== "OWNER" && p.active !== false);
+  ctx.show("근무 일정 등록",
+    '<p class="hint">배정된 근무 일정은 주간 근무표에 즉시 반영되며, 오픈 담당으로 지정된 크루는 해당 영업일 홈에서 매장 오픈을 실행할 수 있습니다.</p>' +
+    '<form data-form="new-shift">' +
+    '<label class="field">대상 직원<select name="emp" required>' +
+    staff.map(p => '<option value="' + BK.e(p.id) + '">' + BK.e(p.name) + ' (' + BK.roles[p.role] + ')</option>').join("") +
+    '</select></label>' +
+    BKShell.inputText("근무 영업일", "day", 'type="date" required value="' + BK.e(focusDay) + '"') +
+    '<div class="twocol">' +
+    BKShell.inputText("예정 출근 시각", "start", 'type="time" required value="17:00"') +
+    BKShell.inputText("예정 퇴근 시각", "end", 'type="time" required value="01:00"') +
+    '</div>' +
+    '<label class="checkline"><input type="checkbox" name="overnight" checked> 자정 경과 (익일 새벽 퇴근)</label>' +
+    '<label class="checkline"><input type="checkbox" name="isOpen"> 당일 오픈 담당 지정 (is_open_shift)</label>' +
+    '<button class="btn amber wide" type="submit">근무 일정 저장하기</button></form>');
+}
+
 BKShell.mount({
   route: "/shifts",
   title: "근무표",
@@ -94,7 +113,12 @@ BKShell.mount({
       (r.open ? pill("오픈 담당", "gold") : pill("일반 근무")) + '</div>'
     ).join("") : empty("배정된 근무 일정이 없습니다.");
 
-    return heading("근무표", "매장 근무 일정과 대타·근무 변경 결재를 관리하세요.", btn("대타·변경 요청", "new-request", "btn amber", "plus")) +
+    const headBtns = '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      (ctx.isLead() ? btn("일정 등록", "new-shift", "btn secondary", "plus") : "") +
+      btn("대타·변경 요청", "new-request", "btn amber", "plus") +
+      '</div>';
+
+    return heading("근무표", "매장 근무 일정과 대타·근무 변경 결재를 관리하세요.", headBtns) +
       tabsBar([["schedule", "주간 근무표"], ["requests", (ctx.isLead() ? "변경 결재 · " : "내 요청 · ") + pending.length]], shiftView, "shift-view") +
       (shiftView === "schedule"
         ? '<div class="formwrap">' + panel("주간 일정", calendar, btn("오늘", "week-today", "textbtn")) + panel(ctx.dateLabel(focusDay) + " 근무 예정자", schedule, pill(rows.length + "명")) + '</div>'
@@ -108,6 +132,7 @@ BKShell.mount({
       focusDay = BK.offset(focusDay, act === "prev-week" ? -7 : 7);
       ctx.render();
     }
+    if (act === "new-shift") return newShiftSheet(ctx);
     if (act === "new-request") return reqSheet(ctx);
     if (act === "approve" || act === "reject") {
       const q = ctx.st.requests.find(x => x.id === id);
@@ -132,6 +157,30 @@ BKShell.mount({
     }
   },
   onSubmit(kind, fd, _form, ctx) {
+    if (kind === "new-shift") {
+      const sM = BK.mins(fd.get("start"));
+      const eM = BK.mins(fd.get("end")) + (fd.has("overnight") ? 1440 : 0);
+      if (eM <= sM) return ctx.notify("예정 퇴근 시각이 출근 시각보다 늦어야 해요.");
+      const dy = String(fd.get("day"));
+      ctx.st.shifts.push({
+        id: BK.uid(),
+        day: dy,
+        emp: fd.get("emp"),
+        start: sM,
+        end: eM,
+        open: fd.has("isOpen"),
+        cin: null,
+        cout: null,
+        absent: false,
+        absentReason: "",
+        flag: false,
+        fixes: []
+      });
+      focusDay = dy;
+      shiftView = "schedule";
+      ctx.persist("새 근무 일정을 등록했어요.");
+      return ctx.repaint();
+    }
     if (kind !== "request") return;
     const r = ctx.st.shifts.find(x => x.id === fd.get("shift"));
     if (!r) return;

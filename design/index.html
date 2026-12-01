@@ -236,7 +236,7 @@ dialog.focus-modal::backdrop { background: rgba(8, 10, 8, .78); backdrop-filter:
 
   <div class="toolbar">
     <div class="seg" role="group" aria-label="역할 필터" id="role-filters">
-      <button type="button" data-filter="all" class="active">전체 (11)</button>
+      <button type="button" data-filter="all" class="active">전체 (12)</button>
       <button type="button" data-filter="onboarding">온보딩</button>
       <button type="button" data-filter="crew">크루</button>
       <button type="button" data-filter="manager">매니저</button>
@@ -263,9 +263,9 @@ dialog.focus-modal::backdrop { background: rgba(8, 10, 8, .78); backdrop-filter:
       <p>각 카드는 <code>design/pages/*.html</code> 실제 소스를 경량 지연 로딩 <code>iframe</code>으로 띄웁니다. 카드를 클릭하면 모달에서 바로 인터랙션을 조작할 수 있어요.</p>
     </div>
     <div class="board-stats">
-      <span>독립 페이지 <strong>9개</strong></span>
-      <span>상태 변형 포함 <strong>11장</strong></span>
-      <span>표시 중 <strong id="visible-count">11장</strong></span>
+      <span>독립 페이지 <strong>10개</strong></span>
+      <span>상태 변형 포함 <strong>12장</strong></span>
+      <span>표시 중 <strong id="visible-count">12장</strong></span>
     </div>
   </section>
 
@@ -450,6 +450,18 @@ const LANES = [
         desc: "4유형 문의·스크린샷·비식별 진단 정보 자동 첨부 및 처리 상태·답변 조회",
         roleLabel: "전 직원",
         roleTone: "role-all",
+        tags: ["crew", "manager", "owner"]
+      },
+      {
+        id: "support-detail",
+        route: "/support/[id]",
+        file: "pages/support-detail.html",
+        src: "pages/support-detail.html?embed=1&id=inq-1&role=owner",
+        standalone: "pages/support-detail.html?id=inq-1&role=owner",
+        title: "개발자 문의 상세",
+        desc: "디스코드 알림 링크 랜딩 · 단기 Signed URL 스크린샷 · 진단 메타 · 상태/답변 관리",
+        roleLabel: "작성자·사장",
+        roleTone: "role-owner",
         tags: ["crew", "manager", "owner"]
       }
     ]

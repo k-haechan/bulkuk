@@ -54,7 +54,7 @@ design/
 │   ├── base.css                  # 공용 반응형 셸, 히어로, 마감 노트, 바텀시트, 9:16 온보딩 비율 스타일
 │   ├── data.js                   # M1 샘플 데이터, 쿼리 파라미터(?role=, ?state=, ?tab=, ?embed=1) 상태 격리 로더
 │   └── shell.js                  # 공용 사이드바/하단 탭, 공식 SVG 로고 참조, GPS 출퇴근 체크/역할 전환/알림 시트
-└── pages/                        # Next.js frontend/src/app/ 라우트와 1:1 매핑되는 독립 HTML 페이지 (9종)
+└── pages/                        # Next.js frontend/src/app/ 라우트와 1:1 매핑되는 독립 HTML 페이지 (10종)
     ├── auth.html                 # /auth
     ├── auth-inactive.html        # /auth/inactive
     ├── home.html                 # /
@@ -63,26 +63,29 @@ design/
     ├── shifts.html               # /shifts
     ├── payroll.html              # /payroll
     ├── admin.html                # /admin
-    └── support.html              # /support
+    ├── support.html              # /support
+    └── support-detail.html       # /support/[id]
 ```
 
 > **중복 에셋 0바이트 원칙:** 모든 로고 SVG와 매장 실사 WebP는 [`frontend/public/brand/`](../frontend/public/brand/) 및 [`frontend/public/images/`](../frontend/public/images/)를 상대 경로로 직접 참조합니다.
+> **상세 화면 정의서:** 각 화면의 상태 매트릭스(Empty/Loading/Error/Disabled)·입력 검증·API 매핑은 [`docs/milestones/m1/screen-spec.md`](../docs/milestones/m1/screen-spec.md)를 참고하세요.
 
 ---
 
 ## 3. M1 라우트 ↔ `design/pages/` 매핑표
 
-| M1 라우트 (`frontend/src/app/`) | 디자인 원본 파일 | 접근 권한 (RBAC) | 지원 프리뷰 쿼리 파라미터 |
-| :--- | :--- | :--- | :--- |
-| `/auth` | [`pages/auth.html`](pages/auth.html) | 비로그인 / 신규 직원 | `?embed=1` |
-| `/auth/inactive` | [`pages/auth-inactive.html`](pages/auth-inactive.html) | 퇴사자(`is_active = false`) | `?embed=1` |
-| `/` | [`pages/home.html`](pages/home.html) | 전 직원 | `?role=crew\|manager\|owner&state=before-open\|open\|closed` |
-| `/operations` | [`pages/operations.html`](pages/operations.html) | 사장 · 매니저 · 당일 오픈 담당 크루 | `?role=...&state=before-open\|open\|closed` |
-| `/operations/close` | [`pages/operations-close.html`](pages/operations-close.html) | 사장 · 매니저 | `?role=manager\|owner` |
-| `/shifts` | [`pages/shifts.html`](pages/shifts.html) | 전 직원 | `?role=...&tab=schedule\|requests` |
-| `/payroll` | [`pages/payroll.html`](pages/payroll.html) | 크루 · 매니저 | `?role=crew\|manager` |
-| `/admin` | [`pages/admin.html`](pages/admin.html) | 사장 전용 (`OWNER`) | `?tab=pay\|staff\|settings` |
-| `/support` | [`pages/support.html`](pages/support.html) | 전 직원 | `?role=...&tab=new\|list` |
+| 화면 ID | M1 라우트 (`frontend/src/app/`) | 디자인 원본 파일 | 접근 권한 (RBAC) | 지원 프리뷰 쿼리 파라미터 |
+| :--- | :--- | :--- | :--- | :--- |
+| `M1-S01` | `/auth` | [`pages/auth.html`](pages/auth.html) | 비로그인 / 신규 직원 | `?embed=1` |
+| `M1-S02` | `/auth/inactive` | [`pages/auth-inactive.html`](pages/auth-inactive.html) | 퇴사자(`is_active = false`) | `?embed=1` |
+| `M1-S03` | `/` | [`pages/home.html`](pages/home.html) | 전 직원 | `?role=crew\|manager\|owner&state=before-open\|open\|closed` |
+| `M1-S04` | `/operations` | [`pages/operations.html`](pages/operations.html) | 사장 · 매니저 · 당일 오픈 담당 크루 | `?role=...&state=before-open\|open\|closed` |
+| `M1-S05` | `/operations/close` | [`pages/operations-close.html`](pages/operations-close.html) | 사장 · 매니저 | `?role=manager\|owner` |
+| `M1-S06` | `/shifts` | [`pages/shifts.html`](pages/shifts.html) | 전 직원 | `?role=...&tab=schedule\|requests` |
+| `M1-S07` | `/payroll` | [`pages/payroll.html`](pages/payroll.html) | 크루 · 매니저 | `?role=crew\|manager` |
+| `M1-S08` | `/admin` | [`pages/admin.html`](pages/admin.html) | 사장 전용 (`OWNER`) | `?tab=pay\|staff\|settings` |
+| `M1-S09` | `/support` | [`pages/support.html`](pages/support.html) | 전 직원 | `?role=...&tab=new\|list` |
+| `M1-S10` | `/support/[id]` | [`pages/support-detail.html`](pages/support-detail.html) | 작성자 본인 · 사장 | `?id=inq-1&role=owner\|crew` |
 
 ---
 

@@ -53,15 +53,15 @@ window.BK = (() => {
     const day = today();
     const prev = offset(day, -1);
     const people = [
-      { id: "d", name: "김도윤", role: "MANAGER", rate: 14000, tone: "ochre", active: true },
-      { id: "s", name: "이서윤", role: "CREW", rate: 12000, tone: "sage", active: true },
-      { id: "j", name: "박지후", role: "CREW", rate: 12500, tone: "slate", active: true },
-      { id: "h", name: "정하늘", role: "CREW", rate: 12000, tone: "plum", active: true },
-      { id: "o", name: "한유진", role: "OWNER", rate: 0, tone: "ochre", active: true },
-      { id: "y", name: "최유나", role: "CREW", rate: 12000, tone: "slate", active: true }
+      { id: "d", name: "김도윤", role: "MANAGER", rate: 14000, tone: "ochre", active: true, payRules: { breakPolicy: "STATUTORY", nightAllowance: false, weeklyHolidayPay: true, roundingUnit: 10 }, phone: "010-****-1234", bankAccount: "카카오뱅크 3333-**-******" },
+      { id: "s", name: "이서윤", role: "CREW", rate: 12000, tone: "sage", active: true, payRules: { breakPolicy: "STATUTORY", nightAllowance: false, weeklyHolidayPay: true, roundingUnit: 10 }, phone: "010-****-2345", bankAccount: "토스뱅크 1000-**-******" },
+      { id: "j", name: "박지후", role: "CREW", rate: 12500, tone: "slate", active: true, payRules: { breakPolicy: "STATUTORY", nightAllowance: true, weeklyHolidayPay: true, roundingUnit: 10 }, phone: "010-****-3456", bankAccount: "국민은행 123-**-******" },
+      { id: "h", name: "정하늘", role: "CREW", rate: 12000, tone: "plum", active: true, payRules: { breakPolicy: "NONE", nightAllowance: false, weeklyHolidayPay: false, roundingUnit: 10 }, phone: "010-****-4567", bankAccount: "신한은행 110-**-******" },
+      { id: "o", name: "한유진", role: "OWNER", rate: 0, tone: "ochre", active: true, payRules: { breakPolicy: "NONE", nightAllowance: false, weeklyHolidayPay: false, roundingUnit: 10 }, phone: "", bankAccount: "" },
+      { id: "y", name: "최유나", role: "CREW", rate: 12000, tone: "slate", active: true, payRules: { breakPolicy: "STATUTORY", nightAllowance: false, weeklyHolidayPay: true, roundingUnit: 10 }, phone: "010-****-5678", bankAccount: "우리은행 1002-**-******" }
     ].map(p => ({
       ...p,
-      extra: p.role === "MANAGER" ? "주휴수당 포함 · 휴게 30분" : "주말 크루 · 휴게 30분",
+      extra: formatPayRules(p.payRules),
       linked: true
     }));
 
@@ -171,12 +171,23 @@ window.BK = (() => {
     return s;
   }
 
+  function formatPayRules(pr) {
+    if (!pr) return "기본 시급 적용";
+    const parts = [];
+    parts.push(pr.breakPolicy === "STATUTORY" ? "법정 휴게(4h/30분·8h/60분)" : "휴게 공제 없음");
+    if (pr.weeklyHolidayPay) parts.push("주휴수당");
+    if (pr.nightAllowance) parts.push("야간수당 0.5배");
+    parts.push((pr.roundingUnit || 10) + "원 절사");
+    return parts.join(" · ");
+  }
+
   function params() {
     const sp = new URLSearchParams(location.search);
     return {
       role: (sp.get("role") || "").toLowerCase(),
       state: (sp.get("state") || "").toLowerCase(),
       tab: (sp.get("tab") || "").toLowerCase(),
+      id: sp.get("id") || "",
       embed: sp.get("embed") === "1"
     };
   }
@@ -292,8 +303,8 @@ window.BK = (() => {
   return {
     KEY, roles, roleDefaultUser, inquiryCats, inquiryStatuses, e,
     today, offset, fmt, week, won, time, longTime, mins, member, shifts,
-    allowedOpen, duration, hrs, clock, uid, isUnresolved, seed, params,
-    initState, save, lastClosed, activeRecord, payRows, payrollRows,
+    allowedOpen, duration, hrs, clock, uid, isUnresolved, seed, formatPayRules,
+    params, initState, save, lastClosed, activeRecord, payRows, payrollRows,
     relevantMonths, geoDistance
   };
 })();
