@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<title>벌컥 · 근무표 (/shifts)</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>
+"use strict";
+const initParams = BK.params();
+let shiftView = initParams.tab === "requests" ? "requests" : "schedule";
+let focusDay = BK.today();
+
+function reqInputs(ctx, r, kind) {
+  if (kind === "swap") {
+    const ps = ctx.st.people.filter(p => p.id !== r.emp && p.role !== "OWNER" && p.active !== false);
+    return '<label class="field">대타 직원 선택<select required name="target"><option value="">직원 선택</option>' +
+      ps.map(p => '<option value="' + BK.e(p.id) + '">' + BK.e(p.name) + '</option>').join("") + '</select></label>';
+  }
+  return '<div class="twocol">' +
+    BKShell.inputText("희망 출근 시각", "start", 'type="time" required value="' + BK.time(r.start) + '"') +
+    BKShell.inputText("희망 퇴근 시각", "end", 'type="time" required value="' + BK.time(r.end) + '"') +
+    '</div><label class="checkline"><input type="checkbox" name="overnight" ' + (r.end >= 1440 ? "checked" : "") + '> 자정 경과 (익일 퇴근)</label>';
+}
+
+function reqSheet(ctx) {
+  const rows = ctx.st.shifts
+    .filter(r => r.emp === ctx.me().id && r.day >= ctx.st.day && r.cin == null && !r.absent && !ctx.st.records[r.day]?.closed && !ctx.waiting().some(q => q.shift === r.id))
+    .sort((a, b) => a.day.localeCompare(b.day));
+  if (!rows.length) return ctx.show("대타·근무 변경 요청", BKShell.empty("변경할 본인 예정 근무 일정이 없습니다."));
+  const r = rows[0];
+  ctx.show("대타·근무 변경 요청",
+    '<form data-form="request">' +
+    '<label class="field">대상 근무 일정<select name="shift" data-change="req-shift">' +
+    rows.map(x => '<option value="' + BK.e(x.id) + '">' + ctx.dateLabel(x.day) + ' · ' + BK.time(x.start) + ' – ' + BK.time(x.end) + '</option>').join("") +
+    '</select></label>' +
+    '<label class="field">요청 유형<select name="kind" data-change="req-kind"><option value="time">근무 시간 변경</option><option value="swap">대타 요청</option></select></label>' +
+    '<div id="request-inputs">' + reqInputs(ctx, r, "time") + '</div>' +
+    '<label class="field">변경 사유<textarea name="note" maxlength="240" rows="2" placeholder="변경 또는 대타 사유를 남겨 주세요."></textarea></label>' +
+    '<button class="btn amber wide" type="submit">요청 제출하기</button></form>');
+}
+
+function requestCards(ctx) {
+  const { empty, pill, btn } = BKShell;
+  const { e } = BK;
+  let rows = ctx.st.requests.filter(r => ctx.isLead() || r.emp === ctx.me().id);
+  if (!rows.length) return empty("대타·근무 변경 요청이 없습니다.");
+  rows = [...rows].sort((a, b) => (b.status === "pending") - (a.status === "pending"));
+  return rows.map(q => {
+    const orig = ctx.st.shifts.find(r => r.id === q.shift);
+    return '<article class="request"><div class="requesthead"><strong>' + e(ctx.empName(q.emp)) + ' · ' + (q.kind === "time" ? "근무 시간 변경" : "대타 요청") + '</strong>' +
+      pill({ pending: "결재 대기", approved: "승인됨", rejected: "반려됨" }[q.status], { pending: "gold", approved: "green", rejected: "rose" }[q.status]) + '</div>' +
+      '<p>' + ctx.dateLabel(q.day) + ' · ' + (q.kind === "time" ? BK.longTime(q.start) + " – " + BK.longTime(q.end) : e(ctx.empName(q.target)) + " 대타 배정") + '</p>' +
+      (q.status === "pending" && orig ? '<small>기존 근무 일정 ' + BK.longTime(orig.start) + ' – ' + BK.longTime(orig.end) + '</small>' : "") +
+      '<p class="muted">' + e(q.note || "추가 메모 없음") + '</p>' +
+      (q.status === "pending" && ctx.isLead() ? '<div class="actions">' + btn("승인", "approve:" + q.id, "btn amber small", "check") + btn("반려", "reject:" + q.id, "btn secondary small") + '</div>' : "") +
+      '</article>';
+  }).join("");
+}
+
+BKShell.mount({
+  route: "/shifts",
+  title: "근무표",
+  defaultRole: "manager",
+  renderMain(ctx) {
+    const { heading, tabsBar, panel, btn, pill, avatar, empty, ic } = BKShell;
+    const { e } = BK;
+    const monday = BK.week(focusDay);
+    const pending = ctx.isLead() ? ctx.waiting() : ctx.waiting().filter(r => r.emp === ctx.me().id);
+    const days = Array.from({ length: 7 }, (_, i) => BK.offset(monday, i));
+    const calendar = '<div class="calhead">' +
+      '<button type="button" class="iconbtn" data-act="prev-week" aria-label="이전 주">' + ic("left") + '</button>' +
+      '<strong>' + ctx.dateLabel(monday) + ' – ' + BK.fmt(days[6], { day: "numeric" }) + '</strong>' +
+      '<button type="button" class="iconbtn" data-act="next-week" aria-label="다음 주">' + ic("chevron") + '</button>' +
+      '</div><div class="week">' + days.map(d =>
+        '<button type="button" data-act="date:' + d + '" class="' + (d === focusDay ? "chosen" : "") + '"><small>' + BK.fmt(d, { weekday: "short" }) + '</small><b>' + Number(d.slice(-2)) + '</b></button>'
+      ).join("") + '</div>';
+
+    const rows = BK.shifts(ctx.st, focusDay);
+    const schedule = rows.length ? rows.map(r =>
+      '<div class="pick">' + avatar(BK.member(ctx.st, r.emp)) +
+      '<span><strong>' + e(ctx.empName(r.emp)) + '</strong><small>' + BK.longTime(r.start) + ' – ' + BK.longTime(r.end) + '</small></span>' +
+      (r.open ? pill("오픈 담당", "gold") : pill("일반 근무")) + '</div>'
+    ).join("") : empty("배정된 근무 일정이 없습니다.");
+
+    return heading("근무표", "매장 근무 일정과 대타·근무 변경 결재를 관리하세요.", btn("대타·변경 요청", "new-request", "btn amber", "plus")) +
+      tabsBar([["schedule", "주간 근무표"], ["requests", (ctx.isLead() ? "변경 결재 · " : "내 요청 · ") + pending.length]], shiftView, "shift-view") +
+      (shiftView === "schedule"
+        ? '<div class="formwrap">' + panel("주간 일정", calendar, btn("오늘", "week-today", "textbtn")) + panel(ctx.dateLabel(focusDay) + " 근무 예정자", schedule, pill(rows.length + "명")) + '</div>'
+        : panel(ctx.isLead() ? "대타·근무 변경 결재" : "내 대타·변경 요청", requestCards(ctx)));
+  },
+  onAction(act, id, _extra, ctx) {
+    if (act === "shift-view") { shiftView = id; ctx.render(); }
+    if (act === "date") { focusDay = id; ctx.render(); }
+    if (act === "week-today") { focusDay = ctx.st.day; ctx.render(); }
+    if (act === "prev-week" || act === "next-week") {
+      focusDay = BK.offset(focusDay, act === "prev-week" ? -7 : 7);
+      ctx.render();
+    }
+    if (act === "new-request") return reqSheet(ctx);
+    if (act === "approve" || act === "reject") {
+      const q = ctx.st.requests.find(x => x.id === id);
+      if (!q) return;
+      q.status = act === "approve" ? "approved" : "rejected";
+      if (act === "approve") {
+        const r = ctx.st.shifts.find(x => x.id === q.shift);
+        if (r) {
+          if (q.kind === "swap") r.emp = q.target;
+          else { r.start = q.start; r.end = q.end; }
+        }
+      }
+      ctx.persist(act === "approve" ? "승인하고 근무표에 자동 반영했어요." : "요청을 반려했어요.");
+      ctx.render();
+    }
+  },
+  onChange(t, ctx) {
+    if (t.dataset.change === "req-kind" || t.dataset.change === "req-shift") {
+      const f = t.form;
+      const r = ctx.st.shifts.find(x => x.id === f.elements.shift.value);
+      f.querySelector("#request-inputs").innerHTML = reqInputs(ctx, r, f.elements.kind.value);
+    }
+  },
+  onSubmit(kind, fd, _form, ctx) {
+    if (kind !== "request") return;
+    const r = ctx.st.shifts.find(x => x.id === fd.get("shift"));
+    if (!r) return;
+    const k = fd.get("kind");
+    const q = { id: BK.uid(), emp: ctx.me().id, shift: r.id, day: r.day, kind: k, note: String(fd.get("note") || "").trim(), status: "pending" };
+    if (k === "time") {
+      q.start = BK.mins(fd.get("start"));
+      q.end = BK.mins(fd.get("end")) + (fd.has("overnight") ? 1440 : 0);
+    } else {
+      q.target = fd.get("target");
+    }
+    ctx.st.requests.unshift(q);
+    shiftView = "requests";
+    ctx.persist("대타·근무 변경 요청을 보냈어요.");
+    ctx.repaint();
+  }
+});
+</script>
+</body>
+</html>

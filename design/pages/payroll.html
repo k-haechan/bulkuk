@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<title>벌컥 · 내 급여 (/payroll)</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>
+"use strict";
+let period = BK.today().slice(0, 7);
+
+BKShell.mount({
+  route: "/payroll",
+  title: "내 급여",
+  defaultRole: "crew",
+  requireRoles: ["CREW", "MANAGER"],
+  renderMain(ctx) {
+    const { heading, panel, pill, empty, monthSelect } = BKShell;
+    const { e } = BK;
+    const p = ctx.me();
+    const locked = ctx.st.snapshots[period];
+    const rows = BK.payrollRows(ctx.st, period);
+    const line = rows.find(r => r.id === p.id) || { total: 0, minutes: 0, rate: p.rate, fixes: 0, extra: p.extra };
+    const personal = ctx.st.shifts
+      .filter(r => r.day.startsWith(period) && r.emp === p.id && !r.absent && r.cin != null)
+      .sort((a, b) => b.day.localeCompare(a.day));
+
+    return heading("내 급여", e(p.name) + " · " + BK.roles[p.role], monthSelect(ctx.st, period)) +
+      '<div class="formwrap">' +
+      panel(locked ? "확정 급여 명세 (불변 스냅샷)" : "당월 예상 급여",
+        '<div class="bigmoney">' + BK.won(line.estimated ?? line.total) + '</div>' +
+        '<p class="hint">' + (locked ? "월말 확정 시점의 불변 스냅샷입니다. 이후 시급 변경에 영향을 받지 않습니다." : "마감 완료된 근무와 이달 남은 근무 일정을 반영한 예상 금액입니다.") + '</p>' +
+        '<dl class="details">' +
+        '<div><dt>확정 근무 시간</dt><dd>' + BK.hrs(line.minutes) + '</dd></div>' +
+        '<div><dt>적용 시급</dt><dd>' + BK.won(line.rate) + '</dd></div>' +
+        '<div><dt>근태 보정 건수</dt><dd>' + line.fixes + '건</dd></div>' +
+        '<div><dt>급여 기준</dt><dd>' + e(line.extra || "기본 시급 적용") + '</dd></div>' +
+        '</dl>',
+        pill(locked ? "확정 완료" : "실시간 예상", locked ? "violet" : "gold")) +
+      panel("출퇴근 상세 내역", personal.length ? personal.map(r =>
+        '<div class="simple-row"><b>' + ctx.dateLabel(r.day) + (r.fixes.length ? ' ' + pill("보정됨", "gold") : '') + '</b><span>' + BK.longTime(r.cin) + ' – ' + BK.longTime(r.cout) + '</span></div>'
+      ).join("") : empty("조회할 출퇴근 기록이 없습니다.")) +
+      '</div>';
+  },
+  onChange(t, ctx) {
+    if (t.dataset.change === "month") {
+      period = t.value;
+      ctx.render();
+    }
+  }
+});
+</script>
+</body>
+</html>

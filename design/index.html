@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<title>벌컥 (Bulkuk) · M1 와이어프레임 보드</title>
+<link rel="stylesheet" href="shared/tokens.css">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--page); color: var(--ink); word-break: keep-all; -webkit-font-smoothing: antialiased; }
+body {
+  min-height: 100vh;
+  background-image: radial-gradient(rgba(243, 242, 233, 0.055) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+button, a { font: inherit; color: inherit; text-decoration: none; cursor: pointer; border: 0; background: none; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* Sticky Board Header */
+.board-header {
+  position: sticky; top: 0; z-index: 20;
+  background: rgba(21, 23, 21, 0.92);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  padding: 12px clamp(16px, 3vw, 36px);
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+}
+.board-brand { display: flex; align-items: center; gap: 10px; }
+.board-brand .ko { height: 22px; width: auto; display: block; }
+.board-brand .en { height: 17px; width: auto; display: block; opacity: .92; }
+.board-tag {
+  font-size: 12px; font-weight: 700; color: #ffd283;
+  background: #393426; border: 1px solid #594b2d;
+  padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+}
+
+.toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seg {
+  display: inline-flex; align-items: center; gap: 3px;
+  background: var(--sidebar); border: 1px solid var(--line);
+  padding: 3px; border-radius: 10px;
+}
+.seg button {
+  padding: 6px 11px; border-radius: 7px; font-size: 13px; font-weight: 600;
+  color: var(--muted); white-space: nowrap; transition: background .15s, color .15s;
+}
+.seg button:hover { color: var(--ink); }
+.seg button.active { background: #363930; color: #ffe1a5; }
+
+/* Board Canvas */
+.board-main {
+  padding: 24px clamp(16px, 3vw, 36px) 64px;
+  max-width: 1920px; margin: 0 auto;
+}
+.board-intro {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 26px; padding-bottom: 18px; border-bottom: 1px solid var(--line);
+}
+.board-intro h1 { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.04em; margin: 0 0 6px; }
+.board-intro p { margin: 0; font-size: 14px; color: var(--muted); }
+.board-stats { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.board-stats span {
+  background: var(--panel); border: 1px solid var(--line);
+  padding: 5px 11px; border-radius: 8px; font-variant-numeric: tabular-nums;
+}
+.board-stats strong { color: var(--ink); font-weight: 700; }
+
+/* Swimlanes */
+.swimlane { margin-bottom: 36px; }
+.lane-head {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.lane-num {
+  width: 24px; height: 24px; border-radius: 7px;
+  background: #393426; color: var(--amber); border: 1px solid #594b2d;
+  display: inline-grid; place-items: center; font-size: 12px; font-weight: 800;
+}
+.lane-head h2 { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.03em; }
+.lane-head p { margin: 0; font-size: 13px; color: var(--muted); }
+
+.lane-row {
+  display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap;
+}
+.flow-arrow {
+  align-self: center; color: #676c60; font-size: 18px; font-weight: 700;
+  user-select: none; padding: 0 2px;
+}
+
+/* Screen Card */
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  transition: border-color .18s, transform .18s, box-shadow .18s;
+  width: min-content;
+}
+.card:hover {
+  border-color: #77633c;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .38);
+}
+.card-meta {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+}
+.card-title-wrap { min-width: 0; }
+.card-route {
+  display: inline-block; font-family: var(--font-mono); font-size: 11px;
+  color: var(--amber); background: #2d291f; border: 1px solid #4a3f28;
+  padding: 2px 7px; border-radius: 5px; margin-bottom: 5px;
+}
+.card-title { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
+.card-desc { margin: 3px 0 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+.card-badges { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; flex-shrink: 0; }
+.role-tag {
+  font-size: 11px; font-weight: 650; padding: 2px 7px; border-radius: 5px; white-space: nowrap;
+}
+.role-all { background: #33362f; color: #c8cbbd; }
+.role-crew { background: #2e4033; color: #a8d7ad; }
+.role-manager { background: #473b25; color: #f0c47d; }
+.role-owner { background: #383542; color: #cbc2eb; }
+.role-inactive { background: #46332f; color: #efac96; }
+
+/* Scaled Iframe Viewport Box (Scroll-Trap Safe) */
+.viewport-shell {
+  position: relative; overflow: hidden; border-radius: 12px;
+  border: 1px solid #3c4038; background: var(--page);
+  width: var(--box-w); height: var(--box-h);
+}
+.viewport-shell.is-loading::before {
+  content: "화면 불러오는 중…";
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 12px; color: var(--muted);
+  background: linear-gradient(110deg, #1b1d19 30%, #242722 50%, #1b1d19 70%);
+  background-size: 200% 100%; animation: shimmer 1.4s infinite linear;
+  z-index: 1;
+}
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+.viewport-shell iframe {
+  position: absolute; top: 0; left: 0;
+  width: var(--vp-w); height: var(--vp-h);
+  border: 0; background: var(--page);
+  transform: scale(var(--scale));
+  transform-origin: top left;
+  pointer-events: none; /* Prevents scroll-trap on board */
+  opacity: 0; transition: opacity .22s ease;
+}
+.viewport-shell iframe.loaded { opacity: 1; }
+
+.click-veil {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; align-items: flex-end; justify-content: center; padding: 12px;
+  background: linear-gradient(180deg, transparent 65%, rgba(15, 17, 15, .72) 100%);
+  opacity: 0; transition: opacity .16s ease;
+}
+.card:hover .click-veil, .click-veil:focus-visible { opacity: 1; }
+.veil-pill {
+  background: var(--amber); color: var(--amber-ink);
+  font-size: 12px; font-weight: 750; padding: 6px 12px; border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+}
+
+.card-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11.5px; color: var(--muted); padding-top: 2px;
+}
+.card-foot a {
+  color: #c7cabd; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--line);
+  transition: border-color .15s, color .15s;
+}
+.card-foot a:hover { border-color: var(--amber); color: var(--amber); }
+
+/* Live Interactive Focus Modal */
+dialog.focus-modal {
+  padding: 0; border: 1px solid #44493f; border-radius: 18px;
+  background: #1b1d19; color: var(--ink);
+  width: min(1320px, 96vw); max-width: 96vw; height: min(92vh, 960px);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .75);
+  overflow: hidden;
+}
+dialog.focus-modal[open] { display: flex; flex-direction: column; }
+dialog.focus-modal::backdrop { background: rgba(8, 10, 8, .78); backdrop-filter: blur(4px); }
+
+.modal-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 18px; border-bottom: 1px solid var(--line); background: #191b18;
+}
+.modal-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.modal-info strong { font-size: 15px; letter-spacing: -.02em; }
+.modal-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mbtn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 11px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  border: 1px solid #41463c; background: #262923; color: var(--ink);
+}
+.mbtn:hover { border-color: var(--amber); color: #ffe1a5; }
+.mbtn.amber { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
+
+.modal-stage {
+  flex: 1; min-height: 0; display: grid; place-items: center;
+  padding: 18px; overflow: auto;
+  background: radial-gradient(rgba(243, 242, 233, .045) 1px, transparent 1px) var(--page);
+  background-size: 20px 20px;
+}
+.live-frame-wrap {
+  background: var(--page); border-radius: 22px; border: 2px solid #42473d;
+  overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
+  transition: width .2s ease, height .2s ease;
+}
+.live-frame-wrap.mobile { width: 390px; height: min(844px, calc(92vh - 108px)); max-width: 100%; }
+.live-frame-wrap.desktop { width: min(1240px, 100%); height: 100%; border-radius: 12px; }
+.live-frame-wrap iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--page); }
+
+.empty-filter {
+  padding: 48px 20px; text-align: center; color: var(--muted);
+  border: 1px dashed var(--line); border-radius: 14px; background: var(--panel);
+}
+
+@media (max-width: 720px) {
+  .flow-arrow { display: none; }
+  .board-header { gap: 10px; }
+}
+</style>
+</head>
+<body>
+
+<header class="board-header">
+  <div class="board-brand">
+    <img class="ko" src="../frontend/public/brand/bulkuk-wordmark-ko-amber.svg" alt="벌컥">
+    <img class="en" src="../frontend/public/brand/bulkuk-wordmark-en-white.svg" alt="BULKUK">
+    <span class="board-tag">M1 와이어프레임 보드</span>
+  </div>
+
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="역할 필터" id="role-filters">
+      <button type="button" data-filter="all" class="active">전체 (11)</button>
+      <button type="button" data-filter="onboarding">온보딩</button>
+      <button type="button" data-filter="crew">크루</button>
+      <button type="button" data-filter="manager">매니저</button>
+      <button type="button" data-filter="owner">사장</button>
+    </div>
+
+    <div class="seg" role="group" aria-label="기기 프리뷰 모드" id="device-toggle">
+      <button type="button" data-device="mobile" class="active">모바일 390px</button>
+      <button type="button" data-device="desktop">데스크톱 1280px</button>
+    </div>
+
+    <div class="seg" role="group" aria-label="보드 확대 배율" id="zoom-toggle">
+      <button type="button" data-zoom="0.6">60%</button>
+      <button type="button" data-zoom="0.75" class="active">75%</button>
+      <button type="button" data-zoom="1">100%</button>
+    </div>
+  </div>
+</header>
+
+<main class="board-main">
+  <section class="board-intro">
+    <div>
+      <h1>송리단길 벌컥 M1 화면 흐름도</h1>
+      <p>각 카드는 <code>design/pages/*.html</code> 실제 소스를 경량 지연 로딩 <code>iframe</code>으로 띄웁니다. 카드를 클릭하면 모달에서 바로 인터랙션을 조작할 수 있어요.</p>
+    </div>
+    <div class="board-stats">
+      <span>독립 페이지 <strong>9개</strong></span>
+      <span>상태 변형 포함 <strong>11장</strong></span>
+      <span>표시 중 <strong id="visible-count">11장</strong></span>
+    </div>
+  </section>
+
+  <div id="lanes"></div>
+</main>
+
+<dialog class="focus-modal" id="focus-modal">
+  <div class="modal-bar">
+    <div class="modal-info">
+      <span class="card-route" id="m-route" style="margin:0">/</span>
+      <strong id="m-title">화면 미리보기</strong>
+      <span class="role-tag role-all" id="m-role">전 직원</span>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="mbtn" id="m-prev" aria-label="이전 화면">← 이전</button>
+      <button type="button" class="mbtn" id="m-next" aria-label="다음 화면">다음 →</button>
+      <button type="button" class="mbtn" id="m-device">데스크톱 보기</button>
+      <a class="mbtn amber" id="m-open-tab" href="#" target="_blank" rel="noopener">새 탭에서 열기 ↗</a>
+      <button type="button" class="mbtn" id="m-close" aria-label="닫기">닫기 ✕</button>
+    </div>
+  </div>
+  <div class="modal-stage">
+    <div class="live-frame-wrap mobile" id="m-frame-wrap">
+      <iframe id="m-iframe" title="라이브 인터랙티브 미리보기"></iframe>
+    </div>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+const LANES = [
+  {
+    id: "onboarding",
+    num: 1,
+    title: "진입 · 온보딩",
+    desc: "카카오 로그인, 6자리 초대 코드 연결 및 퇴사자 접근 차단 경계",
+    cards: [
+      {
+        id: "auth",
+        route: "/auth",
+        file: "pages/auth.html",
+        src: "pages/auth.html?embed=1",
+        standalone: "pages/auth.html",
+        title: "계정 연결 · 온보딩",
+        desc: "9:16 생맥주 푸어 비주얼 · 카카오 로그인 · 6자리 초대 코드 검증",
+        roleLabel: "전 직원",
+        roleTone: "role-all",
+        tags: ["onboarding", "crew", "manager", "owner"]
+      },
+      {
+        id: "auth-inactive",
+        route: "/auth/inactive",
+        file: "pages/auth-inactive.html",
+        src: "pages/auth-inactive.html?embed=1",
+        standalone: "pages/auth-inactive.html",
+        title: "퇴사자 접근 차단",
+        desc: "is_active = false 처리된 계정의 매장·급여 데이터 접근 차단 안내",
+        roleLabel: "퇴사 차단",
+        roleTone: "role-inactive",
+        tags: ["onboarding", "owner"]
+      }
+    ]
+  },
+  {
+    id: "operations",
+    num: 2,
+    title: "현장 일일 운영 사이클 (홈 · 오픈 · 마감)",
+    desc: "오픈 전 전일 전달사항 확인 → 영업 중 GPS 출퇴근 체크 → 새벽 통합 일일 마감",
+    cards: [
+      {
+        id: "home-manager",
+        route: "/",
+        file: "pages/home.html",
+        src: "pages/home.html?embed=1&role=manager&state=open",
+        standalone: "pages/home.html?role=manager&state=open",
+        title: "운영 홈 (영업 중)",
+        desc: "송리단길 매장 외관 히어로 · 4대 지표 · 오늘의 근무자 · 크림지 마감 노트",
+        roleLabel: "매니저",
+        roleTone: "role-manager",
+        tags: ["manager", "owner"]
+      },
+      {
+        id: "home-crew-open",
+        route: "/ (오픈 담당)",
+        file: "pages/home.html?role=crew&state=before-open",
+        src: "pages/home.html?embed=1&role=crew&state=before-open",
+        standalone: "pages/home.html?role=crew&state=before-open",
+        title: "크루 오픈 담당 홈 (오픈 전)",
+        desc: "당일 오픈 담당 크루에게 전일 전달사항 확인 · 매장 오픈 카드를 최상단 노출",
+        roleLabel: "크루 · 오픈 담당",
+        roleTone: "role-crew",
+        tags: ["crew"]
+      },
+      {
+        id: "ops-before-open",
+        route: "/operations (오픈 전)",
+        file: "pages/operations.html?state=before-open",
+        src: "pages/operations.html?embed=1&role=manager&state=before-open",
+        standalone: "pages/operations.html?role=manager&state=before-open",
+        title: "매장 오픈 시작",
+        desc: "전일 마감 전달사항 필수 확인 체크 후 서버 시각으로 당일 영업일 오픈",
+        roleLabel: "매니저·오픈 담당",
+        roleTone: "role-manager",
+        tags: ["crew", "manager", "owner"]
+      },
+      {
+        id: "ops-open",
+        route: "/operations",
+        file: "pages/operations.html",
+        src: "pages/operations.html?embed=1&role=manager&state=open",
+        standalone: "pages/operations.html?role=manager&state=open",
+        title: "오픈·마감 (영업 중)",
+        desc: "당일 오픈 완료 타임라인, 오픈 담당 목록, 관리자 일일 마감 진입",
+        roleLabel: "매니저·사장",
+        roleTone: "role-manager",
+        tags: ["manager", "owner"]
+      },
+      {
+        id: "ops-close",
+        route: "/operations/close",
+        file: "pages/operations-close.html",
+        src: "pages/operations-close.html?embed=1&role=manager&state=open",
+        standalone: "pages/operations-close.html?role=manager&state=open",
+        title: "관리자 2단계 일일 마감",
+        desc: "STEP 1 퇴근 미체크·미출근 예정자 해소 → STEP 2 내일 오픈 전달사항 작성",
+        roleLabel: "매니저·사장",
+        roleTone: "role-manager",
+        tags: ["manager", "owner"]
+      }
+    ]
+  },
+  {
+    id: "management",
+    num: 3,
+    title: "근무표 · 급여 · 매장 관리 · 개발자 문의",
+    desc: "주간 근무표 & 대타 결재, 개인 급여/불변 스냅샷, 사장 전용 관리, 전 직원 문의",
+    cards: [
+      {
+        id: "shifts",
+        route: "/shifts",
+        file: "pages/shifts.html",
+        src: "pages/shifts.html?embed=1&role=manager",
+        standalone: "pages/shifts.html?role=manager",
+        title: "주간 근무표 & 변경 결재",
+        desc: "오픈 담당·일반 근무 일정 조회 및 대타·근무 변경 요청 원터치 승인/반려",
+        roleLabel: "전 직원",
+        roleTone: "role-all",
+        tags: ["crew", "manager", "owner"]
+      },
+      {
+        id: "payroll",
+        route: "/payroll",
+        file: "pages/payroll.html",
+        src: "pages/payroll.html?embed=1&role=crew",
+        standalone: "pages/payroll.html?role=crew",
+        title: "내 급여 명세",
+        desc: "당월 실시간 예상 급여와 확정 불변 스냅샷 전환, 보정 건수·출퇴근 내역",
+        roleLabel: "크루·매니저",
+        roleTone: "role-crew",
+        tags: ["crew", "manager"]
+      },
+      {
+        id: "admin",
+        route: "/admin",
+        file: "pages/admin.html",
+        src: "pages/admin.html?embed=1&role=owner",
+        standalone: "pages/admin.html?role=owner",
+        title: "매장 관리 (사장 전용)",
+        desc: "월말 급여 확정 스냅샷 · 직원/초대 코드/퇴사 처리 · 송리단길 GPS 30~50m 설정",
+        roleLabel: "사장 전용",
+        roleTone: "role-owner",
+        tags: ["owner"]
+      },
+      {
+        id: "support",
+        route: "/support",
+        file: "pages/support.html",
+        src: "pages/support.html?embed=1&role=manager",
+        standalone: "pages/support.html?role=manager",
+        title: "개발자 문의하기",
+        desc: "4유형 문의·스크린샷·비식별 진단 정보 자동 첨부 및 처리 상태·답변 조회",
+        roleLabel: "전 직원",
+        roleTone: "role-all",
+        tags: ["crew", "manager", "owner"]
+      }
+    ]
+  }
+];
+
+let activeFilter = "all";
+let deviceMode = "mobile"; // "mobile" | "desktop"
+let zoomFactor = 0.75;
+let flatVisible = [];
+let modalIndex = 0;
+let modalDevice = "mobile";
+
+const lanesEl = document.getElementById("lanes");
+const countEl = document.getElementById("visible-count");
+const modal = document.getElementById("focus-modal");
+const mRoute = document.getElementById("m-route");
+const mTitle = document.getElementById("m-title");
+const mRole = document.getElementById("m-role");
+const mDeviceBtn = document.getElementById("m-device");
+const mOpenTab = document.getElementById("m-open-tab");
+const mFrameWrap = document.getElementById("m-frame-wrap");
+const mIframe = document.getElementById("m-iframe");
+
+function viewportDims() {
+  if (deviceMode === "desktop") {
+    const scale = Number((zoomFactor * 0.44).toFixed(3));
+    return { vpW: 1280, vpH: 800, scale, boxW: Math.round(1280 * scale), boxH: Math.round(800 * scale) };
+  }
+  const scale = zoomFactor;
+  return { vpW: 390, vpH: 844, scale, boxW: Math.round(390 * scale), boxH: Math.round(844 * scale) };
+}
+
+function renderBoard() {
+  const dims = viewportDims();
+  flatVisible = [];
+  let html = "";
+
+  for (const lane of LANES) {
+    const cards = lane.cards.filter(c => activeFilter === "all" || c.tags.includes(activeFilter));
+    if (!cards.length) continue;
+
+    html += '<section class="swimlane">' +
+      '<div class="lane-head">' +
+      '<span class="lane-num">' + lane.num + '</span>' +
+      '<h2>' + lane.title + '</h2>' +
+      '<p>' + lane.desc + '</p>' +
+      '</div><div class="lane-row">';
+
+    cards.forEach((c, idx) => {
+      const globalIdx = flatVisible.length;
+      flatVisible.push(c);
+      if (idx > 0) html += '<span class="flow-arrow" aria-hidden="true">→</span>';
+      html += '<article class="card" style="width:' + (dims.boxW + 26) + 'px">' +
+        '<div class="card-meta">' +
+          '<div class="card-title-wrap">' +
+            '<span class="card-route">' + c.route + '</span>' +
+            '<h3 class="card-title">' + c.title + '</h3>' +
+          '</div>' +
+          '<div class="card-badges"><span class="role-tag ' + c.roleTone + '">' + c.roleLabel + '</span></div>' +
+        '</div>' +
+        '<p class="card-desc">' + c.desc + '</p>' +
+        '<div class="viewport-shell is-loading" style="--vp-w:' + dims.vpW + 'px;--vp-h:' + dims.vpH + 'px;--scale:' + dims.scale + ';--box-w:' + dims.boxW + 'px;--box-h:' + dims.boxH + 'px">' +
+          '<iframe src="' + c.src + '" loading="lazy" tabindex="-1" title="' + c.title + '" onload="this.classList.add(\'loaded\');this.parentElement.classList.remove(\'is-loading\')"></iframe>' +
+          '<button type="button" class="click-veil" data-open-modal="' + globalIdx + '" aria-label="' + c.title + ' 라이브 미리보기 열기">' +
+            '<span class="veil-pill">클릭하여 라이브 조작</span>' +
+          '</button>' +
+        '</div>' +
+        '<div class="card-foot">' +
+          '<span>' + c.file + '</span>' +
+          '<a href="' + c.standalone + '" target="_blank" rel="noopener">새 탭 ↗</a>' +
+        '</div>' +
+      '</article>';
+    });
+
+    html += '</div></section>';
+  }
+
+  countEl.textContent = flatVisible.length + "장";
+  lanesEl.innerHTML = html || '<div class="empty-filter">선택한 역할 필터에 해당하는 화면이 없습니다.</div>';
+}
+
+function updateModalContent() {
+  const c = flatVisible[modalIndex];
+  if (!c) return;
+  mRoute.textContent = c.route;
+  mTitle.textContent = c.title;
+  mRole.textContent = c.roleLabel;
+  mRole.className = "role-tag " + c.roleTone;
+  mOpenTab.href = c.standalone;
+  mFrameWrap.className = "live-frame-wrap " + modalDevice;
+  mDeviceBtn.textContent = modalDevice === "mobile" ? "데스크톱 보기" : "모바일 보기";
+  mIframe.src = c.src;
+}
+
+function openModal(idx) {
+  modalIndex = idx;
+  modalDevice = deviceMode;
+  updateModalContent();
+  if (!modal.open) modal.showModal();
+}
+
+document.getElementById("role-filters").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-filter]");
+  if (!b) return;
+  activeFilter = b.dataset.filter;
+  document.querySelectorAll("#role-filters button").forEach(x => x.classList.toggle("active", x === b));
+  renderBoard();
+});
+
+document.getElementById("device-toggle").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-device]");
+  if (!b) return;
+  deviceMode = b.dataset.device;
+  document.querySelectorAll("#device-toggle button").forEach(x => x.classList.toggle("active", x === b));
+  renderBoard();
+});
+
+document.getElementById("zoom-toggle").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-zoom]");
+  if (!b) return;
+  zoomFactor = Number(b.dataset.zoom);
+  document.querySelectorAll("#zoom-toggle button").forEach(x => x.classList.toggle("active", x === b));
+  renderBoard();
+});
+
+lanesEl.addEventListener("click", ev => {
+  const btn = ev.target.closest("[data-open-modal]");
+  if (!btn) return;
+  openModal(Number(btn.dataset.openModal));
+});
+
+document.getElementById("m-close").addEventListener("click", () => { modal.close(); mIframe.src = "about:blank"; });
+document.getElementById("m-device").addEventListener("click", () => {
+  modalDevice = modalDevice === "mobile" ? "desktop" : "mobile";
+  mFrameWrap.className = "live-frame-wrap " + modalDevice;
+  mDeviceBtn.textContent = modalDevice === "mobile" ? "데스크톱 보기" : "모바일 보기";
+});
+document.getElementById("m-prev").addEventListener("click", () => {
+  modalIndex = (modalIndex - 1 + flatVisible.length) % flatVisible.length;
+  updateModalContent();
+});
+document.getElementById("m-next").addEventListener("click", () => {
+  modalIndex = (modalIndex + 1) % flatVisible.length;
+  updateModalContent();
+});
+modal.addEventListener("click", ev => { if (ev.target === modal) { modal.close(); mIframe.src = "about:blank"; } });
+document.addEventListener("keydown", ev => {
+  if (!modal.open) return;
+  if (ev.key === "ArrowLeft") { modalIndex = (modalIndex - 1 + flatVisible.length) % flatVisible.length; updateModalContent(); }
+  if (ev.key === "ArrowRight") { modalIndex = (modalIndex + 1) % flatVisible.length; updateModalContent(); }
+});
+
+renderBoard();
+</script>
+</body>
+</html>

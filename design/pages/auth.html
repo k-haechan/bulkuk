@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<title>벌컥 · 계정 연결 (/auth)</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>
+"use strict";
+let inviteCandidate = null;
+
+BKShell.mount({
+  route: "/auth",
+  title: "계정 연결",
+  defaultRole: "crew",
+  authShell: true,
+  renderMain() {
+    const { ASSETS, btn } = BKShell;
+    return '<div class="authwrap"><div class="authpic"></div><section>' +
+      '<div class="auth-top-mob"><div class="authpic"></div><div>' +
+      '<img class="auth-logo" src="' + ASSETS.logoStacked + '" alt="BULKUK 벌컥">' +
+      '<h1>송리단길 벌컥<br>시작하기</h1>' +
+      '<p class="hint">6자리 초대 코드로 1분 안에 매장 계정을 연결해요.</p>' +
+      '</div></div>' +
+      '<img class="auth-logo" src="' + ASSETS.logoStacked + '" alt="BULKUK 벌컥">' +
+      '<div class="auth-desk-head"><h1>송리단길 벌컥 시작하기</h1>' +
+      '<p class="hint">사장님께 받은 6자리 초대 코드로 1분 안에 매장 계정을 연결할 수 있어요.</p></div>' +
+      btn("카카오로 3초 시작하기", "kakao", "btn kakao wide", "login") +
+      '<small class="muted">프로토타입 체험 · 기본 초대 코드 246810 (이서윤 크루)</small>' +
+      '</section></div>';
+  },
+  onAction(act, _id, _extra, ctx) {
+    if (act === "kakao") {
+      ctx.show("6자리 초대 코드 입력",
+        '<form data-form="connect">' +
+        '<label class="field">사장님께 받은 6자리 초대 코드<input name="code" inputmode="numeric" minlength="6" maxlength="6" required autocomplete="off" placeholder="246810" value="246810"></label>' +
+        '<p class="hint">체험 코드 <b>246810</b> 입력 시 이서윤 크루 본인 확인 단계로 이동합니다.</p>' +
+        '<button class="btn amber wide" type="submit">초대 코드 확인</button></form>');
+    }
+    if (act === "link-account") {
+      const v = ctx.st.invites[inviteCandidate];
+      const p = v && BK.member(ctx.st, v.emp);
+      if (!p) return;
+      p.linked = true;
+      inviteCandidate = null;
+      ctx.st.active = p.id;
+      ctx.persist(p.name + " 계정 연결 완료!");
+      ctx.go("/");
+    }
+  },
+  onSubmit(kind, fd, _form, ctx) {
+    if (kind !== "connect") return;
+    const code = String(fd.get("code") || "").trim();
+    const v = ctx.st.invites[code];
+    const p = v && BK.member(ctx.st, v.emp);
+    if (!p) return ctx.notify("만료되었거나 유효하지 않은 6자리 초대 코드예요.");
+    inviteCandidate = code;
+    ctx.show("본인 정보가 맞나요?",
+      '<div class="attperson">' + BKShell.avatar(p) + '<div><strong>' + BK.e(p.name) + ' · ' + BK.roles[p.role] + '</strong><small>송리단길 벌컥 · 사전 등록된 직원</small></div></div>' +
+      BKShell.btn("내 정보 맞아요 · 시작하기", "link-account", "btn amber wide", "check"));
+  }
+});
+</script>
+</body>
+</html>

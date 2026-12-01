@@ -1,0 +1,478 @@
+"use strict";
+
+/* ==========================================================================
+   벌컥 (Bulkuk) M1 — Shared Responsive Shell, Icons, UI Primitives & Sheets
+   Links directly to sibling design/pages/*.html and ../../frontend/public/*
+   ========================================================================== */
+
+window.BKShell = (() => {
+  const { e } = BK;
+
+  const ASSETS = {
+    logoStacked: "../../frontend/public/brand/bulkuk-logo-stacked-duotone.svg",
+    wordmarkEn: "../../frontend/public/brand/bulkuk-wordmark-en-white.svg",
+    wordmarkKo: "../../frontend/public/brand/bulkuk-wordmark-ko-amber.svg",
+    menuGlass: "../../frontend/public/images/menu-glass.webp"
+  };
+
+  const PAGE_MAP = {
+    "/": "home.html",
+    "/operations": "operations.html",
+    "/operations/close": "operations-close.html",
+    "/shifts": "shifts.html",
+    "/payroll": "payroll.html",
+    "/admin": "admin.html",
+    "/support": "support.html",
+    "/auth": "auth.html",
+    "/auth/inactive": "auth-inactive.html"
+  };
+
+  const TITLES = {
+    "/": "운영 홈",
+    "/operations": "오픈·마감",
+    "/operations/close": "일일 마감",
+    "/shifts": "근무표",
+    "/payroll": "내 급여",
+    "/admin": "매장 관리",
+    "/support": "개발자 문의",
+    "/auth": "계정 연결",
+    "/auth/inactive": "접근 제한 안내"
+  };
+
+  const ART = {
+    home: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    ops: '<path d="M3 10h18L19 4H5l-2 6Zm1 0v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9M8 20v-6h5v6M3 10a3 3 0 0 0 5 2 3 3 0 0 0 4 0 3 3 0 0 0 4 0 3 3 0 0 0 5-2"/>',
+    shifts: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h2m4 0h2m-8 3h2"/>',
+    payroll: '<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a3 3 0 0 0 0 6h6"/><circle cx="16" cy="13" r=".7"/>',
+    admin: '<path d="M3 6h7m5 0h6M3 12h2m6 0h10M3 18h10m5 0h3"/><circle cx="12.5" cy="6" r="2.5"/><circle cx="8" cy="12" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/>',
+    support: '<path d="M21 12a9 9 0 1 1-3.2-6.9L21 4v8Z"/><path d="M9.5 10.5a2.5 2.5 0 0 1 4.8.8c0 1.4-2.3 1.7-2.3 3.2"/><path d="M12 17.5h.01"/>',
+    bell: '<path d="M4 17h16c-2-2-2-4-2-7a6 6 0 0 0-12 0c0 3 0 5-2 7Zm6 3a2 2 0 0 0 4 0"/>',
+    people: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a6.5 6.5 0 0 1 13 0v2m2-15a3.5 3.5 0 0 1 0 7m2 2a5 5 0 0 1 3 5"/>',
+    checkUser: '<circle cx="8.5" cy="8" r="3.5"/><path d="M2 20v-2a6.5 6.5 0 0 1 11-4.5m2 2 2.4 2.4L22 13"/>',
+    alert: '<path d="m10.5 4-8 14a1.5 1.5 0 0 0 1.3 2.3h16.4a1.5 1.5 0 0 0 1.3-2.3l-8-14a1.7 1.7 0 0 0-3 0Z"/><path d="M12 9v4m0 3h.01"/>',
+    requests: '<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-5"/>',
+    pin: '<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2"/>',
+    gps: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
+    note: '<path d="M5 3h11l4 4v14H5zM15 3v5h5M8 12h8m-8 4h6"/>',
+    chevron: '<path d="m9 5 7 7-7 7"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+    left: '<path d="m14 5-7 7 7 7"/>',
+    switch: '<path d="M4 8h15l-4-4m5 12H5l4 4"/>',
+    close: '<path d="m5 5 14 14M19 5 5 19"/>',
+    check: '<path d="m4 12 5 5L20 6"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+    edit: '<path d="m14 6 4 4m-14 9 1-5L16 3l5 5L10 19z"/>',
+    plus: '<path d="M12 4v16M4 12h16"/>',
+    lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+    copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V4H4v12h4"/>',
+    moon: '<path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    login: '<path d="M13 4h7v16h-7M3 12h12m-5-5 5 5-5 5"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+    camera: '<path d="M4 7h3l2-2h6l2 2h3a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/>'
+  };
+
+  function ic(name, size = 19) {
+    return '<svg aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' + (ART[name] || "") + "</svg>";
+  }
+  function pill(txt, tone = "neutral", dot = false) {
+    return '<span class="pill ' + tone + '">' + (dot ? "<i></i>" : "") + e(txt) + "</span>";
+  }
+  function avatar(p) {
+    return '<span class="avatar ' + e(p?.tone || "ochre") + '">' + e((p?.name || "직원").slice(-2)) + "</span>";
+  }
+  function btn(label, action, cls = "btn", icon = "", disabled = false) {
+    return '<button type="button" class="' + cls + '" data-act="' + e(action) + '" ' + (disabled ? "disabled" : "") + ">" + (icon ? ic(icon, 16) : "") + e(label) + "</button>";
+  }
+  function inputText(label, field, opts = "") {
+    return '<label class="field">' + e(label) + '<input name="' + field + '" ' + opts + "></label>";
+  }
+  function heading(title, sub, controls = "") {
+    return '<div class="pagehead"><div><h1>' + title + "</h1><p>" + sub + "</p></div>" + controls + "</div>";
+  }
+  function panel(title, body, extra = "", klass = "") {
+    return '<section class="panel ' + klass + '"><header class="sectionhead"><h2>' + title + "</h2>" + extra + "</header>" + body + "</section>";
+  }
+  function empty(txt) {
+    return '<p class="empty">' + e(txt) + "</p>";
+  }
+  function tabsBar(values, current, prefix) {
+    return '<div class="segments">' + values.map(([id, label]) =>
+      '<button type="button" data-act="' + prefix + ":" + id + '" class="' + (current === id ? "selected" : "") + '">' + e(label) + "</button>"
+    ).join("") + "</div>";
+  }
+  function empName(st, id) { return BK.member(st, id)?.name || "직원"; }
+  function dateLabel(d) { return BK.fmt(d, { month: "long", day: "numeric", weekday: "short" }); }
+
+  function attStatus(st, r) {
+    if (r.absent) return pill("미근무", "neutral");
+    if (r.flag || (r.cin != null && r.cout == null && st.records[st.day]?.closed != null)) return pill("퇴근 미체크", "rose");
+    if (r.cout != null) return pill(r.fixes.length ? "퇴근·보정됨" : "퇴근 완료", r.fixes.length ? "gold" : "neutral", true);
+    if (r.cin != null) return pill("근무 중", "green", true);
+    return pill("출근 예정", "neutral", true);
+  }
+
+  function staffList(st, rows) {
+    if (!rows.length) return empty("이 영업일에 배정된 근무 일정이 없어요.");
+    return "<div>" + rows.map(r => {
+      const p = BK.member(st, r.emp);
+      return '<div class="staffrow">' + avatar(p) +
+        '<div class="staffname"><strong>' + e(p.name) + "</strong> <small>" + BK.roles[p.role] + (r.open ? " · 오픈" : "") + "</small></div>" +
+        '<span class="range">' + BK.time(r.start) + " – " + BK.time(r.end) + "</span>" +
+        '<span class="statuscol">' + attStatus(st, r) + "</span></div>";
+    }).join("") + "</div>";
+  }
+
+  function noteCard(st) {
+    const prev = BK.lastClosed(st);
+    const author = prev ? e(empName(st, prev.closeBy)) + " " + BK.roles[BK.member(st, prev.closeBy)?.role] : "매장";
+    return '<section class="paper">' +
+      '<img class="note-glass" src="' + ASSETS.menuGlass + '" alt="">' +
+      '<div class="paperbar"><span>' + ic("note", 16) + " 마감 노트 · 전일 인수인계</span></div>" +
+      "<h2>전일 전달사항</h2>" +
+      "<p>" + e(prev?.note || "전일 특이사항이 없습니다.") + "</p>" +
+      "<footer><span>" + ic("user", 14) + " " + author + "</span><time>" + (prev ? BK.fmt(prev.day, { month: "2-digit", day: "2-digit" }) + " 영업일" : "") + "</time></footer>" +
+      "</section>";
+  }
+
+  function hero(st, me) {
+    const r = st.records[st.day];
+    const open = r && r.closed == null;
+    const closed = r && r.closed != null;
+    const isLead = me.role !== "CREW";
+    const ctaLabel = isLead ? "오픈·마감 보기" : (BK.allowedOpen(st, me) && !r ? "매장 오픈하기" : "내 근무표 보기");
+    const ctaAct = isLead || (BK.allowedOpen(st, me) && !r) ? "nav:/operations" : "nav:/shifts";
+    return '<section class="hero"><div class="hero-photo"></div><div class="hero-inner">' +
+      '<div class="hero-meta">' + pill(open ? "영업 중" : closed ? "마감 완료" : "오픈 전", open ? "green" : closed ? "violet" : "neutral", true) +
+      (open ? '<span class="open-time">' + BK.time(r.opened) + " 오픈 · " + e(empName(st, r.openBy)) + "</span>" : "") + "</div>" +
+      "<h2>송리단길 벌컥</h2>" +
+      "<p>" + ic("pin", 15) + " 송파구 백제고분로41길 36 101호</p>" +
+      btn(ctaLabel, ctaAct, "hero-btn", isLead ? "ops" : "shifts") +
+      "</div></section>";
+  }
+
+  function metric(icon, accent, title, num, unit, action) {
+    return '<button type="button" class="metric" data-act="' + action + '">' +
+      '<span class="metric-ico ' + accent + '">' + ic(icon, 20) + "</span>" +
+      '<span class="metric-title">' + title + "</span>" +
+      '<span class="metric-value">' + num + "<small>" + unit + "</small></span></button>";
+  }
+
+  function openBlock(st, me, ack) {
+    const pending = BK.activeRecord(st);
+    const isLead = me.role !== "CREW";
+    if (pending && pending.day !== st.day) {
+      return '<div class="warning danger-box">' + ic("alert", 20) + "<div><strong>" + dateLabel(pending.day) + " 마감이 완료되지 않았습니다.</strong><p>전일 마감을 먼저 완료해야 새 영업일을 오픈할 수 있어요.</p>" +
+        (isLead ? btn("관리자 마감 바로가기", "nav:/operations/close", "btn secondary small") : '<small class="muted">매니저 또는 사장님께 마감을 요청해 주세요.</small>') + "</div></div>";
+    }
+    const own = BK.shifts(st, st.day).find(x => x.emp === me.id);
+    const needClockIn = me.role !== "OWNER" && !own?.cin;
+    return '<div class="openbox"><label class="checkline"><input type="checkbox" data-change="ack" ' + (ack ? "checked" : "") + "> 전일 전달사항 확인 완료</label>" +
+      (needClockIn
+        ? btn("출근 체크 먼저 하기", "attendance", "btn secondary", "gps")
+        : btn("매장 오픈 시작하기", "open-store", "btn amber", "sun", !ack || !BK.allowedOpen(st, me))) +
+      "</div>";
+  }
+
+  function monthSelect(st, period) {
+    const months = BK.relevantMonths(st);
+    return '<label class="monthsel">' + ic("shifts", 16) + '<select data-change="month" aria-label="조회 월">' +
+      months.map(m => '<option value="' + m + '" ' + (m === period ? "selected" : "") + ">" + m.replace("-", "년 ") + "월" + (st.snapshots[m] ? " · 확정" : "") + "</option>").join("") +
+      "</select></label>";
+  }
+
+  function buildHref(routePath, extraQuery = "", isEmbed = false) {
+    const file = PAGE_MAP[routePath] || "home.html";
+    const sp = new URLSearchParams(extraQuery);
+    if (isEmbed) sp.set("embed", "1");
+    const qs = sp.toString();
+    return qs ? file + "?" + qs : file;
+  }
+
+  function mount(config) {
+    const root = document.querySelector("#app");
+    const dialog = document.querySelector("#sheet");
+    const { st, q, isolated } = BK.initState({
+      defaultRole: config.defaultRole,
+      requireRoles: config.requireRoles,
+      ensureOpenRecord: config.ensureOpenRecord
+    });
+
+    let geo = null, geoToken = 0, toastTimer = null;
+
+    const ctx = {
+      st, q, isolated,
+      me: () => BK.member(st, st.active),
+      isLead: () => ctx.me().role !== "CREW",
+      isOwner: () => ctx.me().role === "OWNER",
+      dayRows: () => BK.shifts(st, st.day),
+      record: () => st.records[st.day],
+      waiting: () => st.requests.filter(r => r.status === "pending"),
+      empName: id => empName(st, id),
+      dateLabel,
+      notify(msg) {
+        clearTimeout(toastTimer);
+        const t = document.querySelector("#toast");
+        if (dialog.open) dialog.appendChild(t); else document.body.appendChild(t);
+        t.textContent = msg;
+        t.classList.add("show");
+        toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+      },
+      persist(msg) {
+        BK.save(st, isolated);
+        if (msg) ctx.notify(msg);
+      },
+      show(title, body) {
+        const t = document.querySelector("#toast");
+        if (dialog.querySelector("#toast")) document.body.appendChild(t);
+        dialog.innerHTML = '<div class="sheethead"><h2>' + e(title) + '</h2><button type="button" class="iconbtn" aria-label="닫기" data-act="dismiss">' + ic("close") + '</button></div><div class="sheetbody">' + body + "</div>";
+        if (!dialog.open) dialog.showModal();
+      },
+      closeSheet() {
+        if (dialog.open) dialog.close();
+        geoToken++;
+      },
+      go(routePath, extraQuery = "") {
+        ctx.closeSheet();
+        if (routePath === config.route && !extraQuery) {
+          render();
+          return;
+        }
+        const sp = new URLSearchParams(extraQuery);
+        if (isolated && q.role) sp.set("role", q.role);
+        location.href = buildHref(routePath, sp.toString(), q.embed);
+      },
+      render,
+      repaint() { ctx.closeSheet(); render(); },
+      openAttendance: attendanceSheet
+    };
+
+    function navItems() {
+      return [
+        ["/", "home", "홈"],
+        ...(ctx.isLead() ? [["/operations", "ops", "오픈·마감"]] : []),
+        ["/shifts", "shifts", "근무표"],
+        ctx.isOwner() ? ["/admin", "admin", "관리"] : ["/payroll", "payroll", "내 급여"]
+      ];
+    }
+
+    function navBase(r) { return r.startsWith("/operations") ? "/operations" : r; }
+
+    function navHtml(mobile = false) {
+      const cur = navBase(config.route);
+      const roleQs = isolated && q.role ? "role=" + encodeURIComponent(q.role) : "";
+      return navItems().map(([url, icon, title]) =>
+        '<a href="' + buildHref(url, roleQs, q.embed) + '" class="navitem ' + (url === cur ? "active" : "") + '" ' + (url === cur ? 'aria-current="page"' : "") + ">" +
+        ic(icon, mobile ? 20 : 18) + "<span>" + title + "</span>" +
+        (url === "/shifts" && ctx.isLead() && ctx.waiting().length && !mobile ? '<b class="navnum">' + ctx.waiting().length + "</b>" : "") +
+        "</a>"
+      ).join("");
+    }
+
+    function shellHtml() {
+      const p = ctx.me();
+      const routeTitle = config.title || TITLES[config.route] || "운영 홈";
+      const homeHref = buildHref("/", isolated && q.role ? "role=" + encodeURIComponent(q.role) : "", q.embed);
+      if (config.authShell) {
+        return '<div class="content" style="margin-left:0">' +
+          '<header class="top">' +
+          '<a href="' + homeHref + '" class="topbrand" style="display:flex" aria-label="벌컥 홈"><img class="brand-ko" src="' + ASSETS.wordmarkKo + '" alt="벌컥"><img class="brand-en" src="' + ASSETS.wordmarkEn + '" alt="BULKUK"></a>' +
+          '<div class="topright">' +
+          btn("역할·화면 체험", "role", "btn secondary small", "switch") +
+          '</div></header><main id="main" tabindex="-1" style="padding-bottom:36px"></main></div>';
+      }
+      return '<aside class="sidebar">' +
+        '<a href="' + homeHref + '" class="brand"><img class="brand-wordmark" src="' + ASSETS.wordmarkEn + '" alt="BULKUK"><span class="brand-sub"><img src="' + ASSETS.wordmarkKo + '" alt="벌컥"><span>송리단길 매장 운영</span></span></a>' +
+        '<div class="side-rule"></div>' +
+        '<nav aria-label="주 메뉴">' + navHtml(false) + "</nav>" +
+        '<div class="sidefoot"><span class="demo-dot"></span> M1 디자인' + btn("역할 전환", "role", "switch-btn", "switch") + "</div>" +
+        "</aside>" +
+        '<div class="content"><header class="top">' +
+        '<a href="' + homeHref + '" class="topbrand" aria-label="벌컥 홈"><img class="brand-ko" src="' + ASSETS.wordmarkKo + '" alt="벌컥"><img class="brand-en" src="' + ASSETS.wordmarkEn + '" alt="BULKUK"></a>' +
+        '<div class="crumb">' + ic("ops", 16) + " 송리단길 벌컥 <b>/</b> <strong>" + e(routeTitle) + "</strong></div>" +
+        '<div class="topright">' +
+        '<button type="button" class="iconbtn ' + (config.route === "/support" ? "active-ico" : "") + '" data-act="nav:/support" aria-label="개발자 문의">' + ic("support", 18) + '<span class="ico-label">문의</span></button>' +
+        '<button type="button" class="iconbtn bell" data-act="notifications" aria-label="알림">' + ic("bell", 18) + (ctx.waiting().length && ctx.isLead() ? "<i></i>" : "") + "</button>" +
+        '<span class="vline"></span>' +
+        '<button type="button" class="person" data-act="role" aria-label="역할 전환">' + avatar(p) + "<span>" + e(p.name) + " <small>" + BK.roles[p.role] + "</small></span>" + ic("down", 14) + "</button>" +
+        '</div></header><main id="main" tabindex="-1"></main></div>' +
+        '<nav class="bottom" aria-label="하단 메뉴">' + navHtml(true) + "</nav>";
+    }
+
+    function roleSheet() {
+      ctx.show("프로토타입 역할 & 화면 체험",
+        '<p class="hint">역할을 바꾸면 하단 탭·권한·노출 화면이 M1 RBAC 그대로 전환됩니다.</p>' +
+        ["d", "s", "o"].map(id => {
+          const p = BK.member(st, id);
+          return '<button type="button" class="pick" data-act="switch:' + id + '">' + avatar(p) +
+            "<span><strong>" + e(p.name) + "</strong><small>" + BK.roles[p.role] + (id === "s" ? " · 오늘 오픈 담당" : "") + "</small></span>" +
+            (ctx.me().id === id ? ic("check") : ic("chevron", 16)) + "</button>";
+        }).join("") +
+        '<div class="divider"></div>' +
+        btn("카카오 · 6자리 초대 코드 온보딩 (/auth)", "nav:/auth", "btn secondary wide", "login") +
+        btn("퇴사자 접근 차단 화면 (/auth/inactive)", "nav:/auth/inactive", "btn secondary wide", "ban") +
+        btn("데모 데이터 초기화", "reset-demo", "textbtn center"));
+    }
+
+    function noticeSheet() {
+      let content = "";
+      if (ctx.isLead() && ctx.waiting().length) {
+        content += '<button type="button" class="pick" data-act="requests">' + ic("requests") + "<span><strong>대타·근무 변경 결재 " + ctx.waiting().length + "건</strong><small>요청 내용을 확인하고 승인·반려해 주세요.</small></span>" + ic("chevron", 16) + "</button>";
+      }
+      content += st.events.map(a => '<p class="log">' + e(a.text) + "</p>").join("");
+      ctx.show("실시간 운영 알림", content || empty("새 알림이 없습니다."));
+    }
+
+    function attendanceSheet(reset = true) {
+      if (reset) { geo = null; geoToken++; }
+      const shift = ctx.dayRows().find(r => r.emp === ctx.me().id);
+      const closed = ctx.record()?.closed != null;
+      const done = shift?.cout != null;
+      const active = shift?.cin != null;
+      const ok = geo?.ok && geo.until > Date.now();
+      const isBad = geo && !geo.ok && geo.bad;
+      ctx.show("GPS 출퇴근 체크",
+        '<div class="attperson">' + avatar(ctx.me()) + "<div><strong>" + e(ctx.me().name) + "</strong><small>" + dateLabel(st.day) + " · " + (shift ? BK.longTime(shift.start) + " – " + BK.longTime(shift.end) : "예정 근무 일정 없음") + "</small></div></div>" +
+        '<div class="locbox ' + (isBad ? "bad" : "") + '">' + ic("gps", 22) + "<div><strong>" + (geo ? e(geo.title) : "매장 GPS 반경 확인") + "</strong><p>" + (geo ? e(geo.message) : "송리단길 벌컥 반경 " + st.config.radius + "m 이내에서 서버 시각으로 기록됩니다.") + "</p></div></div>" +
+        (done ? '<p class="hint">출근 ' + BK.longTime(shift.cin) + " · 퇴근 " + BK.longTime(shift.cout) + "</p>" : "") +
+        (closed || done
+          ? '<p class="hint">' + (closed ? "이 영업일의 마감이 완료됐어요." : "오늘의 출퇴근 체크가 모두 완료됐어요.") + "</p>"
+          : btn(geo ? "위치 다시 측정하기" : "현재 위치 측정", "measure", "btn secondary wide", "gps") +
+            btn(active ? "퇴근 체크하기" : "출근 체크하기", "punch", "btn amber wide", "check", !ok) +
+            '<div class="twocol" style="margin-top:8px">' +
+            btn("데모: 반경 이내 (14m)", "demo-gps-ok", "btn secondary small") +
+            btn("데모: 반경 초과 (78m)", "demo-gps-fail", "btn danger small") +
+            "</div>"));
+    }
+
+    function render() {
+      document.title = "벌컥 · " + (config.title || TITLES[config.route] || "운영 홈");
+      root.innerHTML = shellHtml();
+      root.querySelector("main").innerHTML = config.renderMain(ctx);
+    }
+
+    document.addEventListener("click", ev => {
+      const t = ev.target.closest("[data-act]");
+      if (!t || t.disabled) return;
+      const parts = t.dataset.act.split(":");
+      const act = parts[0], id = parts[1], extra = parts[2];
+
+      if (act === "nav") return ctx.go(parts.slice(1).join(":"));
+      if (act === "role") return roleSheet();
+      if (act === "switch") {
+        st.active = id;
+        const p = BK.member(st, id);
+        if (isolated) {
+          q.role = p.role.toLowerCase();
+          geo = null;
+          ctx.closeSheet();
+          if (config.requireRoles && !config.requireRoles.includes(p.role)) {
+            return ctx.go("/");
+          }
+          return render();
+        }
+        ctx.persist();
+        return ctx.go("/");
+      }
+      if (act === "reset-demo") {
+        const fresh = BK.seed();
+        Object.keys(st).forEach(k => delete st[k]);
+        Object.assign(st, fresh);
+        ctx.persist("데모 데이터를 초기화했어요.");
+        return ctx.repaint();
+      }
+      if (act === "dismiss") return ctx.closeSheet();
+      if (act === "notifications") return noticeSheet();
+      if (act === "attendance") return attendanceSheet(true);
+      if (act === "attendance-list") return ctx.show("오늘의 출근 현황", staffList(st, ctx.dayRows()));
+      if (act === "issues") {
+        return ctx.show("확인이 필요한 근태",
+          staffList(st, ctx.dayRows().filter(r => r.flag || (!r.absent && r.cin == null))) +
+          (ctx.isLead() && BK.activeRecord(st) ? btn("일일 마감에서 확인·보정하기", "nav:/operations/close", "btn amber wide", "edit") : ""));
+      }
+      if (act === "requests") return ctx.go("/shifts", "tab=requests");
+      if (act === "schedule-today") return ctx.go("/shifts", "tab=schedule");
+      if (act === "measure") {
+        const token = ++geoToken;
+        if (!navigator.geolocation) {
+          geo = { ok: false, bad: true, title: "GPS 사용 불가", message: "하단 데모 위치 버튼으로 체험해 보세요." };
+          return attendanceSheet(false);
+        }
+        geo = { ok: false, title: "고정밀 GPS 측정 중…", message: "enableHighAccuracy 모드로 매장 거리를 계산하고 있어요." };
+        attendanceSheet(false);
+        navigator.geolocation.getCurrentPosition(pos => {
+          if (token !== geoToken) return;
+          const d = BK.geoDistance(pos.coords.latitude, pos.coords.longitude, st.config.lat, st.config.lon);
+          const ok = d <= st.config.radius;
+          geo = {
+            ok, bad: !ok, until: Date.now() + 60000,
+            title: ok ? "매장 반경 이내 (" + Math.round(d) + "m)" : "허용 반경 초과 (" + Math.round(d) + "m)",
+            message: "현재 위치 " + Math.round(d) + "m · 허용 반경 " + st.config.radius + "m"
+          };
+          attendanceSheet(false);
+        }, () => {
+          geo = { ok: false, bad: true, title: "위치를 가져올 수 없어요", message: "하단 데모 버튼(14m / 78m)으로 바로 체험할 수 있어요." };
+          attendanceSheet(false);
+        }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
+        return;
+      }
+      if (act === "demo-gps-ok") {
+        geo = { ok: true, demo: true, until: Date.now() + 60000, title: "매장 반경 이내 · 14m", message: "현재 위치 14m · 허용 반경 " + st.config.radius + "m (서버 검증 통과)" };
+        return attendanceSheet(false);
+      }
+      if (act === "demo-gps-fail") {
+        geo = { ok: false, bad: true, until: 0, title: "허용 반경 초과 · 78m", message: "현재 위치 78m · 허용 반경 " + st.config.radius + "m · 매장 안에서 다시 측정해 주세요." };
+        return attendanceSheet(false);
+      }
+      if (act === "punch") {
+        if (!geo?.ok) return;
+        let r = ctx.dayRows().find(x => x.emp === ctx.me().id);
+        const nowM = BK.clock();
+        if (!r) {
+          r = { id: BK.uid(), day: st.day, emp: ctx.me().id, start: nowM, end: nowM + 300, open: false, cin: null, cout: null, absent: false, flag: false, fixes: [] };
+          st.shifts.push(r);
+        }
+        if (r.cin == null) {
+          r.cin = geo.demo ? r.start : nowM;
+          st.events.unshift({ text: ctx.me().name + " · 출근 체크 완료 (14m, #출퇴근-근무표)", at: st.day });
+          ctx.persist("출근 체크를 완료했어요.");
+        } else {
+          r.cout = geo.demo ? Math.max(r.cin + 60, r.end) : Math.max(r.cin + 1, nowM);
+          r.flag = false;
+          st.events.unshift({ text: ctx.me().name + " · 퇴근 체크 완료 (#출퇴근-근무표)", at: st.day });
+          ctx.persist("퇴근 체크를 완료했어요.");
+        }
+        return ctx.repaint();
+      }
+      if (config.onAction) config.onAction(act, id, extra, ctx);
+    });
+
+    document.addEventListener("change", ev => {
+      if (config.onChange) config.onChange(ev.target, ctx);
+    });
+
+    document.addEventListener("input", ev => {
+      if (config.onInput) config.onInput(ev.target, ctx);
+    });
+
+    document.addEventListener("submit", ev => {
+      const form = ev.target;
+      if (!form.matches("[data-form]")) return;
+      ev.preventDefault();
+      if (config.onSubmit) config.onSubmit(form.dataset.form, new FormData(form), form, ctx);
+    });
+
+    dialog.addEventListener("click", ev => {
+      if (ev.target === dialog) ctx.closeSheet();
+    });
+
+    render();
+    return ctx;
+  }
+
+  return {
+    ASSETS, PAGE_MAP, TITLES, ic, pill, avatar, btn, inputText, heading, panel,
+    empty, tabsBar, empName, dateLabel, attStatus, staffList, noteCard, hero,
+    metric, openBlock, monthSelect, buildHref, mount
+  };
+})();

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<title>벌컥 · 개발자 문의 (/support)</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>
+"use strict";
+const initParams = BK.params();
+let supportView = initParams.tab === "list" ? "list" : "new";
+let shotPreview = null;
+
+function resolveInqSheet(ctx, id) {
+  if (!ctx.isOwner()) return;
+  ctx.show("문의 해결 완료 및 답변 메모",
+    '<form data-form="inq-resolve" data-id="' + BK.e(id) + '">' +
+    '<label class="field">직원에게 보일 답변 메모<textarea name="note" required rows="3" placeholder="예: GPS 허용 반경을 45m로 조정하고 수정 배포했습니다."></textarea></label>' +
+    '<button class="btn amber wide" type="submit">해결됨(RESOLVED) 저장</button></form>');
+}
+
+BKShell.mount({
+  route: "/support",
+  title: "개발자 문의",
+  defaultRole: "manager",
+  renderMain(ctx) {
+    const { heading, tabsBar, panel, inputText, pill, btn, empty } = BKShell;
+    const { e } = BK;
+    const myList = ctx.st.inquiries.filter(q => ctx.isOwner() || q.reporter === ctx.me().id);
+    const openCnt = myList.filter(q => q.status !== "RESOLVED").length;
+
+    const newForm = panel("개발자에게 문의하기",
+      '<p class="hint">현장 사용 중 불편한 점이나 장애를 남겨주시면 #개발자-문의 채널로 즉시 전달됩니다. (급여·연락처 등 민감정보는 전송되지 않습니다)</p>' +
+      '<form data-form="support">' +
+      '<label class="field">문의 유형</label>' +
+      '<div class="chips">' + Object.entries(BK.inquiryCats).map(([k, v], i) =>
+        '<label><input type="radio" name="category" value="' + k + '" ' + (i === 0 ? "checked" : "") + '><span>' + e(v.label) + '</span></label>'
+      ).join("") + '</div>' +
+      inputText("제목", "title", 'required maxlength="80" placeholder="예: 새벽 마감 버튼이 안 눌려요"') +
+      '<label class="field">상세 내용<textarea name="description" required rows="4" maxlength="1000" placeholder="어떤 화면에서 어떤 상황이었는지 편하게 적어 주세요."></textarea></label>' +
+      '<label class="field">스크린샷 첨부 (선택 · 최대 5MB 자동 리사이즈)<input type="file" accept="image/*" data-change="shot"></label>' +
+      (shotPreview ? '<div class="upload-thumb"><img src="' + shotPreview + '" alt="첨부 미리보기"><div><strong>스크린샷 첨부됨</strong><small class="muted">업로드 시 1280px 리사이즈 후 비공개 버킷에 저장됩니다.</small></div></div>' : '') +
+      '<div class="diag-box"><div><strong>자동 첨부 진단 정보 (비식별)</strong>화면 경로: /support</div><div><strong>앱 · 기기 환경</strong>PWA Standalone · vM1.0</div></div>' +
+      '<button class="btn amber wide" type="submit">문의 접수하기</button></form>');
+
+    const historyList = panel(ctx.isOwner() ? "매장 전체 문의 내역" : "내 문의 처리 상태",
+      myList.length ? myList.map(q => {
+        const cat = BK.inquiryCats[q.category] || BK.inquiryCats.BUG;
+        const stInfo = BK.inquiryStatuses[q.status] || BK.inquiryStatuses.OPEN;
+        return '<article class="request">' +
+          '<div class="requesthead"><strong>' + e(q.title) + '</strong><div style="display:flex;gap:6px">' + pill(cat.label, cat.tone) + pill(stInfo.label, stInfo.tone) + '</div></div>' +
+          '<small>' + e(ctx.empName(q.reporter)) + ' (' + BK.roles[BK.member(ctx.st, q.reporter)?.role] + ') · ' + e(q.createdAt) + (q.hasShot ? ' · 스크린샷 첨부' : '') + '</small>' +
+          '<p>' + e(q.description) + '</p>' +
+          (q.resolutionNote ? '<div class="res-note"><small>처리 답변 메모</small>' + e(q.resolutionNote) + '</div>' : '') +
+          (ctx.isOwner() ? '<div class="actions">' +
+            (q.status !== "IN_PROGRESS" ? btn("확인 중으로 변경", "inq-status:" + q.id + ":IN_PROGRESS", "btn secondary small") : "") +
+            (q.status !== "RESOLVED" ? btn("해결 완료 처리", "inq-resolve:" + q.id, "btn amber small", "check") : "") +
+            '</div>' : '') +
+          '</article>';
+      }).join("") : empty("아직 등록된 문의가 없습니다."));
+
+    return heading("개발자 문의", "현장 버그 신고 · 기능 제안 · 긴급 장애 대응") +
+      tabsBar([["new", "문의 작성"], ["list", (ctx.isOwner() ? "전체 문의 · " : "내 문의 내역 · ") + openCnt + "건 진행 중"]], supportView, "support-view") +
+      '<div class="formwrap">' + (supportView === "new" ? newForm : historyList) + '</div>';
+  },
+  onAction(act, id, extra, ctx) {
+    if (act === "support-view") { supportView = id; ctx.render(); }
+    if (act === "inq-status") {
+      const q = ctx.st.inquiries.find(x => x.id === id);
+      if (q) { q.status = extra; ctx.persist("문의 상태를 변경했어요."); ctx.render(); }
+    }
+    if (act === "inq-resolve") return resolveInqSheet(ctx, id);
+  },
+  onChange(t, ctx) {
+    if (t.dataset.change === "shot" && t.files?.[0]) {
+      const rd = new FileReader();
+      rd.onload = () => { shotPreview = rd.result; ctx.render(); };
+      rd.readAsDataURL(t.files[0]);
+    }
+  },
+  onSubmit(kind, fd, form, ctx) {
+    if (kind === "support") {
+      const cat = fd.get("category");
+      ctx.st.inquiries.unshift({
+        id: BK.uid(),
+        reporter: ctx.me().id,
+        category: cat,
+        title: String(fd.get("title")).trim(),
+        description: String(fd.get("description")).trim(),
+        status: "OPEN",
+        resolutionNote: "",
+        hasShot: !!shotPreview,
+        createdAt: ctx.st.day + " 방금 전"
+      });
+      shotPreview = null;
+      supportView = "list";
+      ctx.persist(cat === "URGENT"
+        ? "긴급 문의 접수! #개발자-문의 채널에 개발자 멘션으로 전송됐어요."
+        : "개발자 문의가 접수되었어요 (#개발자-문의 연동).");
+      ctx.render();
+    }
+    if (kind === "inq-resolve") {
+      const q = ctx.st.inquiries.find(x => x.id === form.dataset.id);
+      if (q) {
+        q.status = "RESOLVED";
+        q.resolutionNote = String(fd.get("note")).trim();
+        ctx.persist("문의 해결 처리 및 답변 메모를 저장했어요.");
+      }
+      ctx.repaint();
+    }
+  }
+});
+</script>
+</body>
+</html>

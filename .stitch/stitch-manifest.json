@@ -3,11 +3,11 @@
   "stitch": {
     "projectId": "16683170439019226481",
     "referenceScreen": {
-      "id": "11590966548243717806",
+      "id": "8792955979289552020",
       "route": "/auth",
-      "title": "v2-06 온보딩 · 카카오 로그인",
+      "title": "v2-06 온보딩 · 카카오 로그인 (비율 보정)",
       "deviceType": "DESKTOP",
-      "extractedAt": "2026-12-01T02:20:35.303Z"
+      "extractedAt": "2026-12-01T02:36:56.917Z"
     },
     "referenceScreens": [
       {
@@ -46,11 +46,11 @@
         "extractedAt": "2026-12-01T02:20:33.865Z"
       },
       {
-        "id": "11590966548243717806",
+        "id": "8792955979289552020",
         "route": "/auth",
-        "title": "v2-06 온보딩 · 카카오 로그인",
+        "title": "v2-06 온보딩 · 카카오 로그인 (비율 보정)",
         "deviceType": "DESKTOP",
-        "extractedAt": "2026-12-01T02:20:35.303Z"
+        "extractedAt": "2026-12-01T02:36:56.917Z"
       }
     ]
   }

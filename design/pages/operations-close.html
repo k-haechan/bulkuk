@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<title>벌컥 · 일일 마감 (/operations/close)</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>
+"use strict";
+let checked = false;
+let noNote = false;
+let viewNote = "";
+
+function fixSheet(ctx, id) {
+  if (!ctx.isLead()) return;
+  const r = ctx.st.shifts.find(x => x.id === id);
+  if (!r) return;
+  const { inputText } = BKShell;
+  ctx.show(ctx.empName(r.emp) + " · 출퇴근 시간 직접 기입",
+    '<p class="hint">' + ctx.dateLabel(r.day) + ' 영업일 · 근무표 예정 ' + BK.longTime(r.start) + ' – ' + BK.longTime(r.end) + ' 자동 프리필</p>' +
+    '<form data-form="fix" data-id="' + BK.e(id) + '">' +
+    '<div class="twocol">' +
+    inputText("실제 출근 시각", "cin", 'type="time" required value="' + BK.time(r.cin ?? r.start) + '"') +
+    inputText("실제 퇴근 시각", "cout", 'type="time" required value="' + BK.time(r.cout ?? r.end) + '"') +
+    '</div>' +
+    '<label class="checkline"><input name="overnight" type="checkbox" ' + ((r.cout ?? r.end) >= 1440 ? 'checked' : '') + '> 자정 경과 (익일 새벽 퇴근)</label>' +
+    '<label class="field">보정 사유 (감사 로그 기록)</label>' +
+    '<div class="chips">' + ["퇴근 체크 미완료", "실내 GPS 오차", "조기 퇴근", "직접 입력"].map((v, i) =>
+      '<label><input type="radio" name="why" value="' + v + '" ' + (i === 0 ? 'checked' : '') + '><span>' + v + '</span></label>'
+    ).join("") + '</div>' +
+    '<button class="btn amber wide" type="submit">보정 저장 (ADJUSTED)</button></form>');
+}
+
+function absentSheet(ctx, id) {
+  if (!ctx.isLead()) return;
+  const r = ctx.st.shifts.find(x => x.id === id);
+  if (!r) return;
+  ctx.show(ctx.empName(r.emp) + " · 미근무(결근/취소) 처리",
+    '<p class="hint">실제 근무하지 않은 예정자를 미근무 처리하면 당월 급여 계산에서 제외되고 마감 차단이 해소됩니다.</p>' +
+    '<form data-form="absent" data-id="' + BK.e(id) + '">' +
+    '<label class="field">미근무 사유</label>' +
+    '<div class="chips">' + ["개인 사정 결근", "휴무·일정 취소", "조기 취소", "대타 교체 미반영"].map((v, i) =>
+      '<label><input type="radio" name="why" value="' + v + '" ' + (i === 0 ? 'checked' : '') + '><span>' + v + '</span></label>'
+    ).join("") + '</div>' +
+    '<button class="btn danger wide" type="submit">미근무 처리 확정</button></form>');
+}
+
+BKShell.mount({
+  route: "/operations/close",
+  title: "일일 마감",
+  defaultRole: "manager",
+  requireRoles: ["MANAGER", "OWNER"],
+  ensureOpenRecord: true,
+  renderMain(ctx) {
+    const { heading, panel, btn, pill, avatar, ic } = BKShell;
+    const { e } = BK;
+    const rec = BK.activeRecord(ctx.st);
+    if (!rec) {
+      return heading("일일 마감", "영업 기록") + panel("마감할 영업일이 없습니다.", btn("오픈·마감으로 돌아가기", "nav:/operations", "btn secondary"));
+    }
+    const rows = [...BK.shifts(ctx.st, rec.day)].sort((a, b) => Number(BK.isUnresolved(b)) - Number(BK.isUnresolved(a)));
+    const unresolved = rows.filter(BK.isUnresolved);
+
+    const listHtml = rows.map(r => {
+      const p = BK.member(ctx.st, r.emp);
+      const missingOut = !r.absent && r.cin != null && r.cout == null;
+      const noShow = !r.absent && r.cin == null;
+      let badge = pill("확인 완료", "green");
+      if (r.absent) badge = pill("미근무 처리됨", "neutral");
+      else if (missingOut) badge = pill("퇴근 미체크", "rose");
+      else if (noShow) badge = pill("미출근 예정자", "gold");
+      else if (r.fixes.length) badge = pill("보정 완료 · ADJUSTED", "gold");
+
+      const sub = r.absent
+        ? "미근무(급여 제외) · 사유: " + e(r.absentReason || "결근/취소")
+        : noShow
+          ? "예정 " + BK.longTime(r.start) + " – " + BK.longTime(r.end) + " · 출근 기록 없음"
+          : BK.longTime(r.cin) + " – " + (r.cout != null ? BK.longTime(r.cout) : "미체크") + " (예정 " + BK.time(r.end) + ")";
+
+      let actionBtns = "";
+      if (missingOut) {
+        actionBtns = btn("퇴근 시간 직접 기입", "fix:" + r.id, "btn amber small", "edit");
+      } else if (noShow) {
+        actionBtns = btn("출·퇴근 직접 기입", "fix:" + r.id, "btn secondary small", "edit") +
+                     btn("미근무(결근/취소) 처리", "absent:" + r.id, "btn danger small", "ban");
+      } else if (r.absent) {
+        actionBtns = btn("미근무 취소", "unabsent:" + r.id, "btn secondary small");
+      } else {
+        actionBtns = btn("시각 수정", "fix:" + r.id, "btn secondary small", "edit");
+      }
+
+      return '<div class="close-row"><div class="close-row-top">' + avatar(p) +
+        '<div><strong>' + e(p.name) + ' <small class="muted" style="font-weight:400">' + BK.roles[p.role] + '</small></strong><small>' + sub + '</small></div>' +
+        badge + '</div><div class="close-actions">' + actionBtns + '</div></div>';
+    }).join("");
+
+    return heading("일일 마감", ctx.dateLabel(rec.day) + " 영업일 · 새벽 마감 통합 귀속", btn("오픈·마감", "nav:/operations", "btn secondary small", "left")) +
+      '<div class="formwrap">' +
+      (unresolved.length
+        ? '<div class="warning danger-box">' + ic("alert", 20) + '<div><strong>미해결 근태 ' + unresolved.length + '건 · 모두 해소해야 마감할 수 있어요.</strong><p>퇴근 미체크는 시각 직접 기입, 미출근 예정자는 시각 기입 또는 미근무 처리를 진행해 주세요.</p></div></div>'
+        : '') +
+      panel("STEP 1 · 금일 출퇴근 현황 확인 및 보정",
+        '<p class="hint">사장님(OWNER)은 시급제 검증 대상에서 자동 제외되며, 모든 보정은 감사 로그로 영구 보관됩니다.</p>' +
+        listHtml +
+        '<label class="checkline"><input type="checkbox" data-change="checked" ' + (checked && !unresolved.length ? 'checked' : '') + ' ' + (unresolved.length ? 'disabled' : '') + '> 금일 출퇴근 이상 없음 확인</label>',
+        pill(unresolved.length ? "미해결 " + unresolved.length + "건" : "STEP 1 완료", unresolved.length ? "rose" : "green")) +
+      panel("STEP 2 · 내일 오픈 전달사항 작성",
+        '<label class="field">오픈 담당자에게 남길 메모<textarea maxlength="1000" id="close-note" rows="4" placeholder="예: 탄산(CO2) 잔량, 냉각기 상태, 익일 오픈 유의사항 등을 남겨 주세요." ' + (noNote ? 'disabled' : '') + '>' + e(viewNote) + '</textarea></label>' +
+        '<label class="checkline"><input type="checkbox" data-change="noNote" ' + (noNote ? 'checked' : '') + '> 전달할 특이사항 없음</label>',
+        pill("STEP 2")) +
+      '<div class="formend">' + btn("일일 마감 완료하기", "finish-close", "btn amber", "check", !checked || !!unresolved.length || (!noNote && !viewNote.trim())) + '</div>' +
+      '</div>';
+  },
+  onAction(act, id, _extra, ctx) {
+    if (act === "fix") return fixSheet(ctx, id);
+    if (act === "absent") return absentSheet(ctx, id);
+    if (act === "unabsent") {
+      const r = ctx.st.shifts.find(x => x.id === id);
+      if (r) {
+        r.absent = false;
+        r.absentReason = "";
+        checked = false;
+        ctx.persist("미근무 처리를 취소했어요.");
+        ctx.render();
+      }
+    }
+    if (act === "finish-close") {
+      const rec = BK.activeRecord(ctx.st);
+      if (!rec) return;
+      rec.closed = Math.max(rec.opened, BK.clock());
+      rec.note = noNote ? "전달할 특이사항 없음" : viewNote.trim();
+      rec.closeBy = ctx.me().id;
+      checked = false;
+      noNote = false;
+      viewNote = "";
+      ctx.st.events.unshift({ text: ctx.dateLabel(rec.day) + " 일일 마감 완료 (#오픈-마감)", at: ctx.st.day });
+      ctx.persist("일일 마감을 완료했어요.");
+      ctx.go("/operations", "state=closed");
+    }
+  },
+  onChange(t, ctx) {
+    if (t.dataset.change === "checked") { checked = t.checked; ctx.render(); }
+    if (t.dataset.change === "noNote") { noNote = t.checked; ctx.render(); }
+  },
+  onInput(t, ctx) {
+    if (t.id === "close-note") {
+      viewNote = t.value;
+      const b = document.querySelector('[data-act="finish-close"]');
+      const rec = BK.activeRecord(ctx.st);
+      if (b) b.disabled = !checked || BK.shifts(ctx.st, rec?.day).some(BK.isUnresolved) || (!noNote && !viewNote.trim());
+    }
+  },
+  onSubmit(kind, fd, form, ctx) {
+    if (kind === "fix") {
+      const r = ctx.st.shifts.find(x => x.id === form.dataset.id);
+      if (!r) return;
+      const sM = BK.mins(fd.get("cin"));
+      const eM = BK.mins(fd.get("cout")) + (fd.has("overnight") ? 1440 : 0);
+      if (eM <= sM) return ctx.notify("퇴근 시각이 출근 시각보다 늦어야 해요.");
+      r.fixes.push({ by: ctx.me().id, why: fd.get("why"), at: new Date().toISOString() });
+      r.cin = sM;
+      r.cout = eM;
+      r.flag = false;
+      r.absent = false;
+      checked = false;
+      ctx.persist("근태 보정(ADJUSTED)을 감사 로그와 함께 저장했어요.");
+      ctx.repaint();
+    }
+    if (kind === "absent") {
+      const r = ctx.st.shifts.find(x => x.id === form.dataset.id);
+      if (!r) return;
+      r.absent = true;
+      r.absentReason = fd.get("why");
+      r.cin = null;
+      r.cout = null;
+      r.flag = false;
+      checked = false;
+      ctx.persist("미근무 처리 완료 (급여 계산 제외).");
+      ctx.repaint();
+    }
+  }
+});
+</script>
+</body>
+</html>

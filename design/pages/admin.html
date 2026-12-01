@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<title>벌컥 · 매장 관리 (/admin)</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>
+"use strict";
+const initParams = BK.params();
+let adminView = ["pay", "staff", "settings"].includes(initParams.tab) ? initParams.tab : "pay";
+let period = BK.today().slice(0, 7);
+
+function employeeSheet(ctx, id) {
+  if (!ctx.isOwner()) return;
+  const { inputText, btn } = BKShell;
+  const { e } = BK;
+  const p = BK.member(ctx.st, id);
+  if (p?.role === "OWNER") return ctx.show("매장 사장님", '<p>' + e(p.name) + ' · 송리단길 벌컥 전체 관리 권한</p>');
+  const inv = Object.entries(ctx.st.invites).find(([, v]) => v.emp === id && !v.demo);
+  ctx.show(p ? "직원 정보 · 초대 · 퇴사 관리" : "신규 직원 사전 등록",
+    '<form data-form="employee" data-id="' + e(id) + '">' +
+    inputText("이름", "name", 'required maxlength="20" value="' + e(p?.name || "") + '"') +
+    '<label class="field">직급<select name="role"><option value="CREW">크루 (CREW)</option><option value="MANAGER" ' + (p?.role === "MANAGER" ? "selected" : "") + '>매니저 (MANAGER)</option></select></label>' +
+    inputText("기본 시급 (원)", "rate", 'type="number" required min="1" max="1000000" value="' + (p?.rate || 12000) + '"') +
+    inputText("급여 기준 메모 (휴게·야간·주휴)", "extra", 'maxlength="120" value="' + e(p?.extra || "") + '" placeholder="예: 휴게 30분 · 주휴수당 적용"') +
+    '<button class="btn amber wide" type="submit">저장하기</button></form>' +
+    (p && !p.linked ? '<div class="divider"></div>' + (inv ? '<p class="code">' + e(inv[0]) + '</p>' + btn("카톡 공유용 복사", "copy-invite:" + inv[0], "btn secondary wide", "copy") : btn("6자리 초대 코드 발급", "invite:" + id, "btn secondary wide", "plus")) : "") +
+    (p ? '<div class="divider"></div>' + (p.active === false ? btn("재직 복구 (접근 허용)", "toggle-active:" + p.id, "btn secondary wide") : btn("퇴사 처리 (앱 접근 즉시 차단)", "toggle-active:" + p.id, "btn danger wide", "ban")) : ""));
+}
+
+BKShell.mount({
+  route: "/admin",
+  title: "매장 관리",
+  defaultRole: "owner",
+  requireRoles: ["OWNER"],
+  renderMain(ctx) {
+    const { heading, tabsBar, panel, btn, pill, avatar, ic, monthSelect } = BKShell;
+    const { e } = BK;
+    const groups = [["pay", "월말 급여 확정"], ["staff", "직원·초대 코드"], ["settings", "매장 GPS 설정"]];
+    let contents = "";
+
+    if (adminView === "pay") {
+      const rows = BK.payrollRows(ctx.st, period);
+      const lock = ctx.st.snapshots[period];
+      contents = panel(lock ? "확정 인건비 스냅샷" : "예상 인건비 정산",
+        '<div class="bigmoney">' + BK.won(rows.reduce((a, r) => a + (r.estimated ?? r.total), 0)) + '</div>' +
+        '<p class="hint">' + (lock ? "확정일 " + lock.at + " · 불변 스냅샷 보관 중" : "예상액은 예정 근무 포함, 확정 시 완료된 근무 기준으로 스냅샷이 고정됩니다.") + '</p>' +
+        rows.map(r => '<div class="pick"><span><strong>' + e(r.name) + '</strong><small>' + BK.hrs(r.minutes) + ' 확정 · 보정 ' + r.fixes + '건</small></span><b>' + BK.won(r.estimated ?? r.total) + '</b></div>').join("") +
+        (lock ? "" : btn(period === ctx.st.day.slice(0, 7) ? "이번 달 급여 확정" : "선택 월 급여 확정", "freeze-review", "btn amber wide", "lock")),
+        monthSelect(ctx.st, period));
+    } else if (adminView === "staff") {
+      contents = panel("직원 · 초대 코드 관리",
+        ctx.st.people.map(p =>
+          '<button type="button" class="pick" data-act="employee:' + e(p.id) + '">' + avatar(p) +
+          '<span><strong>' + e(p.name) + '</strong><small>' + BK.roles[p.role] + ' · ' + (p.role === "OWNER" ? "매장 전체 관리" : BK.won(p.rate) + "/시간") + '</small></span>' +
+          (p.active === false ? pill("퇴사 · 차단", "rose") : (p.linked ? pill("연결됨", "green") : pill("초대 대기", "gold"))) +
+          ic("edit", 16) + '</button>'
+        ).join(""),
+        btn("직원 등록", "employee:new", "btn amber small", "plus"));
+    } else {
+      contents = panel("매장 기준 좌표 및 GPS 허용 반경",
+        '<p class="hint">송파구 백제고분로41길 36 101호 · 송리단길 상가 밀집 지역에 맞춰 30~50m로 정밀 설정합니다.</p>' +
+        '<div class="locbox">' + ic("pin", 22) + '<div><strong>매장 기준 좌표</strong><p>' + ctx.st.config.lat.toFixed(6) + ', ' + ctx.st.config.lon.toFixed(6) + '</p></div></div>' +
+        btn("현재 내 위치로 매장 좌표 설정", "set-coords", "btn secondary wide", "gps") +
+        '<form data-form="radius"><label class="field">GPS 허용 반경 <output id="radius-label">' + ctx.st.config.radius + 'm</output>' +
+        '<input type="range" min="30" max="50" step="1" name="radius" value="' + ctx.st.config.radius + '"></label>' +
+        '<div class="rangescale"><span>30m (정밀)</span><span>기본 40m</span><span>50m (여유)</span></div>' +
+        '<button class="btn amber wide" type="submit">허용 반경 저장</button></form>');
+    }
+
+    return heading("매장 관리", "송리단길 벌컥 · 사장 전용") + tabsBar(groups, adminView, "admin-view") + '<div class="formwrap">' + contents + '</div>';
+  },
+  onAction(act, id, _extra, ctx) {
+    if (act === "admin-view") { adminView = id; ctx.render(); }
+    if (act === "freeze-review") {
+      const sum = BK.payRows(ctx.st, period).reduce((a, r) => a + r.total, 0);
+      ctx.show("월말 급여 확정 (불변 스냅샷)",
+        '<p>' + period + ' 완료 근무 기준 총 인건비 <strong>' + BK.won(sum) + '</strong>을 불변 스냅샷으로 확정합니다. 확정 후에는 수정할 수 없습니다.</p>' +
+        BKShell.btn("이번 달 급여 확정", "freeze", "btn amber wide", "lock"));
+    }
+    if (act === "freeze") {
+      ctx.st.snapshots[period] = { rows: BK.payRows(ctx.st, period), at: BK.today() };
+      ctx.persist("월말 급여 불변 스냅샷을 확정했어요.");
+      ctx.repaint();
+    }
+    if (act === "employee") return employeeSheet(ctx, id);
+    if (act === "invite") {
+      const code = String(100000 + Math.floor(Math.random() * 900000));
+      ctx.st.invites[code] = { emp: id };
+      ctx.persist("6자리 초대 코드를 발급했어요.");
+      return employeeSheet(ctx, id);
+    }
+    if (act === "copy-invite") {
+      const text = "[벌컥 송리단길] " + ctx.empName(ctx.st.invites[id]?.emp) + "님 초대 코드: " + id;
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(() => {});
+      return ctx.notify("카카오톡 공유용 문구를 복사했어요.");
+    }
+    if (act === "toggle-active") {
+      const p = BK.member(ctx.st, id);
+      if (!p) return;
+      p.active = p.active === false;
+      ctx.persist(p.active ? p.name + " 계정을 재직 복구했어요." : p.name + " 퇴사 처리(접근 차단) 완료했어요.");
+      ctx.render();
+      return employeeSheet(ctx, id);
+    }
+    if (act === "set-coords") {
+      ctx.persist("현재 위치로 송리단길 매장 기준 좌표를 보정했어요.");
+      ctx.render();
+    }
+  },
+  onChange(t, ctx) {
+    if (t.dataset.change === "month") { period = t.value; ctx.render(); }
+  },
+  onInput(t) {
+    if (t.name === "radius") {
+      const o = document.querySelector("#radius-label");
+      if (o) o.textContent = t.value + "m";
+    }
+  },
+  onSubmit(kind, fd, form, ctx) {
+    if (kind === "radius") {
+      ctx.st.config.radius = Math.max(30, Math.min(50, Number(fd.get("radius"))));
+      ctx.persist("GPS 허용 반경을 " + ctx.st.config.radius + "m로 저장했어요.");
+      ctx.render();
+    }
+    if (kind === "employee") {
+      let p = BK.member(ctx.st, form.dataset.id);
+      const n = String(fd.get("name") || "").trim();
+      if (!n) return;
+      if (!p) { p = { id: BK.uid(), tone: "sage", linked: false, active: true }; ctx.st.people.push(p); }
+      Object.assign(p, { name: n, role: fd.get("role"), rate: Number(fd.get("rate")), extra: String(fd.get("extra") || "").trim() });
+      ctx.persist("직원 정보를 저장했어요.");
+      ctx.render();
+      employeeSheet(ctx, p.id);
+    }
+  }
+});
+</script>
+</body>
+</html>
