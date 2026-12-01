@@ -36,6 +36,10 @@ python3 -m http.server 8080
 # 브라우저에서 http://localhost:8080/design/ 열기
 ```
 
+### 방법 C: Cloudflare Workers 라이브 프리뷰
+- 프로덕션: https://bulkuk.gocks1180.workers.dev/design/
+- 브랜치별 프리뷰: `Previews Base` 설정을 통해 비-프로덕션 브랜치(`design/m1-stitch` 등) 푸시 시 자동 배포됩니다.
+
 ---
 
 ## 2. 디렉터리 구조
