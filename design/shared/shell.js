@@ -277,7 +277,7 @@ window.BKShell = (() => {
       ensureOpenRecord: config.ensureOpenRecord
     });
 
-    let geo = null, geoToken = 0, toastTimer = null;
+    let geo = null, geoToken = 0, toastTimer = null, navigating = false;
 
     const ctx = {
       st, q, isolated,
@@ -312,13 +312,15 @@ window.BKShell = (() => {
         geoToken++;
       },
       go(routePath, extraQuery = "") {
+        navigating = true;
         ctx.closeSheet();
         if (routePath === config.route && !extraQuery) {
+          navigating = false;
           render();
           return;
         }
         const sp = new URLSearchParams(extraQuery);
-        if (isolated && q.role) sp.set("role", q.role);
+        if (isolated && q.role && !sp.has("role")) sp.set("role", q.role);
         location.href = buildHref(routePath, sp.toString(), q.embed);
       },
       render,
@@ -530,6 +532,36 @@ window.BKShell = (() => {
 
       if (act === "nav") return ctx.go(parts.slice(1).join(":"));
       if (act === "role") return roleSheet();
+      if (act === "pick-role") {
+        const p = BK.member(st, id);
+        if (!p) return;
+        st.active = id;
+        geo = null;
+        if (isolated) q.role = p.role.toLowerCase();
+        else ctx.persist();
+        if (!config.requireRoles || config.requireRoles.includes(p.role)) {
+          render();
+        }
+        return roleSheet(id);
+      }
+      if (act === "run-scenario") {
+        const list = ROLE_SCENARIOS[id] || [];
+        const sc = list.find(x => x.id === extra);
+        const p = BK.member(st, id);
+        if (!sc || !p) return;
+        const fresh = BK.seed();
+        fresh.active = id;
+        fresh.offline = st.offline;
+        if (sc.state) BK.applyOpState(fresh, sc.state);
+        Object.keys(st).forEach(k => delete st[k]);
+        Object.assign(st, fresh);
+        if (isolated) q.role = p.role.toLowerCase();
+        else ctx.persist();
+        const sp = new URLSearchParams(sc.qs || "");
+        sp.set("role", p.role.toLowerCase());
+        if (sc.state) sp.set("state", sc.state);
+        return ctx.go(sc.route, sp.toString());
+      }
       if (act === "quick-supply") return quickSupplySheet();
       if (act === "lightbox") return openLightbox(ctx, resolveImg(id), extra || "");
       if (act === "switch") {
@@ -688,6 +720,7 @@ window.BKShell = (() => {
       if (ev.target === dialog) ctx.closeSheet();
     });
     dialog.addEventListener("close", () => {
+      if (navigating) return;
       const me = ctx.me();
       if (config.requireRoles && me && !config.requireRoles.includes(me.role)) {
         ctx.go("/", isolated ? "role=" + me.role.toLowerCase() : "");
