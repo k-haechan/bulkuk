@@ -35,17 +35,23 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
 .brand .ko { height: 22px; width: auto; display: block; }
 .brand .en { height: 17px; width: auto; display: block; opacity: .92; }
 
-.mode-tabs {
-  display: inline-flex; align-items: center; gap: 3px;
+.role-tabs-nav {
+  display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap;
   background: var(--sidebar); border: 1px solid var(--line);
-  padding: 3px; border-radius: 11px;
+  padding: 3px; border-radius: 12px;
 }
-.mode-tabs button {
-  padding: 7px 14px; border-radius: 8px; font-size: 13.5px; font-weight: 700;
+.role-tabs-nav button {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 13px; border-radius: 9px; font-size: 13px; font-weight: 700;
   color: var(--muted); white-space: nowrap; transition: background .15s, color .15s;
 }
-.mode-tabs button:hover { color: var(--ink); }
-.mode-tabs button.active { background: #363930; color: #ffe1a5; }
+.role-tabs-nav button:hover { color: var(--ink); }
+.role-tabs-nav button.active { background: #363425; color: #ffe3ab; box-shadow: inset 0 0 0 1px #6f5d32; }
+.role-tabs-nav button small {
+  font-size: 10.5px; font-weight: 600; color: #959a8b;
+  background: rgba(255, 255, 255, .05); padding: 1px 6px; border-radius: 999px;
+}
+.role-tabs-nav button.active small { background: rgba(247, 186, 85, .2); color: #ffd484; }
 
 .mockup-btn {
   display: inline-flex; align-items: center; gap: 6px;
@@ -62,43 +68,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
 }
 .wf-intro {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid var(--line);
+  margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line);
 }
 .wf-intro h1 { margin: 0 0 6px; font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.04em; }
 .wf-intro p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.55; max-width: 780px; }
-
-/* Filter Bar */
-.filter-bar {
-  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 24px;
-}
-.fchip {
-  padding: 7px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 650;
-  border: 1px solid var(--line); background: var(--panel); color: var(--muted);
-  transition: border-color .15s, color .15s, background .15s; white-space: nowrap;
-}
-.fchip:hover { color: var(--ink); border-color: #55594e; }
-.fchip.active { background: #393426; border-color: #7c683a; color: #ffe1a5; }
-
-/* Role Switcher & Banner (Role-based Wireframes) */
-.role-switch {
-  display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
-}
-.role-btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 9px 15px; border-radius: 12px; font-size: 13.5px; font-weight: 750;
-  border: 1.5px solid var(--line); background: #1c1f1a; color: var(--muted);
-  transition: border-color .15s, background .15s, color .15s; white-space: nowrap;
-}
-.role-btn:hover { color: var(--ink); border-color: #5b6052; }
-.role-btn.active {
-  background: #302b1f; border-color: var(--amber); color: #ffe5b0;
-  box-shadow: 0 0 0 2px rgba(247, 186, 85, .14);
-}
-.role-btn small {
-  font-size: 11px; font-weight: 600; color: #9a9f90;
-  background: rgba(255, 255, 255, .05); padding: 2px 7px; border-radius: 999px;
-}
-.role-btn.active small { background: rgba(247, 186, 85, .18); color: #ffd484; }
 
 .role-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -113,12 +86,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
   font-family: var(--font-mono); font-size: 11.5px; font-weight: 650;
   color: #e6c687; background: #26231a; border: 1px solid #4e4229;
   padding: 4px 10px; border-radius: 999px; white-space: nowrap;
-}
-.node-states {
-  display: inline-block; margin-top: 4px;
-  font-size: 10px; font-weight: 650; color: #d5be8a;
-  background: #2b271c; border: 1px solid #4d4229;
-  padding: 2px 6px; border-radius: 5px; line-height: 1.3;
 }
 
 /* Legend */
@@ -421,12 +388,13 @@ dialog.page-modal::backdrop { background: rgba(7, 9, 7, .78); backdrop-filter: b
       <img class="ko" src="../frontend/public/brand/bulkuk-wordmark-ko-amber.svg" alt="벌컥">
       <img class="en" src="../frontend/public/brand/bulkuk-wordmark-en-white.svg" alt="BULKUK">
     </a>
-    <nav class="mode-tabs" id="mode-tabs" aria-label="보기 전환">
-      <button type="button" data-mode="scenarios" class="active">시나리오 와이어프레임</button>
-      <button type="button" data-mode="all">전체 페이지 (14)</button>
+    <nav class="role-tabs-nav" id="role-tabs-nav" role="tablist" aria-label="역할별 와이어프레임 선택">
+      <button type="button" role="tab" data-rfilter="owner" class="active" aria-selected="true">사장 (OWNER)<small>5탭 · 관리</small></button>
+      <button type="button" role="tab" data-rfilter="manager" aria-selected="false">매니저 (MANAGER)<small>5탭 · 월급제</small></button>
+      <button type="button" role="tab" data-rfilter="crew" aria-selected="false">크루 (CREW)<small>4탭 · 시급제</small></button>
     </nav>
   </div>
-  <a class="mockup-btn" id="top-mockup-btn" href="mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen">
+  <a class="mockup-btn" id="top-mockup-btn" href="mockup.html?target=pages%2Fhome.html%3Frole%3Downer%26state%3Dopen&from=owner">
     목업 페이지 바로가기 →
   </a>
 </header>
@@ -434,20 +402,19 @@ dialog.page-modal::backdrop { background: rgba(7, 9, 7, .78); backdrop-filter: b
 <main class="wf-main">
   <section class="wf-intro">
     <div>
-      <h1 id="intro-title">M1 시나리오별 와이어프레임</h1>
-      <p id="intro-desc">
-        실제 매장 운영 흐름에 따라 화면을 연결했습니다. <strong>특정 페이지를 클릭하면 페이지 특이사항 모달</strong>이 열리며,
-        호출한 시나리오의 핵심 특이사항이 최상단에 하이라이팅됩니다.
+      <h1>M1 역할별 시나리오 와이어프레임</h1>
+      <p>
+        사장 · 매니저 · 크루 각 역할 입장에서 실제로 겪는 화면 분기와 합류를 그래프로 정리했습니다.
+        <strong>특정 페이지를 클릭하면 호출한 시나리오의 특이사항이 모달 최상단에 하이라이팅</strong>됩니다.
       </p>
     </div>
-    <div class="wf-legend" id="wf-legend" aria-label="분기선 범례">
+    <div class="wf-legend" aria-label="분기선 범례">
       <span class="leg-item"><span class="leg-line normal"></span>정상 흐름</span>
       <span class="leg-item"><span class="leg-line edge"></span>예외 · 차단 분기</span>
       <span class="leg-item"><span class="leg-box"></span>선행-종속 묶음</span>
     </div>
   </section>
 
-  <div class="filter-bar" id="filter-bar"></div>
   <div id="board-root"></div>
 </main>
 
@@ -1011,69 +978,27 @@ const ROLE_SCENARIOS = {
 };
 
 /* ==========================================================================
-   3. ALL PAGES LAYOUT — 실제 Next.js 14개 라우트 인벤토리 (useState 하위 상태 상위 통합 · 하이라이팅 OFF)
-   ========================================================================== */
-const ALL_PAGE_SECTIONS = [
-  {
-    cat: "onboarding", title: "진입 · 온보딩 (2)", desc: "초대 코드 시트는 /auth 내부 상태(useState)로 통합 · 퇴사 차단은 별도 라우트",
-    blocks: [
-      { type: "group", label: "선행 묶음 · /auth → /auth/inactive", pages: ["auth", "auth-inactive"] }
-    ]
-  },
-  {
-    cat: "ops", title: "일일 운영 · 오픈 · 마감 (3)", desc: "일일 마감 STEP 1↔STEP 2는 /operations/close 내부 useState로 상위 1장에 통합 (모달에서 전체 스크린샷 확인)",
-    blocks: [
-      { type: "single", pageId: "home" },
-      { type: "group", label: "선행 묶음 · /operations → /operations/close", pages: ["operations", "operations-close"] }
-    ]
-  },
-  {
-    cat: "store", title: "[매장] 허브 — 레시피 · 매뉴얼 · 필요 물품 (4)", desc: "레시피 상세(/store/recipes/[id])는 레시피북 목록에서 진입",
-    blocks: [
-      { type: "group", label: "선행 묶음 · /store/recipes → /store/recipes/[id]", pages: ["store-recipes", "store-recipe-detail"] },
-      { type: "single", pageId: "store-manuals" },
-      { type: "single", pageId: "store-supplies" }
-    ]
-  },
-  {
-    cat: "manage", title: "근무표 · 급여 · 매장 관리 · 개발자 문의 (5)", desc: "내부 탭/모달은 각 상위 페이지 1장으로 통합 · 문의 상세(/support/[id])만 별도 라우트 묶음",
-    blocks: [
-      { type: "single", pageId: "shifts" },
-      { type: "single", pageId: "payroll" },
-      { type: "single", pageId: "admin" },
-      { type: "group", label: "선행 묶음 · /support → /support/[id]", pages: ["support", "support-detail"] }
-    ]
-  }
-];
-
-/* ==========================================================================
-   4. STATE & RENDERING
+   3. STATE & RENDERING
    ========================================================================== */
 const initSp = new URLSearchParams(location.search);
-let viewMode = initSp.get("view") === "all" ? "all" : "scenarios";
 const initRoleParam = initSp.get("role");
 let activeRole = ROLE_PROFILES[initRoleParam] ? initRoleParam : "owner";
-let allCatFilter = "all";
 
 let modalState = {
   pageId: null,
-  highlightNoteId: null, // 시나리오에서 열었을 때만 값 존재 (전체 페이지에서는 null)
+  highlightNoteId: null,
   selectedNoteId: null,
   userPickedNote: false,
   scenarioTitle: ""
 };
 
 const boardRoot = document.getElementById("board-root");
-const filterBar = document.getElementById("filter-bar");
-const introTitle = document.getElementById("intro-title");
-const introDesc = document.getElementById("intro-desc");
-const wfLegend = document.getElementById("wf-legend");
+const roleTabsNav = document.getElementById("role-tabs-nav");
 const topMockupBtn = document.getElementById("top-mockup-btn");
 const modal = document.getElementById("page-modal");
 
 function mockupHref(target) {
-  const from = viewMode === "all" ? "all" : activeRole;
-  return "mockup.html?target=" + encodeURIComponent(target) + "&from=" + encodeURIComponent(from);
+  return "mockup.html?target=" + encodeURIComponent(target) + "&from=" + encodeURIComponent(activeRole);
 }
 
 function renderGraphNode(item, scenarioTitle) {
@@ -1086,21 +1011,6 @@ function renderGraphNode(item, scenarioTitle) {
     '<div class="node-thumb"><img src="' + note.img + '" alt="' + page.title + '" loading="lazy"></div>' +
     '<div class="node-body"><strong>' + page.title + '</strong><small>' + item.subtitle + '</small></div>' +
     '</button>';
-}
-
-function renderAllPageNode(pageId) {
-  const page = PAGES[pageId];
-  const countLabel = page.notes.length > 1 ? "상태 · 특이사항 " + page.notes.length + "건" : "특이사항 1건";
-  return '<button type="button" class="wf-node" data-open-page="' + pageId + '" data-note-id="" data-scenario="">' +
-    '<div class="node-top"><span class="node-code">' + page.code + '</span><span class="node-tag tag-count">' + countLabel + '</span></div>' +
-    '<div class="node-thumb"><img src="' + page.defaultImg + '" alt="' + page.title + '" loading="lazy"></div>' +
-    '<div class="node-body"><strong>' + page.title + '</strong><span class="node-route">' + page.route + '</span><small>' + page.role + '</small>' +
-    (page.stateHint ? '<span class="node-states">' + page.stateHint + '</span>' : '') +
-    '</div></button>';
-}
-
-function renderArrow() {
-  return '<div class="flow-arrow" aria-hidden="true"><span class="arw">→</span></div>';
 }
 
 function cubicPoint(t, p0, p1, p2, p3) {
@@ -1217,7 +1127,6 @@ function drawGraphConnectors(canvasEl, scenario) {
 }
 
 function drawAllGraphs() {
-  if (viewMode !== "scenarios") return;
   const list = ROLE_SCENARIOS[activeRole] || [];
   document.querySelectorAll(".graph-canvas[data-scenario-id]").forEach(canvasEl => {
     const sc = list.find(s => s.id === canvasEl.dataset.scenarioId);
@@ -1225,79 +1134,45 @@ function drawAllGraphs() {
   });
 }
 
-function renderFilters() {
-  if (viewMode === "scenarios") {
-    filterBar.innerHTML = '<div class="role-switch" role="tablist" aria-label="역할별 와이어프레임 선택">' +
-      ["owner", "manager", "crew"].map(rid => {
-        const rp = ROLE_PROFILES[rid];
-        const active = activeRole === rid;
-        return '<button type="button" role="tab" aria-selected="' + active + '" class="role-btn ' + (active ? "active" : "") + '" data-rfilter="' + rid + '">' +
-          rp.label + '<small>' + rp.badge + '</small></button>';
-      }).join("") + '</div>';
-  } else {
-    const chips = [
-      ["all", "전체 라우트 (14)"],
-      ["onboarding", "온보딩 (2)"],
-      ["ops", "운영 · 오픈/마감 (3)"],
-      ["store", "[매장] 허브 (4)"],
-      ["manage", "근무 · 급여 · 관리 · 문의 (5)"]
-    ];
-    filterBar.innerHTML = chips.map(([id, label]) =>
-      '<button type="button" class="fchip ' + (allCatFilter === id ? "active" : "") + '" data-cfilter="' + id + '">' + label + '</button>'
-    ).join("");
+function renderBoard(updateUrl = false) {
+  roleTabsNav.querySelectorAll("button[data-rfilter]").forEach(b => {
+    const isAct = b.dataset.rfilter === activeRole;
+    b.classList.toggle("active", isAct);
+    b.setAttribute("aria-selected", String(isAct));
+  });
+  const rp = ROLE_PROFILES[activeRole];
+  const list = ROLE_SCENARIOS[activeRole] || [];
+  topMockupBtn.href = mockupHref(rp.defaultMockup);
+
+  if (updateUrl && location.protocol.startsWith("http")) {
+    const next = new URLSearchParams(location.search);
+    next.set("role", activeRole);
+    next.delete("view");
+    history.replaceState(null, "", "?" + next.toString());
   }
-}
 
-function renderBoard() {
-  document.querySelectorAll("#mode-tabs button").forEach(b => b.classList.toggle("active", b.dataset.mode === viewMode));
-  wfLegend.style.display = viewMode === "scenarios" ? "flex" : "none";
-  topMockupBtn.href = mockupHref(ROLE_PROFILES[activeRole].defaultMockup);
-  renderFilters();
+  const bannerHtml = '<div class="role-banner">' +
+    '<div class="role-banner-left"><strong>' + rp.label + '</strong><span>' + rp.summary + '</span></div>' +
+    '<span class="role-ia-pill">하단 탭 · ' + rp.ia + '</span>' +
+  '</div>';
 
-  if (viewMode === "scenarios") {
-    const rp = ROLE_PROFILES[activeRole];
-    const list = ROLE_SCENARIOS[activeRole] || [];
-    introTitle.textContent = "M1 역할별 시나리오 와이어프레임";
-    introDesc.innerHTML = '사장 · 매니저 · 크루 각 역할 입장에서 실제로 겪는 화면 분기와 합류를 그래프로 정리했습니다. <strong>특정 페이지를 클릭하면 호출한 시나리오의 특이사항이 모달 최상단에 하이라이팅</strong>됩니다.';
-
-    const bannerHtml = '<div class="role-banner">' +
-      '<div class="role-banner-left"><strong>' + rp.label + '</strong><span>' + rp.summary + '</span></div>' +
-      '<span class="role-ia-pill">하단 탭 · ' + rp.ia + '</span>' +
-    '</div>';
-
-    boardRoot.innerHTML = bannerHtml + '<div class="scenario-list">' + list.map(s => {
-      const sLabel = s.num + " · " + s.title;
-      const nodesHtml = s.nodes.map(n => renderGraphNode(n, sLabel)).join("");
-      return '<section class="scenario-card">' +
-        '<div class="scenario-head"><div>' +
-          '<div class="scenario-title"><span class="s-num">' + s.num + '</span><h2>' + s.title + '</h2></div>' +
-          '<p class="scenario-desc">' + s.desc + '</p>' +
-        '</div></div>' +
-        '<div class="graph-scroll"><div class="graph-canvas" data-scenario-id="' + s.id + '">' +
-          '<div class="graph-overlay"></div>' +
-          '<svg class="graph-svg" aria-hidden="true"></svg>' +
-          '<div class="graph-grid">' + nodesHtml + '</div>' +
-          '<div class="graph-labels" aria-hidden="true"></div>' +
-        '</div></div>' +
-      '</section>';
-    }).join("") + '</div>';
-    requestAnimationFrame(drawAllGraphs);
-  } else {
-    introTitle.textContent = "M1 전체 페이지 (실제 14개 라우트 기준)";
-    introDesc.innerHTML = '실제 개발 시 <code>useState</code>로 상태를 공유하는 하위 스텝·탭·시트(예: 일일 마감 STEP 1↔2)는 상위 페이지 1장으로 통합했습니다. <strong>페이지를 클릭하면 하이라이팅 없이 해당 페이지의 모든 하위 상태 스크린샷과 특이사항</strong>을 확인할 수 있습니다.';
-    const secs = ALL_PAGE_SECTIONS.filter(sec => allCatFilter === "all" || sec.cat === allCatFilter);
-    boardRoot.innerHTML = '<div class="all-pages-wrap">' + secs.map(sec => {
-      const blocksHtml = sec.blocks.map(b => {
-        if (b.type === "single") return renderAllPageNode(b.pageId);
-        const inner = b.pages.map((pid, idx) => (idx > 0 ? renderArrow() : "") + renderAllPageNode(pid)).join("");
-        return '<div class="dep-group"><span class="dep-label">' + b.label + '</span>' + inner + '</div>';
-      }).join("");
-      return '<section class="scenario-card">' +
-        '<div class="all-section-title"><h2>' + sec.title + '</h2><span>' + sec.desc + '</span></div>' +
-        '<div class="all-flow-wrap">' + blocksHtml + '</div>' +
-      '</section>';
-    }).join("") + '</div>';
-  }
+  boardRoot.innerHTML = bannerHtml + '<div class="scenario-list">' + list.map(s => {
+    const sLabel = s.num + " · " + s.title;
+    const nodesHtml = s.nodes.map(n => renderGraphNode(n, sLabel)).join("");
+    return '<section class="scenario-card">' +
+      '<div class="scenario-head"><div>' +
+        '<div class="scenario-title"><span class="s-num">' + s.num + '</span><h2>' + s.title + '</h2></div>' +
+        '<p class="scenario-desc">' + s.desc + '</p>' +
+      '</div></div>' +
+      '<div class="graph-scroll"><div class="graph-canvas" data-scenario-id="' + s.id + '">' +
+        '<div class="graph-overlay"></div>' +
+        '<svg class="graph-svg" aria-hidden="true"></svg>' +
+        '<div class="graph-grid">' + nodesHtml + '</div>' +
+        '<div class="graph-labels" aria-hidden="true"></div>' +
+      '</div></div>' +
+    '</section>';
+  }).join("") + '</div>';
+  requestAnimationFrame(drawAllGraphs);
 }
 
 window.addEventListener("resize", drawAllGraphs);
@@ -1346,21 +1221,15 @@ function renderModal() {
   }
 
   const notesBox = document.getElementById("pm-notes");
-  if (isHighlightedMode) {
-    const primary = page.notes.find(n => n.id === modalState.highlightNoteId) || page.notes[0];
-    const others = page.notes.filter(n => n.id !== primary.id);
-    notesBox.innerHTML =
-      '<div class="pm-sec-label hl-label">★ 호출한 시나리오의 핵심 특이사항</div>' +
-      noteCardHtml(primary, true) +
-      (others.length
-        ? '<div class="pm-sec-label">이 페이지의 다른 상태 · 특이사항 (' + others.length + '건 · 클릭하여 미리보기 전환)</div>' +
-          others.map(n => noteCardHtml(n, false)).join("")
-        : '');
-  } else {
-    notesBox.innerHTML =
-      '<div class="pm-sec-label">이 페이지의 전체 하위 상태 · 특이사항 (' + page.notes.length + '건' + (page.notes.length > 1 ? ' · 항목 클릭 시 좌측 스크린샷 전환' : '') + ')</div>' +
-      page.notes.map(n => noteCardHtml(n, false)).join("");
-  }
+  const primary = page.notes.find(n => n.id === modalState.highlightNoteId) || page.notes[0];
+  const others = page.notes.filter(n => n.id !== primary.id);
+  notesBox.innerHTML =
+    '<div class="pm-sec-label hl-label">★ 호출한 시나리오의 핵심 특이사항</div>' +
+    noteCardHtml(primary, true) +
+    (others.length
+      ? '<div class="pm-sec-label">이 페이지의 다른 상태 · 특이사항 (' + others.length + '건 · 클릭하여 미리보기 전환)</div>' +
+        others.map(n => noteCardHtml(n, false)).join("")
+      : '');
 }
 
 function openPageModal(pageId, highlightNoteId = "", scenarioTitle = "") {
@@ -1368,7 +1237,7 @@ function openPageModal(pageId, highlightNoteId = "", scenarioTitle = "") {
   if (!page) return;
   modalState = {
     pageId,
-    highlightNoteId: highlightNoteId || null,
+    highlightNoteId: highlightNoteId || page.notes[0].id,
     selectedNoteId: highlightNoteId || page.notes[0].id,
     userPickedNote: false,
     scenarioTitle: scenarioTitle || ""
@@ -1377,18 +1246,11 @@ function openPageModal(pageId, highlightNoteId = "", scenarioTitle = "") {
   if (!modal.open) modal.showModal();
 }
 
-document.getElementById("mode-tabs").addEventListener("click", ev => {
-  const b = ev.target.closest("button[data-mode]");
-  if (!b) return;
-  viewMode = b.dataset.mode;
-  renderBoard();
-});
-
-filterBar.addEventListener("click", ev => {
+roleTabsNav.addEventListener("click", ev => {
   const rb = ev.target.closest("button[data-rfilter]");
-  if (rb) { activeRole = rb.dataset.rfilter; return renderBoard(); }
-  const cb = ev.target.closest("button[data-cfilter]");
-  if (cb) { allCatFilter = cb.dataset.cfilter; return renderBoard(); }
+  if (!rb) return;
+  activeRole = rb.dataset.rfilter;
+  renderBoard(true);
 });
 
 boardRoot.addEventListener("click", ev => {
@@ -1408,9 +1270,8 @@ document.getElementById("pm-notes").addEventListener("click", ev => {
 document.getElementById("pm-close").addEventListener("click", () => modal.close());
 modal.addEventListener("click", ev => { if (ev.target === modal) modal.close(); });
 
-renderBoard();
+renderBoard(false);
 
-// Optional URL hook for quick modal preview (e.g. ?view=all&openPage=operations-close)
 if (initSp.get("openPage")) {
   openPageModal(initSp.get("openPage"), initSp.get("note") || "", initSp.get("sc") || "");
 }

@@ -8,7 +8,7 @@
 
 송리단길 벌컥 실제 매장 인테리어와 빈티지 메뉴판 컨셉([`DESIGN.md`](DESIGN.md))을 반영한 M1 운영 화면입니다. **아래 스크린샷이나 `목업 보기` 링크를 클릭하면 모바일·데스크톱 전환이 가능한 인터랙티브 목업 페이지로 바로 이동**합니다.
 
-> 🌐 **[시나리오 와이어프레임 & 전체 페이지 보드 바로가기 ↗](https://bulkuk.pages.dev/design/)** · [M1 화면 정의서](docs/milestones/m1/screen-spec.md) · [디자인 가이드](design/README.md)
+> 🌐 **[역할별 시나리오 와이어프레임 보드 바로가기 ↗](https://bulkuk.pages.dev/design/)** · [M1 화면 정의서](docs/milestones/m1/screen-spec.md) · [디자인 가이드](design/README.md)
 
 <table>
   <tr>

@@ -187,11 +187,9 @@ const titleEl = document.getElementById("mockup-title");
 const soloEl = document.getElementById("solo-link");
 const backEl = document.getElementById("back-wf");
 
-if (fromTab === "all") {
-  backEl.href = "index.html?view=all";
-} else if (fromTab === "owner" || fromTab === "manager" || fromTab === "crew") {
+if (fromTab === "owner" || fromTab === "manager" || fromTab === "crew") {
   backEl.href = "index.html?role=" + encodeURIComponent(fromTab);
-} else if (fromTab) {
+} else {
   backEl.href = "index.html";
 }
 
