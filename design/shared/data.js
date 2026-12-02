@@ -436,7 +436,7 @@ window.BK = (() => {
     // LEFT JOIN 기준: OWNER 제외 재직자 전원 포함 (MONTHLY는 출근 0건이어도 고정 월급 산출)
     return s.people.filter(p => p.role !== "OWNER" && p.active !== false).map(p => {
       const rows = s.shifts.filter(r => r.emp === p.id && r.day.startsWith(month) && !r.absent);
-      const completed = rows.filter(r => r.cin != null && r.cout != null);
+      const completed = rows.filter(r => r.cin != null && r.cout != null && s.records[r.day]?.closed != null);
       const minutes = completed.reduce((a, r) => a + duration(r), 0);
       const adj = getAdjustment(s, month, p.id);
       const basePay = p.payType === "MONTHLY" ? (p.monthlySalary || 0) : Math.round(minutes * p.rate / 60);
@@ -463,15 +463,8 @@ window.BK = (() => {
   function payrollRows(s, month) {
     const locked = s.snapshots[month];
     if (locked) return locked.rows;
-    return payRows(s, month).map(r => {
-      if (r.payType === "MONTHLY") {
-        return { ...r, estimated: r.total };
-      }
-      const est = s.shifts
-        .filter(x => x.emp === r.id && x.day.startsWith(month) && !x.absent && x.cout == null && x.day >= s.day)
-        .reduce((a, x) => a + x.end - x.start, 0);
-      return { ...r, estimated: Math.max(0, r.basePay + Math.round(est * r.rate / 60) + r.adjustmentAmount) };
-    });
+    // M1-F5 SSOT: 마감 완료(CLOSED)된 출퇴근 기록 + 급여 기준(시급제/월급제) 기반 실시간 산출
+    return payRows(s, month).map(r => ({ ...r, estimated: r.total }));
   }
 
   function relevantMonths(s) {

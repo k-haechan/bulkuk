@@ -31,45 +31,6 @@
   </tr>
 </table>
 
-### 핵심 현장 흐름 · 엣지 케이스 목업
-
-<table>
-  <tr>
-    <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fstore-recipe-detail.html%3Fid%3Drec-perfect%26role%3Dcrew">
-        <img src="design/captures/16_store_recipe_detail_perfect.png" width="180" alt="생맥주 퍼펙트 레시피 상세" />
-      </a><br/>
-      <b>매장 레시피북 (M1-F8)</b><br/>
-      <sub>푸어링 4종 · 탭 확대 · 재료표</sub><br/>
-      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fstore-recipe-detail.html%3Fid%3Drec-perfect%26role%3Dcrew">▶ 목업 보기 ↗</a>
-    </td>
-    <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Foperations-close.html%3Frole%3Dmanager%26state%3Dmanager-solo-close%26modal%3Dsolo-gps-ok">
-        <img src="design/captures/13_close_manager_solo_clockout.png" width="180" alt="매니저 단독 마감 동시 퇴근" />
-      </a><br/>
-      <b>매니저 단독 마감 동시 퇴근</b><br/>
-      <sub>close_store 원자적 RPC</sub><br/>
-      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Foperations-close.html%3Frole%3Dmanager%26state%3Dmanager-solo-close%26modal%3Dsolo-gps-ok">▶ 목업 보기 ↗</a>
-    </td>
-    <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dopen%26sheet%3Dgps-fail">
-        <img src="design/captures/08_gps_radius_fail_78m.png" width="180" alt="GPS 허용 반경 초과 차단" />
-      </a><br/>
-      <b>GPS 반경 초과 차단 (78m)</b><br/>
-      <sub>서버 Haversine 40m 검증</sub><br/>
-      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dopen%26sheet%3Dgps-fail">▶ 목업 보기 ↗</a>
-    </td>
-    <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dpay%26modal%3Dadjust">
-        <img src="design/captures/21_admin_payroll_adjust.png" width="180" alt="사장 월말 급여 조정" />
-      </a><br/>
-      <b>월급제 · 월말 급여 조정</b><br/>
-      <sub>LEFT JOIN · 409 확정 잠금</sub><br/>
-      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dpay%26modal%3Dadjust">▶ 목업 보기 ↗</a>
-    </td>
-  </tr>
-</table>
-
 ---
 
 ## 문서 구조

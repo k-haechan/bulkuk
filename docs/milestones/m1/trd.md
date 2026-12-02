@@ -386,12 +386,12 @@
 ## 4. PWA · 프론트엔드 및 배포 인프라 명세
 
 ### 4.1 PWA 및 다크 모드 토큰
-* `frontend/public/manifest.json`: `name: "벌컥 (Bulkuk)"`, `short_name: "벌컥"`, `display: "standalone"`, `background_color: "#0F1115"`, `theme_color: "#0F1115"`.
+* `frontend/public/manifest.json`: `name: "벌컥 (Bulkuk)"`, `short_name: "벌컥"`, `display: "standalone"`, `background_color: "#151715"`, `theme_color: "#151715"`.
 * 브랜드 로고 자산: `frontend/public/brand/` 내 다크 모드 대응 SVG 자산 활용.
-* Tailwind 커스텀 토큰:
-  * `bg-base: #0F1115`
-  * `bg-surface: #1A1D24`
-  * `accent-amber: #F59E0B`
+* Tailwind 커스텀 토큰 ([`DESIGN.md`](../../../DESIGN.md) 단일 원본 기준):
+  * `bg-base: #151715`
+  * `bg-surface: #20221F`
+  * `accent-amber: #F7BA55`
 
 ### 4.2 배포 및 GitHub Actions 워크플로우
 * **앱·서버 호스팅 (Cloudflare Workers/Pages + `@opennextjs/cloudflare`):** `wrangler.jsonc`에 `compatibility_flags: ["nodejs_compat"]`를 필수 설정한다. `dev` 브랜치 푸시 시 Preview/Dev 환경, `main` 브랜치 머지 시 Prod 환경 자동 배포(상업 이용 무료 허용).

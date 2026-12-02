@@ -79,7 +79,7 @@ BKShell.mount({
           ? "월말 확정 시점의 불변 스냅샷입니다. 이후 시급·월급 변경에 영향을 받지 않습니다."
           : (isMonthly
             ? "고정 월급제(MONTHLY) 기준 금액이며, 실제 출퇴근 기록과 월말 조정 내역이 영업일 기준으로 함께 집계됩니다."
-            : "마감 완료된 근무와 이달 남은 근무 일정을 반영한 예상 금액입니다.")) + '</p>' +
+            : "마감 완료(CLOSED)된 출퇴근 기록과 급여 기준을 반영한 당월 실시간 예상 금액입니다.")) + '</p>' +
         detailsHtml,
         pill(locked ? "확정 완료" : (isMonthly ? "월급제" : "실시간 예상"), locked ? "violet" : (isMonthly ? "blue" : "gold"))) +
       panel("출퇴근 상세 내역", personal.length ? personal.map(r =>

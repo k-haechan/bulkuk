@@ -39,12 +39,12 @@
 | `M1-B02` | 6자리 초대 코드 입력 & 본인 확인 | `M1-S01` 카카오 OAuth 복귀 직후 | `redeemInviteCode` |
 | `M1-B03` | 출퇴근 시간 직접 기입 보정 | `M1-S05` `[퇴근 시간 직접 기입]` / `[출·퇴근 직접 기입]` / `[시각 수정]` | `adjustAttendance` (`409 PAYROLL_LOCKED` 가드) |
 | `M1-B04` | 미출근 예정자 미근무 처리 | `M1-S05` `[미근무(결근/취소) 처리]` | `markShiftAbsent` (`409 PAYROLL_LOCKED` 가드) |
-| `M1-B05` | 근무 일정 등록·수정 시트 | `M1-S06` `[일정 등록]` / `[수정]` (`OWNER`/`MANAGER`) | `shifts` INSERT / UPDATE (`CLOSED`일 차단) |
+| `M1-B05` | 근무 일정 등록·수정 시트 | `M1-S06` `[일정 등록]` / `[수정]` (`OWNER`/`MANAGER`) | `createShift` / `updateShift` / `deleteShift` (`shifts`, `CLOSED`일 차단) |
 | `M1-B06` | 대타·근무 변경 요청 시트 | `M1-S06` `[대타·변경 요청]` | `requestShiftChange` (본인/퇴사자/과거/마감일 차단) |
-| `M1-B07` | 직원 등록·급여 형태(`HOURLY`/`MONTHLY`)·초대·퇴사 | `M1-S08` `[직원 등록]` · 직원 행 클릭 | `createStaffProfile` / 직원 수정·재발급·비활성화 |
-| `M1-B08` | 레시피 등록·수정 시트 | `M1-S11` `[레시피 등록]` · `M1-S12` `[수정]` (`OWNER`) | `store_recipes` CRUD + `recipe-images` 업로드 |
-| `M1-B09` | 오픈·마감 매뉴얼 등록·수정 시트 | `M1-S13` `[매뉴얼 추가]` / `[수정]` (`OWNER`) | `operation_manuals` CRUD + `manual-images` 업로드 |
-| `M1-B10` | 필요 물품 3초 등록 시트 | `M1-S03`/`M1-S05`/`M1-S14` `[바로 등록]` / `[물품 등록]` | `store_supply_requests` INSERT (`URGENT`만 디스코드 알림) |
+| `M1-B07` | 직원 등록·급여 형태(`HOURLY`/`MONTHLY`)·초대·퇴사 | `M1-S08` `[직원 등록]` · 직원 행 클릭 | `createStaffProfile` / `updateStaffPayProfile` / `reissueInviteCode` / `deactivateStaff` |
+| `M1-B08` | 레시피 등록·수정 시트 | `M1-S11` `[레시피 등록]` · `M1-S12` `[수정]` (`OWNER`) | `createRecipe` / `updateRecipe` / `deleteRecipe` (`recipes` + `recipe-images`) |
+| `M1-B09` | 오픈·마감 매뉴얼 등록·수정 시트 | `M1-S13` `[매뉴얼 추가]` / `[수정]` (`OWNER`) | `createManualItem` / `updateManualItem` / `deleteManualItem` (`operation_manuals` + `manual-images`) |
+| `M1-B10` | 필요 물품 3초 등록 시트 | `M1-S03`/`M1-S05`/`M1-S14` `[바로 등록]` / `[물품 등록]` | `createSupplyRequest` (`supply_requests`, `URGENT`만 디스코드 알림) |
 | `M1-B11` | 월말 급여 조정(`±`) 시트 | `M1-S08` 급여 탭 직원별 `[조정 (+/-)]` (`OWNER`) | `confirmPayroll` 입력 파라미터 (`adjustment_amount`, `adjustment_note`) |
 
 ---
@@ -76,6 +76,7 @@
 > 🌐 **역할별 시나리오 분기 한눈에 보기:** [벌컥 M1 역할별 시나리오 와이어프레임 보드 ↗](https://bulkuk.pages.dev/design/)  
 > 각 섹션의 **스크린샷 또는 `▶ 목업 보기 ↗` 링크를 클릭하면** 모바일·데스크톱 전환이 가능한 인터랙티브 목업 페이지(`mockup.html`)로 바로 이동합니다.
 
+<a id="m1-s01"></a>
 ### `M1-S01` 온보딩 · 계정 연결 (`/auth`)
 * **권한:** 비로그인 / 프로필 미연결 사용자 (사이드바·하단 탭 미노출 `authShell`)
 * **진입/이탈:** 앱 최초 실행 → 카카오 OAuth 성공 → 기연결 재직자는 `/`, 퇴사자는 `/auth/inactive`, 최초 접속자는 `M1-B02` 초대 코드 시트 오픈.
@@ -104,6 +105,7 @@
 
 ---
 
+<a id="m1-s02"></a>
 ### `M1-S02` 퇴사자 접근 차단 (`/auth/inactive`)
 * **권한:** `is_active = false` 계정 (`authShell`, 하단 탭 미노출)
 * **구성:** `접근 제한 · 퇴사 처리` 로즈 배지 + `"비활성화된 계정입니다"` + 데이터 접근 불가 안내 + `[로그아웃]` 버튼.
@@ -120,6 +122,7 @@
 
 ---
 
+<a id="m1-s03"></a>
 ### `M1-S03` 운영 홈 (`/`)
 * **권한:** 전 재직자 (`OWNER` / `MANAGER` / `CREW`)
 * **동적 우선순위 규칙:** 당일 `daily_operations`가 없고(`오픈 전`) 현재 사용자가 오픈 가능(`OWNER`, `MANAGER`, 또는 당일 `is_open_shift = true` `CREW`)한 경우, 최상단에 **크림지 `전일 전달사항` 카드 + 오픈 매뉴얼 체크리스트(`M1-F9`) + 오픈 실행 블록**을 히어로보다 먼저 노출한다.
@@ -127,13 +130,35 @@
 <table>
   <tr>
     <td align="center" width="25%" valign="top">
-      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen"><img src="../../../design/captures/04_home_manager_open.png" width="165" alt="운영 홈 영업 중" /></a><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Downer%26state%3Dopen"><img src="../../../design/captures/04b_home_owner_open.png" width="165" alt="사장 운영 홈 영업 중" /></a><br/>
+      <b>영업 중 (사장 5탭)</b><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Downer%26state%3Dopen">▶ 목업 보기 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen"><img src="../../../design/captures/04_home_manager_open.png" width="165" alt="매니저 운영 홈 영업 중" /></a><br/>
       <b>영업 중 (매니저 5탭)</b><br/>
       <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen">▶ 목업 보기 ↗</a>
     </td>
     <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dopen"><img src="../../../design/captures/04c_home_crew_open.png" width="165" alt="크루 운영 홈 영업 중" /></a><br/>
+      <b>영업 중 (크루 4탭)</b><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dopen">▶ 목업 보기 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Downer%26state%3Dbefore-open"><img src="../../../design/captures/05b_home_owner_before_open.png" width="165" alt="사장 오픈 전 홈" /></a><br/>
+      <b>오픈 전 (사장 · GPS 오픈)</b><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Downer%26state%3Dbefore-open">▶ 목업 보기 ↗</a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dbefore-open"><img src="../../../design/captures/05c_home_manager_before_open.png" width="165" alt="매니저 오픈 전 홈" /></a><br/>
+      <b>오픈 전 (매니저 5탭)</b><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dbefore-open">▶ 목업 보기 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
       <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dbefore-open"><img src="../../../design/captures/05_home_crew_before_open.png" width="165" alt="크루 오픈 담당 홈" /></a><br/>
-      <b>오픈 전 (크루 4탭)</b><br/>
+      <b>오픈 전 (오픈 담당 크루)</b><br/>
       <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dbefore-open">▶ 목업 보기 ↗</a>
     </td>
     <td align="center" width="25%" valign="top">
@@ -164,6 +189,7 @@
 
 ---
 
+<a id="m1-s04"></a>
 ### `M1-S04` 오픈·마감 (`/operations`)
 * **권한:** `OWNER` · `MANAGER` · 당일 오픈 담당 `CREW`
 
@@ -191,6 +217,7 @@
 
 ---
 
+<a id="m1-s05"></a>
 ### `M1-S05` 관리자 일일 마감 (`/operations/close`)
 * **권한:** `OWNER` · `MANAGER` 전용 (`CREW` 차단)
 * **정렬 규칙:** STEP 1 목록은 **미해결 건(`퇴근 미체크`, `미출근 예정자`)을 항상 최상단**으로 정렬한다. `OWNER` 프로필은 검증 대상에서 자동 제외한다.
@@ -236,6 +263,7 @@
 
 ---
 
+<a id="m1-s06"></a>
 ### `M1-S06` 주간 근무표 · 대타/근무 변경 결재 (`/shifts`)
 * **권한:** 전 재직자 (일정 등록·수정·삭제·결재 액션은 `OWNER`/`MANAGER` 전용)
 * **탭 구성:** `주간 근무표` (`?tab=schedule`) · `변경 결재 · N` / `내 요청 · N` (`?tab=requests`)
@@ -252,12 +280,13 @@
 | 상태 / 액션 | 권한 및 동작 | 서버 인터페이스 |
 | :--- | :--- | :--- |
 | **주간 캘린더 탐색** | `← 이전 주` / `다음 주 →` / `[오늘]` · 일자 선택 시 `근무 예정자` 목록 표시 (`오픈 담당` 골드 배지 / `일반 근무` 배지) | `shifts` SELECT |
-| **`[일정 등록]` / `[수정]` / `[삭제]`** | `OWNER`/`MANAGER`만 노출 · **마감 완료(`CLOSED`)된 영업일은 등록·수정·삭제 전부 비활성화 + 서버 차단** · 이미 출근 기록(`attendance_logs`)이 존재하는 일정은 삭제 차단 | `shifts` INSERT / UPDATE / DELETE |
+| **`[일정 등록]` / `[수정]` / `[삭제]`** | `OWNER`/`MANAGER`만 노출 · **마감 완료(`CLOSED`)된 영업일은 등록·수정·삭제 전부 비활성화 + 서버 차단** · 이미 출근 기록(`attendance_logs`)이 존재하는 일정은 삭제 차단 | `createShift` / `updateShift` / `deleteShift` |
 | **`[대타·변경 요청]`** | `CREW`/`MANAGER` (본인 미래·미마감·미출근 예정 근무 존재 시) → `M1-B06` 시트 오픈 | `requestShiftChange` |
 | **`[승인]` / `[반려]`** | `OWNER`/`MANAGER`만 노출, `PENDING` 최상단 정렬 · 마감 완료일·퇴사자/본인 대상 대타는 승인 차단 | `reviewShift` (`APPROVED` / `REJECTED`) |
 
 ---
 
+<a id="m1-s07"></a>
 ### `M1-S07` 내 급여 (`/payroll`)
 * **권한:** `CREW` · `MANAGER` (본인 행만 RLS 조회, `OWNER`는 `/admin?tab=pay`로 이동)
 
@@ -279,11 +308,12 @@
 | 상태 / 급여 형태 | UI 표현 및 동작 |
 | :--- | :--- |
 | **`MONTHLY` (고정 월급제 · 예: 매니저)** | 블루 배지 `고정 월급제 · MONTHLY` · `월 기본급` + `실제 근무일수 · 총 근무시간` + `월말 조정 금액/메모(±)` + `근태 보정 건수` + 출퇴근 상세 내역 (출근 0건이어도 월 기본급 기준 표시) |
-| **`HOURLY` (시급제 · 예: 크루)** | 골드 배지 `실시간 예상` · `CLOSED` 마감 확정 근무 + 잔여 예정 근무 합산 예상 금액 · `확정 근무 시간` / `적용 시급` / `월말 조정 금액/메모` / `근태 보정 건수` / `pay_rules` 요약 + 출퇴근 상세 내역 |
+| **`HOURLY` (시급제 · 예: 크루)** | 골드 배지 `실시간 예상` · 마감 완료(`CLOSED`)된 출퇴근 기록 + 시급 + 급여 규칙(`pay_rules`) 기반 당월 실시간 예상 금액 · `확정 근무 시간` / `적용 시급` / `월말 조정 금액/메모` / `근태 보정 건수` / `pay_rules` 요약 + 출퇴근 상세 내역 |
 | **확정 완료 (불변 스냅샷)** | 바이올렛 배지 `확정 완료` · `payroll_snapshots` 불변 데이터 표시 + `"월말 확정 시점의 불변 스냅샷입니다."` 안내 |
 
 ---
 
+<a id="m1-s08"></a>
 ### `M1-S08` 매장 관리 (`/admin`)
 * **권한:** `OWNER` 전용
 * **서브 탭 3종 (`?tab=pay|staff|settings`):**
@@ -311,6 +341,7 @@
 
 ---
 
+<a id="m1-s09"></a>
 ### `M1-S09` 개발자 문의 목록 · 작성 (`/support`)
 * **권한:** 전 재직자
 * **탭 구성:** `문의 작성` (`?tab=new`) · `내 문의 내역 · N건 진행 중` / `전체 문의 · N건 진행 중` (`?tab=list`)
@@ -327,6 +358,7 @@
 
 ---
 
+<a id="m1-s10"></a>
 ### `M1-S10` 개발자 문의 상세 (`/support/[id]`)
 * **권한:** 작성자 본인(`CREW`/`MANAGER`) · 소속 매장 `OWNER` (디스코드 `#개발자-문의` Embed 링크 직접 랜딩)
 * **구성:** 상태 배지(`접수됨`/`확인 중`/`해결됨`) + 본문 + 비공개 버킷 단기 Signed URL(5분) 스크린샷 + 비식별 진단 정보 + 답변 메모 + (`OWNER` 전용) 상태 전환 및 답변 등록 폼.
@@ -369,11 +401,13 @@
   </tr>
 </table>
 
+<a id="m1-s11"></a>
 #### `M1-S11` 매장 레시피북 (`/store/recipes` · `M1-F8`)
 * **권한:** 전 재직자 열람 · `OWNER`만 등록/수정/삭제
 * **구성:** `[매장]` 허브 3분할 서브 네비(`레시피` | `매뉴얼` | `필요 물품 (N)`) + 카테고리 필터(`전체` / `주류` / `음식`) + 실시간 검색바(메뉴명·재료·설명) + 2열 썸네일 카드 그리드(사진 없는 항목은 카테고리 기본 아이콘 표시).
 * **알림 정책:** 레시피 등록·수정·삭제 시 디스코드 알림을 발송하지 않는다.
 
+<a id="m1-s12"></a>
 #### `M1-S12` 매장 레시피 상세 (`/store/recipes/[id]` · `M1-F8`)
 * **권한:** 전 재직자 열람 · `OWNER`만 `[수정]`/`[삭제]` 노출
 * **구성:**
@@ -382,11 +416,13 @@
   3. 따르는 방법 · 조리 가이드 (어두운 타치노미 바·주방 환경을 고려한 `15.5px` 이상 고대비 본문, 줄바꿈 유지)
   4. `OWNER` 삭제 시 확인 다이얼로그 + 연결된 `recipe-images` 스토리지 파일 Best-Effort 정리.
 
+<a id="m1-s13"></a>
 #### `M1-S13` 오픈·마감 매뉴얼 (`/store/manuals` · `M1-F9`)
 * **권한:** 전 재직자 열람 · `OWNER`만 등록/수정/삭제
 * **구성:** `[매장]` 허브 3분할 서브 네비 + `오픈 매뉴얼 (OPEN)` / `마감 매뉴얼 (CLOSE)` 세그먼트 탭 + `display_order` 순 아코디언 카드(`필수`/`참고` 배지, 상세 설명, 탭 확대 사진, `OWNER` 수정/삭제 버튼).
 * **운영 연동 규칙:** `is_required = true` 항목은 오픈(`/`, `/operations`) 및 일일 마감(`/operations/close` STEP 2)에서 모두 체크해야 진행 가능하며, 완료 시점의 체크 결과는 `daily_operations.open_checklist_snapshot` / `close_checklist_snapshot`에 영구 보존되어 추후 매뉴얼 수정·삭제가 과거 기록을 훼손하지 않는다.
 
+<a id="m1-s14"></a>
 #### `M1-S14` 매장 필요 물품 (`/store/supplies` · `M1-F10`)
 * **권한:** 전 재직자 등록·열람 · `OWNER`/`MANAGER` 구매 완료/재오픈 토글 · `CREW`는 본인 등록 `NEEDED` 항목만 수정/삭제
 * **구성:**
