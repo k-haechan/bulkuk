@@ -5,10 +5,10 @@
 
 ---
 
-## 라이브 목업 뷰어 & 화면 정의서
+## 시나리오 와이어프레임 & 목업 뷰어
 
-> 🌐 **[M1 라이브 목업 뷰어 열기 (23개 분기 · 2단 Storybook 뷰어) ↗](https://bulkuk.pages.dev/design/)**  
-> 📑 **[M1 화면 정의서 · 23장 스크린샷 & 예외 명세 SSOT (`screen-spec.md`)](../docs/milestones/m1/screen-spec.md)** · **[디자인 시스템 (`DESIGN.md`)](../DESIGN.md)**
+> 🌐 **[M1 시나리오 와이어프레임 & 전체 페이지 보드 열기 ↗](https://bulkuk.pages.dev/design/)**  
+> 📑 **[M1 화면 정의서 · 25장 스크린샷 & 예외 명세 SSOT (`screen-spec.md`)](../docs/milestones/m1/screen-spec.md)** · **[디자인 시스템 (`DESIGN.md`)](../DESIGN.md)**
 
 <table>
   <tr>
@@ -17,28 +17,29 @@
   </tr>
   <tr>
     <td align="center" valign="middle">
-      <a href="https://bulkuk.pages.dev/design/?item=04">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen&view=desktop">
         <img src="previews/home-desktop.png" alt="벌컥 M1 운영 홈 데스크톱 화면" width="100%" />
       </a><br/>
-      <a href="https://bulkuk.pages.dev/design/?item=04"><b>▶ 라이브 뷰어에서 체험하기 ↗</b></a>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen&view=desktop"><b>▶ 데스크톱 목업 페이지 바로가기 ↗</b></a>
     </td>
     <td align="center" valign="middle">
-      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=manager&state=open">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen&view=mobile">
         <img src="previews/home-mobile.png" alt="벌컥 M1 운영 홈 모바일 PWA 화면" width="100%" />
       </a><br/>
-      <a href="https://bulkuk.pages.dev/design/pages/home.html?role=manager&state=open"><b>▶ 모바일 단독 실행 ↗</b></a>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen&view=mobile"><b>▶ 모바일 목업 보기 ↗</b></a>
     </td>
   </tr>
 </table>
 
-> **역할 분리 원칙 (중복 0%):** 전체 23개 분기별 정적 스크린샷과 상세 예외 규칙은 [`docs/milestones/m1/screen-spec.md`](../docs/milestones/m1/screen-spec.md) 단일 문서에서 관리하고, 이 폴더의 [`index.html`](index.html)은 실제 인터랙션을 바로 조작해 보는 **라이브 목업 뷰어** 역할에 집중합니다.
+> **역할 분리 원칙 (중복 0%):** 전체 25개 분기별 정적 스크린샷과 상세 예외 규칙은 [`docs/milestones/m1/screen-spec.md`](../docs/milestones/m1/screen-spec.md) 단일 문서에서 관리하고, 이 폴더의 [`index.html`](index.html)은 **시나리오별 시각적 와이어프레임 + 전체 페이지 탐색**, [`mockup.html`](mockup.html)은 **모바일·데스크톱 전환이 가능한 인터랙티브 목업 실행** 역할에 집중합니다.
 
 ---
 
 ## 1. 바로 열어보기
 
 ### 방법 A: 파일 직접 열기 (`file://`)
-- 저장소 루트에서 **`design/index.html`** 을 브라우저로 바로 열면 좌측 23개 분기 목차 + 우측 라이브 목업·예외 설명 패널(Storybook 2단 뷰어)이 로드됩니다.
+- 저장소 루트에서 **`design/index.html`** 을 브라우저로 열면 **시나리오별 와이어프레임(6개 흐름)** 과 **전체 페이지(14종 · 선행·종속 그룹핑)** 보드가 로드됩니다.
+- 특정 페이지를 클릭하면 특이사항 모달이 열리고, **`목업 페이지 바로가기`** 버튼으로 `design/mockup.html`에서 모바일/데스크톱을 토글하며 직접 조작할 수 있습니다.
 - 개별 화면은 `design/pages/*.html` 파일을 직접 열어도 독립 실행됩니다.
 
 ### 방법 B: 로컬 정적 서버 실행 (권장)
@@ -47,9 +48,10 @@ python3 -m http.server 8080
 # 브라우저에서 http://localhost:8080/design/ 열기
 ```
 
-### 방법 C: Cloudflare Pages 라이브 뷰어
-- 프로덕션: https://bulkuk.pages.dev/design/
-- 특정 분기 딥링크: `https://bulkuk.pages.dev/design/?item=13` (예: 매니저 단독 마감 동시 퇴근)
+### 방법 C: Cloudflare Pages 배포 페이지
+- 시나리오 와이어프레임 보드: https://bulkuk.pages.dev/design/
+- 전체 페이지 보기: https://bulkuk.pages.dev/design/?view=all
+- 목업 페이지 직접 열기: `https://bulkuk.pages.dev/design/mockup.html?target=pages%2Foperations-close.html%3Frole%3Dmanager%26state%3Dmanager-solo-close%26modal%3Dsolo-gps-ok`
 
 ---
 
@@ -57,9 +59,10 @@ python3 -m http.server 8080
 
 ```text
 design/
-├── index.html                    # Storybook 2단 라이브 목업 뷰어 (좌측 23개 목차 · 우측 라이브 프리뷰 + 주석 인스펙터)
+├── index.html                    # 시나리오별 시각적 와이어프레임(6개) + 전체 페이지(14종 · 선행·종속 그룹핑) + 특이사항 모달
+├── mockup.html                   # 인터랙티브 목업 셸 (상단 [← 와이어프레임] · [모바일 | 데스크톱] 반응형 뷰포트 토글)
 ├── README.md                     # 이 문서
-├── captures/                     # 23개 주요 분기·엣지 케이스 2x 고해상도 PNG (screen-spec.md · Figma 공용)
+├── captures/                     # 25개 주요 분기·엣지 케이스 2x 고해상도 PNG (STEP 2·문의 작성 포함, screen-spec.md 공용)
 ├── previews/                     # README 문서용 정적 화면 캡처 (home-desktop.png, home-mobile.png)
 ├── shared/
 │   ├── tokens.css                # DESIGN.md v2 CSS 토큰 (올리브-차콜 다크, 앰버 #F7BA55, 메뉴판 크림지 #E8DFC5)
@@ -71,7 +74,7 @@ design/
     ├── auth-inactive.html        # /auth/inactive
     ├── home.html                 # /
     ├── operations.html           # /operations
-    ├── operations-close.html     # /operations/close
+    ├── operations-close.html     # /operations/close (2단계 위저드: STEP 1 ↔ STEP 2)
     ├── store-recipes.html        # /store/recipes
     ├── store-recipe-detail.html  # /store/recipes/[id]
     ├── store-manuals.html        # /store/manuals
@@ -96,11 +99,11 @@ design/
 | `M1-S02` | `/auth/inactive` | [`pages/auth-inactive.html`](pages/auth-inactive.html) | 퇴사자(`is_active = false`) | `?embed=1` |
 | `M1-S03` | `/` | [`pages/home.html`](pages/home.html) | 전 직원 | `?role=...&state=before-open\|open\|closed\|prev-unclosed\|day0-empty&offline=1&sheet=gps-fail\|gps-accuracy` |
 | `M1-S04` | `/operations` | [`pages/operations.html`](pages/operations.html) | 사장 · 매니저 · 당일 오픈 담당 크루 | `?role=...&state=before-open\|open\|closed` |
-| `M1-S05` | `/operations/close` | [`pages/operations-close.html`](pages/operations-close.html) | 사장 · 매니저 | `?role=manager\|owner&state=open\|manager-solo-close\|payroll-locked&modal=fix\|absent\|solo-gps-ok` |
+| `M1-S05` | `/operations/close` | [`pages/operations-close.html`](pages/operations-close.html) | 사장 · 매니저 | `?role=manager\|owner&state=open\|manager-solo-close\|payroll-locked&step=1\|2&modal=fix\|absent\|solo-gps-ok` |
 | `M1-S06` | `/shifts` | [`pages/shifts.html`](pages/shifts.html) | 전 직원 | `?role=...&tab=schedule\|requests&modal=new-shift\|request` |
 | `M1-S07` | `/payroll` | [`pages/payroll.html`](pages/payroll.html) | 크루 · 매니저 | `?role=crew\|manager` |
 | `M1-S08` | `/admin` | [`pages/admin.html`](pages/admin.html) | 사장 전용 (`OWNER`) | `?tab=pay\|staff\|settings&modal=employee\|adjust` |
-| `M1-S09` | `/support` | [`pages/support.html`](pages/support.html) | 전 직원 | `?role=...&tab=new\|list` |
+| `M1-S09` | `/support` | [`pages/support.html`](pages/support.html) | 전 직원 | `?role=...&tab=new\|list&offline=1` |
 | `M1-S10` | `/support/[id]` | [`pages/support-detail.html`](pages/support-detail.html) | 작성자 본인 · 사장 | `?id=inq-1&role=owner\|crew` |
 | `M1-S11` | `/store/recipes` | [`pages/store-recipes.html`](pages/store-recipes.html) | 전 직원 (`OWNER` 편집) | `?role=crew\|owner&modal=new-recipe` |
 | `M1-S12` | `/store/recipes/[id]` | [`pages/store-recipe-detail.html`](pages/store-recipe-detail.html) | 전 직원 (`OWNER` 편집) | `?id=rec-perfect&role=crew\|owner` |
@@ -109,9 +112,10 @@ design/
 
 ---
 
-## 4. 라이브 뷰어 특징 (Storybook 2단 구조)
+## 4. 와이어프레임 보드 & 목업 페이지 특징
 
-1. **한 화면 완결형 (스크롤 0%):** 왼쪽 목차에서 23개 분기(`전체`/`핵심`/`엣지`)를 고르면 중앙에 단일 실제 인터랙티브 목업(`iframe` 1개만 로드)이, 오른쪽에 해당 분기의 `분기 조건 · 현장 이유 · 서버 가드`가 나란히 표시됩니다.
-2. **키보드 & 기기 전환:** 방향키(`←`/`→` 또는 `↑`/`↓`)로 23개 화면을 빠르게 넘길 수 있고, 상단 `[모바일 390 | 데스크톱]` 전환 및 `[주석]` 토글을 지원합니다.
-3. **공유 딥링크 & Figma CTA 복사:** 선택한 화면은 `?item=13` 쿼리로 자동 동기화되며, `[URL 복사]`·`[2x PNG ↗]`·`[새 탭 ↗]` 버튼으로 Figma나 문서에 바로 연결할 수 있습니다.
-4. **Stitch Canvas & Figma 연동:** 디자인 시스템 기준 문서([`DESIGN.md`](../DESIGN.md)) 및 업로드 매니페스트([`.stitch/manifest.json`](../.stitch/manifest.json))와 동기화되어 관리됩니다.
+1. **시나리오별 시각적 와이어프레임 (`index.html` 탭 1):** 6개 핵심 매장 운영 시나리오를 화살표(`→`)와 전환 라벨이 연결된 수평 플로우차트로 보여줍니다. `STEP 1 → STEP 2`, `목록 → 상세`, `온보딩 → 퇴사 차단`처럼 선행 화면이 필수인 페이지는 점선 그룹 박스로 묶어 흐름을 직관적으로 표현합니다.
+2. **호출 시점 특이사항 하이라이팅 모달:** 시나리오 와이어프레임에서 페이지를 클릭하면 해당 시나리오의 특이사항이 모달 최상단(`★ 현재 시나리오 특이사항`)에 하이라이팅되어 배치되고, 같은 페이지의 나머지 특이사항은 하단에 이어서 표시됩니다.
+3. **전체 페이지 보기 (`index.html?view=all` 탭 2):** M1 전체 14개 페이지(`STEP 2` 종속 단계 포함 15개 노드)를 선행·종속 그룹(4개)과 독립 페이지(6개)로 정리해 보여줍니다. 전체 페이지 뷰에서 클릭할 때는 특정 시나리오 하이라이팅 없이 해당 페이지의 전체 특이사항을 깔끔하게 열람합니다.
+4. **목업 페이지 내부 모바일/데스크톱 전환 (`mockup.html`):** 모든 `목업 페이지 바로가기` 버튼은 `mockup.html`로 연결되며, 상단 컨트롤 바의 **`[모바일 | 데스크톱]`** 토글로 실제 반응형 뷰포트(`390px` PWA 하단 탭 ↔ 데스크톱 좌측 사이드바)를 즉시 전환할 수 있습니다.
+5. **Stitch Canvas & 디자인 시스템 동기화:** 디자인 시스템 기준 문서([`DESIGN.md`](../DESIGN.md)) 및 업로드 매니페스트([`.stitch/manifest.json`](../.stitch/manifest.json))와 동기화되어 관리됩니다.

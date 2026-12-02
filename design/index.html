@@ -5,727 +5,1030 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#151715">
 <meta name="color-scheme" content="dark">
-<title>벌컥 (Bulkuk) · M1 라이브 목업 뷰어</title>
+<title>벌컥 (Bulkuk) · M1 와이어프레임</title>
 <link rel="stylesheet" href="shared/tokens.css">
 <style>
 * { box-sizing: border-box; }
 html, body {
-  margin: 0; padding: 0; height: 100%;
+  margin: 0; padding: 0; min-height: 100%;
   background: var(--page); color: var(--ink);
   font-family: var(--font-sans);
   word-break: keep-all; -webkit-font-smoothing: antialiased;
 }
+body {
+  background-image: radial-gradient(rgba(243, 242, 233, .05) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
 button, a { font: inherit; color: inherit; text-decoration: none; cursor: pointer; border: 0; background: none; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
-.viewer {
-  display: grid;
-  grid-template-columns: 296px 1fr;
-  height: 100vh;
-  height: 100dvh;
+/* Sticky Top Header */
+.wf-header {
+  position: sticky; top: 0; z-index: 20;
+  background: rgba(21, 23, 21, .94); backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  padding: 12px clamp(16px, 3vw, 36px);
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+}
+.head-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 9px; }
+.brand .ko { height: 22px; width: auto; display: block; }
+.brand .en { height: 17px; width: auto; display: block; opacity: .92; }
+
+.mode-tabs {
+  display: inline-flex; align-items: center; gap: 3px;
+  background: var(--sidebar); border: 1px solid var(--line);
+  padding: 3px; border-radius: 11px;
+}
+.mode-tabs button {
+  padding: 7px 14px; border-radius: 8px; font-size: 13.5px; font-weight: 700;
+  color: var(--muted); white-space: nowrap; transition: background .15s, color .15s;
+}
+.mode-tabs button:hover { color: var(--ink); }
+.mode-tabs button.active { background: #363930; color: #ffe1a5; }
+
+.mockup-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--amber); color: var(--amber-ink);
+  font-size: 13.5px; font-weight: 750; padding: 9px 15px; border-radius: 10px;
+  box-shadow: inset 0 1px 0 #ffcf81; white-space: nowrap; transition: filter .15s;
+}
+.mockup-btn:hover { filter: brightness(1.06); }
+
+/* Main Container */
+.wf-main {
+  max-width: 1680px; margin: 0 auto;
+  padding: 24px clamp(16px, 3vw, 36px) 72px;
+}
+.wf-intro {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid var(--line);
+}
+.wf-intro h1 { margin: 0 0 6px; font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.04em; }
+.wf-intro p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.55; max-width: 780px; }
+
+/* Filter Bar */
+.filter-bar {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 24px;
+}
+.fchip {
+  padding: 7px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 650;
+  border: 1px solid var(--line); background: var(--panel); color: var(--muted);
+  transition: border-color .15s, color .15s, background .15s; white-space: nowrap;
+}
+.fchip:hover { color: var(--ink); border-color: #55594e; }
+.fchip.active { background: #393426; border-color: #7c683a; color: #ffe1a5; }
+
+/* Scenario Flow Section */
+.scenario-list { display: flex; flex-direction: column; gap: 28px; }
+.scenario-card {
+  background: rgba(32, 34, 31, .72);
+  border: 1px solid var(--line); border-radius: 18px;
+  padding: 20px 22px 22px;
+}
+.scenario-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.scenario-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.s-num {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 800;
+  background: #393426; color: var(--amber); border: 1px solid #5d4d2c;
+  padding: 3px 9px; border-radius: 7px;
+}
+.scenario-title h2 { margin: 0; font-size: 18px; font-weight: 750; letter-spacing: -.03em; }
+.scenario-desc { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+/* Horizontal Flowchart Track */
+.flow-track {
+  display: flex; align-items: center; gap: 12px;
+  overflow-x: auto; padding: 6px 2px 10px;
+}
+.flow-arrow {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  flex-shrink: 0; color: #8c9182; min-width: 44px;
+}
+.flow-arrow .arw { font-size: 20px; line-height: 1; color: #b89858; font-weight: 700; }
+.flow-arrow span {
+  font-size: 10.5px; font-weight: 650; color: #b2b5a8; text-align: center;
+  background: #232620; border: 1px solid #393d34; padding: 2px 7px; border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Prerequisite-Dependent Group Container */
+.dep-group {
+  position: relative; flex-shrink: 0;
+  border: 1.5px dashed #6c5b36;
+  background: rgba(247, 186, 85, .04);
+  border-radius: 16px;
+  padding: 24px 12px 12px;
+  display: flex; align-items: center; gap: 10px;
+}
+.dep-group.is-branch {
+  border-color: #6b433b;
+  background: rgba(233, 167, 142, .045);
+}
+.dep-label {
+  position: absolute; top: -10px; left: 12px;
+  font-size: 11px; font-weight: 750; letter-spacing: -.01em;
+  padding: 2px 9px; border-radius: 999px;
+  background: #2b271c; color: #ffd283; border: 1px solid #6c5b36;
+  white-space: nowrap;
+}
+.dep-group.is-branch .dep-label {
+  background: #2e1f1c; color: #f0b49f; border-color: #6b433b;
+}
+
+/* Branch Stack inside a Scenario */
+.branch-stack {
+  display: flex; align-items: stretch; gap: 10px; flex-shrink: 0;
+}
+
+/* Compact Wireframe Node Card */
+.wf-node {
+  width: 174px; flex-shrink: 0; text-align: left;
+  background: #1b1d19; border: 1px solid #3a3e35; border-radius: 13px;
+  padding: 9px; display: flex; flex-direction: column; gap: 8px;
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.wf-node:hover {
+  transform: translateY(-3px);
+  border-color: var(--amber);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .42);
+}
+.wf-node.is-edge { border-color: #5b3d35; }
+.wf-node.is-edge:hover { border-color: #e89b82; }
+
+.node-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.node-code {
+  font-family: var(--font-mono); font-size: 10.5px; font-weight: 750;
+  color: #c8cbbd; background: #292c26; padding: 2px 6px; border-radius: 5px;
+}
+.node-tag {
+  font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 5px; white-space: nowrap;
+}
+.tag-core { background: #2d382e; color: #b4d9b5; }
+.tag-edge { background: #46332f; color: #efac96; }
+.tag-step { background: #443924; color: #f7c76d; }
+.tag-count { background: #2d3029; color: #c7cabd; }
+
+.node-thumb {
+  width: 100%; aspect-ratio: 390 / 700;
+  border-radius: 8px; overflow: hidden;
+  border: 1px solid #353831; background: #141614;
+}
+.node-thumb img {
+  width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block;
+}
+.node-body strong {
+  display: block; font-size: 13px; font-weight: 750; line-height: 1.3; color: var(--ink);
+}
+.node-body small {
+  display: block; font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.35;
+}
+.node-route {
+  font-family: var(--font-mono); font-size: 10.5px; color: #d8b56c;
+  margin-top: 2px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* All Pages View Layout */
+.all-pages-wrap {
+  display: flex; flex-direction: column; gap: 26px;
+}
+.all-section-title {
+  display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px;
+}
+.all-section-title h2 { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.03em; }
+.all-section-title span { font-size: 12.5px; color: var(--muted); }
+.all-flow-wrap {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px;
+}
+
+/* Page Notes Modal */
+dialog.page-modal {
+  padding: 0; border: 1px solid #454a40; border-radius: 20px;
+  background: #1b1d19; color: var(--ink);
+  width: min(980px, 95vw); max-width: 95vw; max-height: min(90vh, 840px);
+  box-shadow: 0 32px 100px rgba(0, 0, 0, .78);
   overflow: hidden;
 }
+dialog.page-modal[open] { display: flex; flex-direction: column; }
+dialog.page-modal::backdrop { background: rgba(7, 9, 7, .78); backdrop-filter: blur(5px); }
 
-/* Left Sidebar: 23-Item Story Index */
-.side {
-  background: var(--sidebar);
-  border-right: 1px solid var(--line);
-  display: flex; flex-direction: column;
-  min-height: 0; z-index: 30;
-}
-.side-head {
-  padding: 14px 16px 12px;
-  border-bottom: 1px solid var(--line);
-  display: flex; flex-direction: column; gap: 11px;
-}
-.brand-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-}
-.brand-mark { display: flex; align-items: center; gap: 8px; }
-.brand-mark .ko { height: 20px; width: auto; display: block; }
-.brand-mark .en { height: 15px; width: auto; display: block; opacity: .9; }
-.brand-badge {
-  font-size: 11px; font-weight: 700; color: #ffd283;
-  background: #393426; border: 1px solid #594b2d;
-  padding: 2px 8px; border-radius: 999px; white-space: nowrap;
-}
-.close-drawer { display: none; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); }
-
-.filter-seg {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
-  background: #171916; border: 1px solid var(--line);
-  padding: 3px; border-radius: 9px;
-}
-.filter-seg button {
-  padding: 6px 4px; border-radius: 6px; font-size: 12px; font-weight: 650;
-  color: var(--muted); transition: background .14s, color .14s; white-space: nowrap;
-}
-.filter-seg button:hover { color: var(--ink); }
-.filter-seg button.active { background: #34372f; color: #ffe1a5; }
-
-.story-list {
-  flex: 1; overflow-y: auto; padding: 10px 10px 24px;
-}
-.lane-label {
-  font-size: 11px; font-weight: 750; letter-spacing: .01em;
-  color: var(--muted); padding: 12px 10px 6px;
-  display: flex; align-items: center; gap: 6px;
-}
-.lane-label:first-child { padding-top: 4px; }
-.lane-label i {
-  font-style: normal; width: 17px; height: 17px; border-radius: 5px;
-  background: #30332b; color: var(--amber); display: inline-grid; place-items: center; font-size: 10.5px;
-}
-
-.story-item {
-  width: 100%; text-align: left;
-  display: flex; align-items: center; gap: 8px;
-  padding: 8px 10px; border-radius: 9px; margin-bottom: 2px;
-  border: 1px solid transparent;
-  transition: background .12s, border-color .12s;
-}
-.story-item:hover { background: #232620; }
-.story-item.active {
-  background: #2b2e26; border-color: #5b4e2f;
-}
-.story-seq {
-  font-family: var(--font-mono); font-size: 11px; font-weight: 750;
-  min-width: 24px; text-align: center; padding: 2px 4px; border-radius: 5px;
-  background: #272a24; color: #c8cbbd; flex-shrink: 0;
-}
-.story-item.is-edge .story-seq { background: #3f2b26; color: #efac96; }
-.story-item.active .story-seq { background: var(--amber); color: var(--amber-ink); }
-.story-item.active.is-edge .story-seq { background: #e89b82; color: #221411; }
-
-.story-text { min-width: 0; flex: 1; }
-.story-text strong {
-  display: block; font-size: 13px; font-weight: 600; color: #e2e4d8;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.story-item.active .story-text strong { color: #fff; font-weight: 700; }
-.story-text small {
-  display: block; font-size: 11px; color: var(--muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.edge-dot {
-  width: 6px; height: 6px; border-radius: 999px; background: #e89b82; flex-shrink: 0;
-}
-
-/* Right Main Workspace */
-.workspace {
-  display: flex; flex-direction: column; min-width: 0; min-height: 0;
-  background: radial-gradient(rgba(243, 242, 233, .048) 1px, transparent 1px) var(--page);
-  background-size: 22px 22px;
-}
-
-.topbar {
-  min-height: 56px; padding: 8px 18px;
-  background: rgba(21, 23, 21, .92); backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line);
+.pm-head {
+  padding: 15px 20px; border-bottom: 1px solid var(--line); background: #181a17;
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
-.top-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex-wrap: wrap; }
-.menu-btn {
-  display: none; padding: 6px 10px; border-radius: 8px; font-size: 13px; font-weight: 650;
-  border: 1px solid #41463c; background: #242721; color: var(--ink);
+.pm-head-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.pm-head-info h2 { margin: 0; font-size: 17.5px; font-weight: 800; letter-spacing: -.03em; }
+.pm-route {
+  font-family: var(--font-mono); font-size: 12px; color: var(--amber);
+  background: #2c281e; border: 1px solid #4e4229; padding: 2px 8px; border-radius: 6px;
 }
-.spec-pill {
-  font-family: var(--font-mono); font-size: 11.5px; font-weight: 750;
-  color: #ffd283; background: #332e21; border: 1px solid #594b2d;
-  padding: 2px 7px; border-radius: 6px;
+.pm-scenario-pill {
+  font-size: 11.5px; font-weight: 700; color: #ffe1a5;
+  background: #3d3320; border: 1px solid #7d6433; padding: 3px 9px; border-radius: 999px;
 }
-.top-title { margin: 0; font-size: 15.5px; font-weight: 750; letter-spacing: -.02em; }
-.top-route {
-  font-family: var(--font-mono); font-size: 11.5px; color: var(--muted);
-  background: #20231e; border: 1px solid var(--line);
-  padding: 2px 7px; border-radius: 6px;
+.pm-close {
+  width: 34px; height: 34px; border-radius: 9px;
+  border: 1px solid var(--line); background: #252822; color: var(--ink);
+  display: inline-grid; place-items: center; font-size: 16px;
+}
+.pm-close:hover { border-color: var(--amber); color: var(--amber); }
+
+.pm-body {
+  flex: 1; min-height: 0; overflow: hidden;
+  display: grid; grid-template-columns: 290px 1fr;
+}
+.pm-preview {
+  padding: 18px; border-right: 1px solid var(--line); background: #171916;
+  display: flex; flex-direction: column; gap: 12px; align-items: center;
+  overflow-y: auto;
+}
+.pm-phone {
+  width: 246px; aspect-ratio: 390 / 844;
+  border-radius: 18px; overflow: hidden;
+  border: 1.5px solid #40453c; background: #141614;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+}
+.pm-phone img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+.pm-preview .mockup-btn { width: 100%; justify-content: center; padding: 11px 14px; font-size: 14px; }
+.pm-preview-cap { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.45; margin: 0; }
+
+.pm-notes {
+  padding: 18px 22px 24px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.pm-sec-label {
+  font-size: 12px; font-weight: 800; color: var(--muted);
+  letter-spacing: .01em; margin: 4px 0 0; display: flex; align-items: center; gap: 6px;
+}
+.pm-sec-label.hl-label { color: #ffd283; }
+
+.note-item {
+  width: 100%; text-align: left;
+  background: #20231e; border: 1px solid #353931; border-radius: 13px;
+  padding: 13px 15px; display: flex; flex-direction: column; gap: 8px;
+  transition: border-color .15s, background .15s;
+}
+.note-item:hover { border-color: #5b6052; background: #242721; }
+.note-item.is-selected { border-color: #7c683a; background: #272720; }
+
+/* Highlighted Scenario Note (Top Priority) */
+.note-item.is-highlighted {
+  background: linear-gradient(180deg, rgba(247, 186, 85, .13) 0%, rgba(247, 186, 85, .04) 100%);
+  border: 1.5px solid var(--amber);
+  box-shadow: 0 0 0 3px rgba(247, 186, 85, .12);
+}
+.note-item.is-highlighted.is-edge-note {
+  background: linear-gradient(180deg, rgba(233, 167, 142, .15) 0%, rgba(233, 167, 142, .04) 100%);
+  border-color: #e89b82;
+  box-shadow: 0 0 0 3px rgba(233, 167, 142, .14);
 }
 
-.top-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.dev-seg {
-  display: inline-flex; background: #191b18; border: 1px solid var(--line);
-  padding: 2px; border-radius: 8px;
+.note-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.note-top strong { font-size: 14.5px; font-weight: 750; color: var(--ink); }
+.hl-badge {
+  font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+  background: var(--amber); color: var(--amber-ink); white-space: nowrap;
 }
-.dev-seg button {
-  padding: 5px 9px; border-radius: 6px; font-size: 12px; font-weight: 650; color: var(--muted);
-}
-.dev-seg button.active { background: #34372f; color: #ffe1a5; }
-.tbtn {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 6px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
-  border: 1px solid #3f443a; background: #242721; color: var(--ink); white-space: nowrap;
-}
-.tbtn:hover { border-color: var(--amber); color: #ffe1a5; }
-.tbtn.active { background: #34372f; border-color: #6b5a34; color: #ffe1a5; }
-.tbtn.amber { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); font-weight: 750; }
-.tbtn.amber:hover { filter: brightness(1.06); color: var(--amber-ink); }
+.note-item.is-edge-note .hl-badge { background: #e89b82; color: #221411; }
 
-/* Stage: Live Preview + Inspector Side-by-Side */
-.stage {
-  flex: 1; min-height: 0;
-  display: flex; align-items: center; justify-content: center;
-  gap: 24px; padding: 18px 22px; overflow: auto;
-}
-.stage.desktop-mode {
-  align-items: stretch; justify-content: center; padding: 14px 18px;
-}
+.note-grid { margin: 0; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; line-height: 1.5; }
+.note-grid div { display: grid; grid-template-columns: 64px 1fr; gap: 8px; }
+.note-grid dt { color: var(--muted); font-weight: 700; font-size: 11.5px; padding-top: 1px; }
+.note-grid dd { margin: 0; color: #e2e4d8; }
+.note-grid .guard-dd { color: #f5ce80; font-weight: 500; }
 
-.device-wrap {
-  position: relative;
-  background: var(--page);
-  border: 2px solid #40453c;
-  border-radius: 26px;
-  overflow: hidden;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, .58);
-  flex-shrink: 0;
-  width: 390px;
-  height: min(820px, calc(100vh - 96px));
-  height: min(820px, calc(100dvh - 96px));
-  transition: width .2s ease, border-radius .2s ease;
-}
-.stage.desktop-mode .device-wrap {
-  width: min(1240px, 100%);
-  height: 100%;
-  border-radius: 12px;
-  flex-shrink: 1;
-}
-.device-wrap iframe {
-  width: 100%; height: 100%; border: 0; display: block; background: var(--page);
-}
-
-/* Right Inspector Panel (Single Selected Item Only) */
-.inspector {
-  width: 320px; max-height: calc(100vh - 96px); overflow-y: auto;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
-  padding: 18px; display: flex; flex-direction: column; gap: 14px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, .35);
-}
-.inspector.is-edge { border-color: #563e36; }
-.stage.desktop-mode .inspector,
-body.hide-inspector .inspector { display: none; }
-
-.ins-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.role-tag {
-  font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px; white-space: nowrap;
-}
-.role-all { background: #33362f; color: #c8cbbd; }
-.role-crew { background: #2e4033; color: #a8d7ad; }
-.role-manager { background: #473b25; color: #f0c47d; }
-.role-owner { background: #383542; color: #cbc2eb; }
-.role-edge { background: #46332f; color: #efac96; }
-
-.ins-title { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.03em; line-height: 1.3; }
-.ins-list { margin: 0; display: flex; flex-direction: column; gap: 11px; }
-.ins-block {
-  background: #1a1d18; border: 1px solid #32362e; border-radius: 11px; padding: 11px 12px;
-}
-.inspector.is-edge .ins-block.guard {
-  background: #261c19; border-color: #5b3d35;
-}
-.ins-block dt {
-  font-size: 11px; font-weight: 750; color: var(--muted); margin: 0 0 4px;
-  text-transform: uppercase; letter-spacing: .03em;
-}
-.ins-block dd { margin: 0; font-size: 13px; line-height: 1.55; color: #e2e4d8; }
-.ins-block.guard dd { color: #f5ce80; font-weight: 500; }
-
-.ins-foot {
-  display: flex; flex-direction: column; gap: 7px; padding-top: 4px;
-  border-top: 1px solid var(--line);
-}
-.ins-hint { font-size: 11.5px; color: var(--muted); line-height: 1.45; margin: 0; }
-.ins-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-.ins-btns .tbtn { justify-content: center; }
-
-.drawer-backdrop {
-  display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, .62); z-index: 25;
-}
-
-#toast {
-  position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 14px);
-  background: #2b2e26; color: #f6f5ec; border: 1px solid #6b5a34;
-  padding: 9px 15px; border-radius: 10px; font-size: 13px; font-weight: 600;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, .5);
-  opacity: 0; pointer-events: none; transition: opacity .16s, transform .16s; z-index: 99;
-}
-#toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-@media (max-width: 1120px) {
-  .stage { flex-direction: column; justify-content: flex-start; gap: 16px; }
-  .device-wrap { width: min(390px, 100%); height: 740px; }
-  .inspector { width: min(390px, 100%); max-height: none; }
-}
-@media (max-width: 860px) {
-  .viewer { grid-template-columns: 1fr; }
-  .menu-btn, .close-drawer { display: inline-flex; }
-  .side {
-    position: fixed; top: 0; left: 0; bottom: 0; width: min(310px, 86vw);
-    transform: translateX(-104%); transition: transform .2s ease;
-    box-shadow: 16px 0 48px rgba(0, 0, 0, .65);
-  }
-  body.drawer-open .side { transform: translateX(0); }
-  body.drawer-open .drawer-backdrop { display: block; }
-  .top-route, .dev-seg { display: none; }
+@media (max-width: 780px) {
+  .pm-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .pm-preview { border-right: 0; border-bottom: 1px solid var(--line); }
+  .pm-phone { width: 180px; }
+  .pm-notes { overflow-y: visible; }
+  .dep-group { flex-wrap: wrap; }
 }
 </style>
 </head>
 <body>
 
-<div class="viewer">
-  <aside class="side" aria-label="화면 및 엣지 케이스 목차">
-    <div class="side-head">
-      <div class="brand-row">
-        <div class="brand-mark">
-          <img class="ko" src="../frontend/public/brand/bulkuk-wordmark-ko-amber.svg" alt="벌컥">
-          <img class="en" src="../frontend/public/brand/bulkuk-wordmark-en-white.svg" alt="BULKUK">
-          <span class="brand-badge">M1 라이브</span>
-        </div>
-        <button type="button" class="close-drawer" id="close-drawer" aria-label="목록 닫기">✕</button>
-      </div>
-      <div class="filter-seg" id="filter-seg" role="group" aria-label="분기 필터">
-        <button type="button" data-filter="all" class="active">전체 23</button>
-        <button type="button" data-filter="core">핵심 12</button>
-        <button type="button" data-filter="edge">엣지 11</button>
-      </div>
-    </div>
-    <nav class="story-list" id="story-list"></nav>
-  </aside>
+<header class="wf-header">
+  <div class="head-left">
+    <a class="brand" href="index.html" aria-label="벌컥 와이어프레임 홈">
+      <img class="ko" src="../frontend/public/brand/bulkuk-wordmark-ko-amber.svg" alt="벌컥">
+      <img class="en" src="../frontend/public/brand/bulkuk-wordmark-en-white.svg" alt="BULKUK">
+    </a>
+    <nav class="mode-tabs" id="mode-tabs" aria-label="보기 전환">
+      <button type="button" data-mode="scenarios" class="active">시나리오 와이어프레임</button>
+      <button type="button" data-mode="all">전체 페이지 (14)</button>
+    </nav>
+  </div>
+  <a class="mockup-btn" id="top-mockup-btn" href="mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen">
+    목업 페이지 바로가기 →
+  </a>
+</header>
 
-  <div class="drawer-backdrop" id="drawer-backdrop"></div>
-
-  <section class="workspace">
-    <header class="topbar">
-      <div class="top-left">
-        <button type="button" class="menu-btn" id="open-drawer">☰ 목록 (23)</button>
-        <span class="spec-pill" id="t-spec">M1-S03</span>
-        <h1 class="top-title" id="t-title">운영 홈</h1>
-        <span class="top-route" id="t-route">/</span>
-      </div>
-      <div class="top-actions">
-        <button type="button" class="tbtn" id="btn-prev" title="이전 화면 (←)">←</button>
-        <button type="button" class="tbtn" id="btn-next" title="다음 화면 (→)">→</button>
-        <div class="dev-seg" id="dev-seg" role="group" aria-label="뷰포트 크기">
-          <button type="button" data-dev="mobile" class="active">모바일 390</button>
-          <button type="button" data-dev="desktop">데스크톱</button>
-        </div>
-        <button type="button" class="tbtn active" id="btn-ins" title="설명 패널 표시/숨김">주석</button>
-        <button type="button" class="tbtn" id="btn-copy">URL 복사</button>
-        <a class="tbtn amber" id="btn-tab" href="#" target="_blank" rel="noopener">새 탭 ↗</a>
-      </div>
-    </header>
-
-    <div class="stage" id="stage">
-      <div class="device-wrap">
-        <iframe id="live-frame" title="벌컥 M1 라이브 인터랙티브 목업"></iframe>
-      </div>
-
-      <aside class="inspector" id="inspector" aria-label="선택 화면 엣지 케이스 설명">
-        <div class="ins-head">
-          <span class="role-tag role-all" id="i-role">전 직원</span>
-          <span class="spec-pill" id="i-seq">#01</span>
-        </div>
-        <h2 class="ins-title" id="i-title">화면 제목</h2>
-        <dl class="ins-list">
-          <div class="ins-block"><dt>분기 조건</dt><dd id="i-trigger"></dd></div>
-          <div class="ins-block"><dt>현장 이유</dt><dd id="i-why"></dd></div>
-          <div class="ins-block guard"><dt>서버 · DB 가드</dt><dd id="i-guard"></dd></div>
-        </dl>
-        <div class="ins-foot">
-          <p class="ins-hint">왼쪽 화면은 실제 인터랙티브 목업입니다. 버튼 클릭·입력·제출을 바로 테스트할 수 있어요.</p>
-          <div class="ins-btns">
-            <a class="tbtn" id="i-png" href="#" target="_blank" rel="noopener">2x PNG ↗</a>
-            <button type="button" class="tbtn" id="i-copy">CTA URL 복사</button>
-          </div>
-        </div>
-      </aside>
+<main class="wf-main">
+  <section class="wf-intro">
+    <div>
+      <h1 id="intro-title">M1 시나리오별 와이어프레임</h1>
+      <p id="intro-desc">
+        실제 매장 운영 흐름에 따라 화면을 연결했습니다. <strong>특정 페이지를 클릭하면 페이지 특이사항 모달</strong>이 열리며,
+        호출한 시나리오의 핵심 특이사항이 최상단에 하이라이팅됩니다.
+      </p>
     </div>
   </section>
-</div>
 
-<div id="toast" role="status" aria-live="polite"></div>
+  <div class="filter-bar" id="filter-bar"></div>
+  <div id="board-root"></div>
+</main>
+
+<dialog class="page-modal" id="page-modal" aria-labelledby="pm-title">
+  <div class="pm-head">
+    <div class="pm-head-info">
+      <span class="node-code" id="pm-code">M1-S03</span>
+      <span class="pm-route" id="pm-route">/</span>
+      <h2 id="pm-title">운영 홈</h2>
+      <span class="pm-scenario-pill" id="pm-scenario-pill" style="display:none"></span>
+    </div>
+    <button type="button" class="pm-close" id="pm-close" aria-label="닫기">✕</button>
+  </div>
+
+  <div class="pm-body">
+    <div class="pm-preview">
+      <div class="pm-phone"><img id="pm-img" src="" alt="선택 화면 미리보기"></div>
+      <a class="mockup-btn" id="pm-go-mockup" href="#">목업 페이지 바로가기 →</a>
+      <p class="pm-preview-cap" id="pm-cap">목업 페이지 안에서 모바일·데스크톱 전환이 가능합니다.</p>
+    </div>
+    <div class="pm-notes" id="pm-notes"></div>
+  </div>
+</dialog>
 
 <script>
 "use strict";
 
-const LANES = [
-  {
-    num: 1, title: "온보딩 · 퇴사 차단",
-    items: [
+/* ==========================================================================
+   1. PAGES — 14개 고유 페이지 + 페이지별 전체 특이사항(notes) 단일 원본
+   ========================================================================== */
+const PAGES = {
+  "auth": {
+    code: "M1-S01", route: "/auth", title: "온보딩 · 계정 연결", role: "비로그인 · 신규 직원", cat: "onboarding",
+    defaultImg: "captures/01_auth_default.png",
+    defaultTarget: "pages/auth.html",
+    notes: [
       {
-        seq: "01", spec: "M1-S01", kind: "core",
-        route: "/auth", img: "captures/01_auth_default.png", live: "pages/auth.html",
-        title: "온보딩 기본 화면", sub: "9:16 푸어 비주얼 · 카카오 로그인",
-        roleLabel: "전 직원", roleTone: "role-all",
+        id: "auth-default", label: "기본 온보딩 (9:16 푸어)", kind: "core",
+        img: "captures/01_auth_default.png", target: "pages/auth.html",
         trigger: "비로그인 세션 최초 앱 진입",
-        why: "아르바이트 첫 출근 날 1분 내 카카오 계정과 사전 등록 프로필 연결 · 9:16 생맥주 푸어 비주얼로 브랜드 톤 전달",
+        why: "아르바이트 첫 출근 날 1분 내 카카오 계정과 사전 등록 프로필 연결 · 9:16 생맥주 푸어 실사로 브랜드 톤 전달",
         guard: "middleware.ts가 비로그인 요청의 /auth 외 전 경로를 리다이렉트"
       },
       {
-        seq: "02", spec: "M1-B02", kind: "edge",
-        route: "/auth?modal=invite-error", img: "captures/02_auth_invite_error.png", live: "pages/auth.html?modal=invite-error",
-        title: "초대 코드 만료 · 중복 차단", sub: "999999 만료 · 111111 중복",
-        roleLabel: "엣지 케이스", roleTone: "role-edge",
-        trigger: "만료 코드(999999) 또는 기연결 카카오 계정 중복 시도(111111)",
+        id: "auth-invite-error", label: "초대 코드 만료 · 중복 매핑 차단 (M1-B02)", kind: "edge",
+        img: "captures/02_auth_invite_error.png", target: "pages/auth.html?modal=invite-error",
+        trigger: "만료 코드(999999) 입력 또는 기연결 카카오 계정 중복 시도(111111)",
         why: "사장님 재발급 후 구 코드 혼선 및 타인의 코드 재사용 사고 방지",
-        guard: "redeem_invite_code RPC 1회 사용 원자 검증 · 재발급 시 구 미사용 코드 자동 만료"
-      },
+        guard: "redeem_invite_code RPC 1회 사용 원자 검증 · 재발급 시 기존 미사용 코드 자동 만료"
+      }
+    ]
+  },
+  "auth-inactive": {
+    code: "M1-S02", route: "/auth/inactive", title: "퇴사자 접근 차단", role: "퇴사자 (is_active = false)", cat: "onboarding",
+    defaultImg: "captures/03_auth_inactive.png",
+    defaultTarget: "pages/auth-inactive.html",
+    notes: [
       {
-        seq: "03", spec: "M1-S02", kind: "edge",
-        route: "/auth/inactive", img: "captures/03_auth_inactive.png", live: "pages/auth-inactive.html",
-        title: "퇴사자 접근 차단 화면", sub: "is_active = false 즉시 격리",
-        roleLabel: "퇴사 차단", roleTone: "role-edge",
-        trigger: "profiles.is_active = false 계정의 재접속 또는 URL 직접 입력",
-        why: "퇴사 직원이 마감 노트·근무표·타 직원 동선 등 내부 운영 데이터를 열람하지 못하도록 즉시 차단",
+        id: "inactive-block", label: "퇴사자 매장 데이터 즉시 차단", kind: "edge",
+        img: "captures/03_auth_inactive.png", target: "pages/auth-inactive.html",
+        trigger: "profiles.is_active = false 계정의 재접속 또는 /payroll 등 URL 직접 입력",
+        why: "퇴사 직원이 마감 노트·근무표·타 직원 동선 등 내부 운영 데이터를 열람하지 못하도록 즉시 격리",
         guard: "RLS 헬퍼 함수 is_active = true 강제 + 모든 API/Action 403 INACTIVE_PROFILE 차단"
       }
     ]
   },
-  {
-    num: 2, title: "일일 운영 · GPS & 마감 예외",
-    items: [
+  "home": {
+    code: "M1-S03", route: "/", title: "운영 홈", role: "전 재직자 (4/5탭 분기)", cat: "ops",
+    defaultImg: "captures/04_home_manager_open.png",
+    defaultTarget: "pages/home.html?role=manager&state=open",
+    notes: [
       {
-        seq: "04", spec: "M1-S03", kind: "core",
-        route: "/", img: "captures/04_home_manager_open.png", live: "pages/home.html?role=manager&state=open",
-        title: "운영 홈 (영업 중 · 5탭)", sub: "히어로 · 4지표 · 필요 물품 퀵카드",
-        roleLabel: "매니저", roleTone: "role-manager",
+        id: "home-open", label: "영업 중 기본 홈 (매니저 5탭 · 필요 물품 퀵카드)", kind: "core",
+        img: "captures/04_home_manager_open.png", target: "pages/home.html?role=manager&state=open",
         trigger: "당일 OPENED 상태 · MANAGER 하단 5탭 진입",
         why: "매장 히어로·4대 지표·필요 물품 3초 등록 카드·오늘의 근무자·크림지 마감 노트를 한 화면에서 파악",
         guard: "모든 시각은 클라이언트 시계가 아닌 PostgreSQL now() 서버 타임스탬프 기준"
       },
       {
-        seq: "05", spec: "M1-S03", kind: "core",
-        route: "/ (크루 오픈 전)", img: "captures/05_home_crew_before_open.png", live: "pages/home.html?role=crew&state=before-open",
-        title: "크루 오픈 담당 홈 (4탭)", sub: "오픈 전 매뉴얼 · 전달사항 최상단",
-        roleLabel: "크루 · 오픈 담당", roleTone: "role-crew",
-        trigger: "오픈 전 + 당일 is_open_shift = true 크루 진입",
+        id: "home-crew-open", label: "오픈 담당 크루 · 오픈 전 최상단 동적 노출", kind: "core",
+        img: "captures/05_home_crew_before_open.png", target: "pages/home.html?role=crew&state=before-open",
+        trigger: "당일 오픈 전 + is_open_shift = true 배정 크루(4탭) 진입",
         why: "바쁜 오픈 시간대 전일 전달사항과 오픈 필수 매뉴얼 체크리스트를 히어로보다 최상단 우선 노출",
-        guard: "당일 출근 체크 완료 + 필수 매뉴얼 체크 + 전달사항 확인 3조건 충족 시 openStore 허용"
+        guard: "당일 출근 체크 완료 + 필수 매뉴얼 전체 체크 + 전달사항 확인 3조건 충족 시 openStore 허용"
       },
       {
-        seq: "06", spec: "M1-S03", kind: "edge",
-        route: "/?state=day0-empty", img: "captures/06_home_day0_empty.png", live: "pages/home.html?role=manager&state=day0-empty",
-        title: "Day-0 첫 영업일 빈 상태", sub: "전일 기록 · 근무 · 물품 0건",
-        roleLabel: "엣지 케이스", roleTone: "role-edge",
-        trigger: "전일 마감 기록·오늘 근무 일정·필요 물품이 모두 0건인 초기 상태",
-        why: "개시 첫날 빈 테이블로 레이아웃이 깨지거나 오류처럼 보이지 않도록 명확한 안내 문구 제공",
-        guard: "전일 CLOSED 레코드 null 허용 · 안전 폴백 문구 렌더링"
-      },
-      {
-        seq: "07", spec: "M1-S03", kind: "edge",
-        route: "/?offline=1", img: "captures/07_home_offline.png", live: "pages/home.html?role=manager&state=open&offline=1",
-        title: "오프라인 네트워크 단절", sub: "상단 경고 배너 · 쓰기 차단",
-        roleLabel: "엣지 케이스", roleTone: "role-edge",
-        trigger: "지하/창고 등에서 navigator.onLine === false 단절 발생",
-        why: "기기 시계 기반 오프라인 출퇴근 체크(시각 조작·GPS 우회)를 원천 차단하고 즉시 안내",
-        guard: "상단 경고 배너 노출 + 출퇴근·오픈·마감·물품 등록 버튼 전체 disabled"
-      },
-      {
-        seq: "08", spec: "M1-B01", kind: "edge",
-        route: "/?sheet=gps-fail", img: "captures/08_gps_radius_fail_78m.png", live: "pages/home.html?role=crew&state=open&sheet=gps-fail",
-        title: "GPS 허용 반경 초과 (78m)", sub: "403 OUT_OF_RADIUS 차단",
-        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        id: "home-gps-fail", label: "GPS 출퇴근 체크 · 허용 반경 초과 (78m)", kind: "edge",
+        img: "captures/08_gps_radius_fail_78m.png", target: "pages/home.html?role=crew&state=open&sheet=gps-fail",
         trigger: "송리단길 매장 기준 좌표에서 78m 측정 (허용 40m 초과)",
         why: "상가 밀집 지역에서 집·지하철역 대리 출근 체크를 막기 위해 30~50m 정밀 반경 강제",
         guard: "POST /api/attendance/verify-gps (lib/gps/verify.ts Haversine) 403 OUT_OF_RADIUS 차단"
       },
       {
-        seq: "09", spec: "M1-B01", kind: "edge",
-        route: "/?sheet=gps-accuracy", img: "captures/09_gps_accuracy_warn_65m.png", live: "pages/home.html?role=crew&state=open&sheet=gps-accuracy",
-        title: "GPS 실내 정확도 불량 (±65m)", sub: "입구·창가 재측정 유도",
-        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        id: "home-gps-acc", label: "GPS 출퇴근 체크 · 실내 정확도 불량 (±65m)", kind: "edge",
+        img: "captures/09_gps_accuracy_warn_65m.png", target: "pages/home.html?role=crew&state=open&sheet=gps-accuracy",
         trigger: "실내 전파 오차로 coords.accuracy > 50m 측정 시",
         why: "실제 매장 안인데 전파가 튈 때 단순 실패 대신 '입구·창가 쪽 재측정' 행동 가이드 제공",
         guard: "accuracy > 50m 측정치는 통과 차단 + enableHighAccuracy 재측정 유도"
       },
       {
-        seq: "10", spec: "M1-B01", kind: "edge",
-        route: "/?state=prev-unclosed", img: "captures/10_gps_prev_unclosed_409.png", live: "pages/home.html?role=crew&state=prev-unclosed&sheet=attendance",
-        title: "전일 18h 미마감 차단 (409)", sub: "PREV_OPERATION_UNCLOSED",
-        roleLabel: "엣지 케이스", roleTone: "role-edge",
+        id: "home-prev-unclosed", label: "전일 18시간 이상 미마감 신규 출근 차단 (409)", kind: "edge",
+        img: "captures/10_gps_prev_unclosed_409.png", target: "pages/home.html?role=crew&state=prev-unclosed&sheet=attendance",
         trigger: "전일 영업일이 OPENED 상태로 18시간 초과 잔류 시 신규 출근 시도",
         why: "오늘 출근이 어제 영업일에 오귀속되어 급여·매출 정산이 꼬이는 치명적 사고 방지",
         guard: "서버 409 PREV_OPERATION_UNCLOSED 차단 · 관리자 마감 바로가기 안내"
       },
       {
-        seq: "11", spec: "M1-S04", kind: "core",
-        route: "/operations?state=before-open", img: "captures/11_ops_before_open_checklist.png", live: "pages/operations.html?role=manager&state=before-open",
-        title: "매장 오픈 · 필수 매뉴얼 체크", sub: "M1-F9 필수 체크리스트 강제",
-        roleLabel: "매니저·오픈 담당", roleTone: "role-manager",
+        id: "home-day0", label: "Day-0 첫 영업일 빈 상태 폴백", kind: "edge",
+        img: "captures/06_home_day0_empty.png", target: "pages/home.html?role=manager&state=day0-empty",
+        trigger: "전일 마감 기록·오늘 근무 일정·필요 물품이 모두 0건인 초기 상태",
+        why: "개시 첫날 빈 테이블로 레이아웃이 깨지거나 오류처럼 보이지 않도록 명확한 안내 문구 제공",
+        guard: "전일 CLOSED 레코드 null 허용 · 안전 폴백 문구 렌더링"
+      },
+      {
+        id: "home-offline", label: "오프라인 네트워크 단절 경고 & 쓰기 차단", kind: "edge",
+        img: "captures/07_home_offline.png", target: "pages/home.html?role=manager&state=open&offline=1",
+        trigger: "지하/창고 등에서 navigator.onLine === false 단절 발생",
+        why: "기기 시계 기반 오프라인 출퇴근 체크(시각 조작·GPS 우회)를 원천 차단하고 즉시 안내",
+        guard: "상단 경고 배너 노출 + 출퇴근·오픈·마감·물품 등록 버튼 전체 disabled"
+      }
+    ]
+  },
+  "operations": {
+    code: "M1-S04", route: "/operations", title: "오픈 · 마감", role: "사장 · 매니저 · 오픈 담당", cat: "ops",
+    defaultImg: "captures/11_ops_before_open_checklist.png",
+    defaultTarget: "pages/operations.html?role=manager&state=before-open",
+    notes: [
+      {
+        id: "ops-before-open", label: "오픈 전 · 필수 매뉴얼 체크리스트 강제 (M1-F9)", kind: "core",
+        img: "captures/11_ops_before_open_checklist.png", target: "pages/operations.html?role=manager&state=before-open",
         trigger: "영업일 오픈 전 /operations 진입",
         why: "CO2 밸브 오픈·냉각기 온도 등 안전/품질 필수 항목 체크 없이는 오픈 불가하도록 강제",
         guard: "is_required=true 전체 체크 필수 · 완료 시 open_checklist_snapshot jsonb 불변 저장"
       },
       {
-        seq: "12", spec: "M1-S05", kind: "edge",
-        route: "/operations/close", img: "captures/12_close_step1_unresolved.png", live: "pages/operations-close.html?role=manager&state=open",
-        title: "일일 마감 STEP 1 미해결 차단", sub: "퇴근 미체크 · 미출근 최상단",
-        roleLabel: "엣지 케이스", roleTone: "role-edge",
-        trigger: "퇴근 미체크·미출근 예정자가 남아 있는 상태로 마감 진입",
-        why: "미해결 근태를 방치한 마감으로 인한 월말 급여 누락·분쟁을 사전 차단",
-        guard: "미해결 최상단 정렬 · adjustAttendance(ADJUSTED 감사 로그) 또는 markShiftAbsent 해소 필수"
-      },
-      {
-        seq: "13", spec: "M1-S05", kind: "edge",
-        route: "/operations/close (단독 마감)", img: "captures/13_close_manager_solo_clockout.png", live: "pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok",
-        title: "매니저 단독 마감 동시 퇴근", sub: "close_store 원자적 RPC",
-        roleLabel: "엣지 케이스", roleTone: "role-edge",
-        trigger: "마감 진행 매니저 본인이 미퇴근 상태로 단독 일일 마감 진입",
-        why: "마감 전에 미리 퇴근하거나 본인을 강제 보정(ADJUSTED)해야 하는 비현실적 동선 제거",
-        guard: "close_store 원자적 RPC · GPS 40m 검증 후 NORMAL 퇴근 + 마감 단일 트랜잭션 커밋"
-      },
-      {
-        seq: "14", spec: "M1-S05", kind: "edge",
-        route: "/operations/close (급여 잠금)", img: "captures/14_close_payroll_locked_409.png", live: "pages/operations-close.html?role=manager&state=payroll-locked",
-        title: "급여 확정 월 근태 잠금 (409)", sub: "409 PAYROLL_LOCKED",
-        roleLabel: "엣지 케이스", roleTone: "role-edge",
-        trigger: "월말 급여 스냅샷이 확정된 월의 과거 근태 수정 시도",
-        why: "이미 정산·지급된 월의 근태를 사후 수정해 스냅샷과 불일치가 생기는 회계 오류 방지",
-        guard: "보정·미근무 버튼 전체 disabled + 서버 409 PAYROLL_LOCKED 차단"
-      },
-      {
-        seq: "14b", spec: "M1-S04", kind: "core",
-        route: "/operations?state=closed", img: "captures/14b_ops_closed_record.png", live: "pages/operations.html?role=manager&state=closed",
-        title: "마감 완료 기록 (새벽 귀속)", sub: "익일 01:15 · 체크 스냅샷 보존",
-        roleLabel: "매니저·사장", roleTone: "role-manager",
-        trigger: "자정을 넘긴 새벽 01:15 마감 완료 후 당일 영업일 기록 조회",
+        id: "ops-closed", label: "마감 완료 기록 · 새벽 01:15 단일 영업일 귀속", kind: "core",
+        img: "captures/14b_ops_closed_record.png", target: "pages/operations.html?role=manager&state=closed",
+        trigger: "자정을 넘긴 새벽 01:15 마감 완료 후 영업일 기록 조회",
         why: "새벽 마감도 전일 영업일 1건에 통합 귀속되고 오픈·마감 체크 스냅샷이 영구 보존됨을 확인",
         guard: "daily_operations.business_date 단일 귀속 · open/close_checklist_snapshot 불변 보존"
       }
     ]
   },
-  {
-    num: 3, title: "[매장] 허브 (M1-F8~F10)",
-    items: [
+  "operations-close": {
+    code: "M1-S05", route: "/operations/close", title: "일일 마감 · STEP 1 (출퇴근)", role: "사장 · 매니저 전용", cat: "ops",
+    defaultImg: "captures/12_close_step1_unresolved.png",
+    defaultTarget: "pages/operations-close.html?role=manager&state=open",
+    notes: [
       {
-        seq: "15", spec: "M1-S11", kind: "core",
-        route: "/store/recipes", img: "captures/15_store_recipes_grid.png", live: "pages/store-recipes.html?role=owner",
-        title: "매장 레시피북 목록", sub: "생맥주 푸어링 4종 · 사케 · 안주",
-        roleLabel: "전 직원 · 사장 편집", roleTone: "role-owner",
+        id: "close-unresolved", label: "STEP 1 · 퇴근 미체크·미출근 미해결 차단", kind: "edge",
+        img: "captures/12_close_step1_unresolved.png", target: "pages/operations-close.html?role=manager&state=open",
+        trigger: "퇴근 미체크·미출근 예정자가 남아 있는 상태로 마감 진입",
+        why: "미해결 근태를 방치한 마감으로 인한 월말 급여 누락·분쟁을 사전 차단",
+        guard: "미해결 최상단 정렬 · adjustAttendance(ADJUSTED 감사 로그) 또는 markShiftAbsent 해소 후 STEP 2 활성화"
+      },
+      {
+        id: "close-solo", label: "STEP 1 · 매니저 단독 마감 동시 퇴근 (close_store RPC)", kind: "edge",
+        img: "captures/13_close_manager_solo_clockout.png", target: "pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok",
+        trigger: "마감 진행 매니저 본인이 미퇴근 상태로 단독 일일 마감 진입",
+        why: "마감 전에 미리 퇴근하거나 본인을 강제 보정(ADJUSTED)해야 하는 비현실적 동선 제거",
+        guard: "close_store 원자적 RPC · GPS 40m 검증 후 NORMAL 퇴근 + 마감 단일 트랜잭션 커밋"
+      },
+      {
+        id: "close-locked", label: "STEP 1 · 급여 확정 완료 월 근태 보정 잠금 (409)", kind: "edge",
+        img: "captures/14_close_payroll_locked_409.png", target: "pages/operations-close.html?role=manager&state=payroll-locked",
+        trigger: "월말 급여 스냅샷이 확정된 월의 과거 근태 수정 시도",
+        why: "이미 정산·지급된 월의 근태를 사후 수정해 스냅샷과 불일치가 생기는 회계 오류 방지",
+        guard: "보정·미근무 버튼 전체 disabled + 서버 409 PAYROLL_LOCKED 차단"
+      }
+    ]
+  },
+  "operations-close-step2": {
+    code: "M1-S05 · STEP 2", route: "/operations/close?step=2", title: "일일 마감 · STEP 2 (매뉴얼·전달)", role: "STEP 1 완료 후 진입", cat: "ops",
+    defaultImg: "captures/13b_close_step2_checklist.png",
+    defaultTarget: "pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok&step=2",
+    notes: [
+      {
+        id: "close-step2", label: "STEP 2 · 마감 필수 매뉴얼 체크 & 전달사항 (STEP 1 종속)", kind: "core",
+        img: "captures/13b_close_step2_checklist.png", target: "pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok&step=2",
+        trigger: "STEP 1 출퇴근 확인 완료 후 [다음 단계] 클릭 시 진입",
+        why: "CO2 밸브 잠금·노즐 세척 등 필수 마감 절차 누락을 막고, 미처리 필요 물품과 익일 전달사항을 한 번에 점검",
+        guard: "STEP 1 미완료 시 진입 차단 · CLOSE 필수 매뉴얼 전체 체크 + 전달사항 입력 시 close_store 실행"
+      }
+    ]
+  },
+  "store-recipes": {
+    code: "M1-S11", route: "/store/recipes", title: "매장 레시피북", role: "전 직원 (사장 편집)", cat: "store",
+    defaultImg: "captures/15_store_recipes_grid.png",
+    defaultTarget: "pages/store-recipes.html?role=owner",
+    notes: [
+      {
+        id: "recipes-grid", label: "생맥주 푸어링 4종 · 사케 · 안주 검색 & 사장 CRUD", kind: "core",
+        img: "captures/15_store_recipes_grid.png", target: "pages/store-recipes.html?role=owner",
         trigger: "하단 [매장] 탭 진입 (3분할 허브: 레시피 | 매뉴얼 | 필요 물품)",
         why: "생맥주 푸어링 4종(퍼펙트·클래식·퓨어·밀코)·사케·안주 레시피를 신입 크루도 즉시 검색",
         guard: "전 재직자 SELECT · OWNER 전용 CRUD(RLS) · 편집 시 디스코드 알림 미발송"
-      },
+      }
+    ]
+  },
+  "store-recipe-detail": {
+    code: "M1-S12", route: "/store/recipes/[id]", title: "레시피 상세", role: "레시피북에서 진입", cat: "store",
+    defaultImg: "captures/16_store_recipe_detail_perfect.png",
+    defaultTarget: "pages/store-recipe-detail.html?id=rec-perfect&role=crew",
+    notes: [
       {
-        seq: "16", spec: "M1-S12", kind: "core",
-        route: "/store/recipes/rec-perfect", img: "captures/16_store_recipe_detail_perfect.png", live: "pages/store-recipe-detail.html?id=rec-perfect&role=crew",
-        title: "레시피 상세 (현장 뷰)", sub: "탭 확대 라이트박스 · 재료표",
-        roleLabel: "크루 (4탭)", roleTone: "role-crew",
-        trigger: "생맥주 - 퍼펙트 선택 · 어두운 바/주방 환경 열람",
+        id: "recipe-detail", label: "어두운 바/주방 고대비 뷰 · 탭 확대 라이트박스 · 재료표", kind: "core",
+        img: "captures/16_store_recipe_detail_perfect.png", target: "pages/store-recipe-detail.html?id=rec-perfect&role=crew",
+        trigger: "레시피 목록에서 특정 메뉴(예: 생맥주 - 퍼펙트) 선택",
         why: "탭 확대 라이트박스·액체:거품 비율 2열 표·15.5px 고대비 가이드로 푸어링 품질 표준화",
-        guard: "이미지(recipe-images)·재료(jsonb) 모두 선택 입력 허용 · 삭제 시 고아 이미지 정리"
-      },
+        guard: "이미지(recipe-images)·재료(jsonb) 모두 선택 입력 허용 · 삭제 시 고아 이미지 Best-Effort 정리"
+      }
+    ]
+  },
+  "store-manuals": {
+    code: "M1-S13", route: "/store/manuals", title: "오픈 · 마감 매뉴얼", role: "전 직원 (사장 편집)", cat: "store",
+    defaultImg: "captures/17_store_manuals_close.png",
+    defaultTarget: "pages/store-manuals.html?role=owner&tab=close",
+    notes: [
       {
-        seq: "17", spec: "M1-S13", kind: "core",
-        route: "/store/manuals?tab=close", img: "captures/17_store_manuals_close.png", live: "pages/store-manuals.html?role=owner&tab=close",
-        title: "오픈 · 마감 매뉴얼 관리", sub: "필수 체크 지정 · 사진 아코디언",
-        roleLabel: "전 직원 · 사장 편집", roleTone: "role-owner",
-        trigger: "[매장] → 매뉴얼 → 마감 매뉴얼(CLOSE) 탭 전환",
-        why: "표준 절차를 아코디언+참고 사진으로 관리하고 필수 항목을 오픈/마감 체크리스트에 자동 연동",
+        id: "manuals-list", label: "OPEN/CLOSE 매뉴얼 아코디언 · 필수 체크 자동 연동", kind: "core",
+        img: "captures/17_store_manuals_close.png", target: "pages/store-manuals.html?role=owner&tab=close",
+        trigger: "[매장] → 매뉴얼 → 오픈/마감 탭 전환",
+        why: "표준 절차를 사진·아코디언으로 관리하고 필수 항목을 오픈/마감 체크리스트에 자동 연동",
         guard: "OWNER 전용 CRUD · 매뉴얼 수정/삭제가 과거 영업일 체크 스냅샷을 훼손하지 않음"
-      },
+      }
+    ]
+  },
+  "store-supplies": {
+    code: "M1-S14", route: "/store/supplies", title: "매장 필요 물품", role: "전 직원 (관리자 구매 처리)", cat: "store",
+    defaultImg: "captures/18_store_supplies_urgent.png",
+    defaultTarget: "pages/store-supplies.html?role=manager",
+    notes: [
       {
-        seq: "18", spec: "M1-S14", kind: "core",
-        route: "/store/supplies", img: "captures/18_store_supplies_urgent.png", live: "pages/store-supplies.html?role=manager",
-        title: "매장 필요 물품 (긴급 우선)", sub: "3초 등록 · URGENT 디스코드 알림",
-        roleLabel: "전 직원 · 관리자 처리", roleTone: "role-manager",
-        trigger: "[매장] → 필요 물품 탭 (긴급 CO2 탱크 최상단 정렬)",
+        id: "supplies-urgent", label: "3초 등록 · URGENT 최상단 & 디스코드 알림 · 완료 아코디언", kind: "core",
+        img: "captures/18_store_supplies_urgent.png", target: "pages/store-supplies.html?role=manager",
+        trigger: "[매장] → 필요 물품 탭 진입",
         why: "영업 중 부족한 소모품을 3초 등록하고 긴급 항목만 디스코드 알림으로 발주 누락 방지",
         guard: "URGENT만 #오픈-마감 알림 · 구매 완료 토글은 OWNER/MANAGER · 완료 내역 기본 접힘"
       }
     ]
   },
-  {
-    num: 4, title: "근무표 · 급여 · 관리 · 문의",
-    items: [
+  "shifts": {
+    code: "M1-S06", route: "/shifts", title: "주간 근무표 · 결재", role: "전 직원 (관리자 CRUD/결재)", cat: "manage",
+    defaultImg: "captures/19_shifts_weekly.png",
+    defaultTarget: "pages/shifts.html?role=manager",
+    notes: [
       {
-        seq: "19", spec: "M1-S06", kind: "core",
-        route: "/shifts", img: "captures/19_shifts_weekly.png", live: "pages/shifts.html?role=manager",
-        title: "주간 근무표 CRUD & 결재", sub: "CLOSED일 차단 · 대타 원터치 승인",
-        roleLabel: "전 직원", roleTone: "role-all",
+        id: "shifts-crud", label: "주간 근무 일정 CRUD · CLOSED 마감일 차단 · 대타 결재", kind: "core",
+        img: "captures/19_shifts_weekly.png", target: "pages/shifts.html?role=manager",
         trigger: "주간 캘린더 일정 관리 및 대타·시간 변경 결재",
         why: "오픈 담당 지정과 대타·근무 변경 요청 원터치 승인/반려를 카톡 없이 한 곳에서 처리",
         guard: "CLOSED 마감 완료일 등록·수정·삭제·승인 차단 · 본인/퇴사자/과거 대타 요청 차단"
-      },
+      }
+    ]
+  },
+  "payroll": {
+    code: "M1-S07", route: "/payroll", title: "내 급여", role: "크루(시급제) · 매니저(월급제)", cat: "manage",
+    defaultImg: "captures/20_payroll_monthly_manager.png",
+    defaultTarget: "pages/payroll.html?role=manager",
+    notes: [
       {
-        seq: "20", spec: "M1-S07", kind: "core",
-        route: "/payroll (월급제)", img: "captures/20_payroll_monthly_manager.png", live: "pages/payroll.html?role=manager",
-        title: "내 급여 · 월급제 (MONTHLY)", sub: "김도윤 매니저 · 2,800,000원",
-        roleLabel: "매니저 · 월급제", roleTone: "role-manager",
-        trigger: "김도윤 매니저(pay_type = MONTHLY · 280만원) 급여 조회",
-        why: "시급제 크루와 월급제 매니저가 공존하는 실제 매장 고용 형태를 정확히 분리 표기",
+        id: "payroll-monthly", label: "고정 월급제(MONTHLY) · 시급제(HOURLY) 분기 & 불변 스냅샷", kind: "core",
+        img: "captures/20_payroll_monthly_manager.png", target: "pages/payroll.html?role=manager",
+        trigger: "김도윤 매니저(월급제 280만원) 또는 크루(시급제) 급여 명세 조회",
+        why: "시급제 크루와 월급제 매니저가 공존하는 실제 매장 고용 형태와 월말 조정 내역을 투명하게 분리 표기",
         guard: "RLS 본인 행만 조회 · OWNER 접근 시 /admin?tab=pay 자동 리다이렉트"
-      },
+      }
+    ]
+  },
+  "admin": {
+    code: "M1-S08", route: "/admin", title: "매장 관리", role: "사장 전용 (OWNER)", cat: "manage",
+    defaultImg: "captures/21_admin_payroll_adjust.png",
+    defaultTarget: "pages/admin.html?role=owner&tab=pay&modal=adjust",
+    notes: [
       {
-        seq: "21", spec: "M1-B11", kind: "edge",
-        route: "/admin?tab=pay&modal=adjust", img: "captures/21_admin_payroll_adjust.png", live: "pages/admin.html?role=owner&tab=pay&modal=adjust",
-        title: "사장 월말 급여 조정 & 확정", sub: "LEFT JOIN · ±조정 · 0원 하한",
-        roleLabel: "사장 전용", roleTone: "role-owner",
+        id: "admin-adjust", label: "LEFT JOIN 월말 급여 조정(±) · 확정 스냅샷 · 409 잠금", kind: "edge",
+        img: "captures/21_admin_payroll_adjust.png", target: "pages/admin.html?role=owner&tab=pay&modal=adjust",
         trigger: "OWNER가 급여 확정 전 직원별 보너스(+)/공제(-) 입력 시",
         why: "대타 보너스·가불 공제 등을 별도 엑셀 없이 사유 메모와 함께 스냅샷에 투명 반영",
         guard: "LEFT JOIN 재직자 전원 집계 · total_pay >= 0 DB CHECK 하한 · 확정 후 409 PAYROLL_LOCKED"
       },
       {
-        seq: "22", spec: "M1-S10", kind: "core",
-        route: "/support/inq-1", img: "captures/22_support_detail_signed_url.png", live: "pages/support-detail.html?id=inq-1&role=owner",
-        title: "개발자 문의 상세 (Signed URL)", sub: "비공개 버킷 · 진단 메타 · 답변",
-        roleLabel: "작성자 · 사장", roleTone: "role-owner",
-        trigger: "디스코드 #개발자-문의 Embed 링크 클릭 랜딩",
+        id: "admin-staff-gps", label: "직원 월급/시급 전환 · 초대 재발급 · OWNER 자폭 차단 · GPS 30~50m", kind: "core",
+        img: "captures/21_admin_payroll_adjust.png", target: "pages/admin.html?role=owner&tab=staff",
+        trigger: "매장 관리 → 직원·초대 코드 또는 매장 GPS 설정 탭 진입",
+        why: "사장 본인 실수 퇴사 차단, 초대 코드 재발급 시 구 코드 만료, 송리단길 30~50m 정밀 반경 설정",
+        guard: "OWNER 본인 비활성화 차단 · PII(연락처/계좌) 별도 테이블 격리 및 디스코드 미전송"
+      }
+    ]
+  },
+  "support": {
+    code: "M1-S09", route: "/support", title: "개발자 문의", role: "전 재직자", cat: "manage",
+    defaultImg: "captures/22a_support_form.png",
+    defaultTarget: "pages/support.html?role=manager",
+    notes: [
+      {
+        id: "support-form", label: "4유형 문의 접수 · 1280px 리사이즈 첨부 · 비식별 진단 자동 수집", kind: "core",
+        img: "captures/22a_support_form.png", target: "pages/support.html?role=manager",
+        trigger: "상단 [문의] 버튼 클릭 → 버그·기능 제안·긴급 장애 접수",
+        why: "현장 직원이 별도 메신저 없이 앱 안에서 스크린샷과 기기 환경을 담아 즉시 제보",
+        guard: "오프라인 시 접수 차단 · URGENT 유형만 개발자 멘션 · PII/토큰 수집 금지"
+      }
+    ]
+  },
+  "support-detail": {
+    code: "M1-S10", route: "/support/[id]", title: "문의 상세", role: "문의 목록·디스코드에서 진입", cat: "manage",
+    defaultImg: "captures/22_support_detail_signed_url.png",
+    defaultTarget: "pages/support-detail.html?id=inq-1&role=owner",
+    notes: [
+      {
+        id: "support-detail", label: "단기 Signed URL 스크린샷 · 진단 메타 · 상태/답변 관리", kind: "core",
+        img: "captures/22_support_detail_signed_url.png", target: "pages/support-detail.html?id=inq-1&role=owner",
+        trigger: "문의 목록 또는 디스코드 #개발자-문의 Embed 링크 클릭 랜딩",
         why: "현장 제보 버그를 스크린샷·비식별 진단 정보로 즉시 재현하고 처리 상태/답변 공유",
-        guard: "비공개 버킷 5분 단기 Signed URL 발급 · 작성자/OWNER RLS 격리 · PII 수집 금지"
+        guard: "비공개 버킷 5분 단기 Signed URL 발급 · 작성자/OWNER RLS 격리"
+      }
+    ]
+  }
+};
+
+/* ==========================================================================
+   2. SCENARIOS — 6개 시나리오별 시각적 플로우 (선행-종속 묶음 포함)
+   ========================================================================== */
+const SCENARIOS = [
+  {
+    id: "s1", num: "01", title: "신규 직원 온보딩 & 퇴사자 차단",
+    desc: "카카오 로그인 후 6자리 초대 코드로 프로필을 연결하고, 퇴사 처리 계정은 즉시 차단합니다.",
+    steps: [
+      {
+        type: "group", label: "선행 묶음 · 온보딩 분기", isBranch: false,
+        items: [
+          { pageId: "auth", noteId: "auth-default", subtitle: "카카오 3초 로그인", tag: "시작" },
+          { arrow: "코드 검증" },
+          { pageId: "auth", noteId: "auth-invite-error", subtitle: "만료·중복 차단", tag: "예외", isEdge: true },
+          { arrow: "퇴사 계정" },
+          { pageId: "auth-inactive", noteId: "inactive-block", subtitle: "접근 즉시 차단", tag: "차단", isEdge: true }
+        ]
+      },
+      { arrow: "연결 완료" },
+      { pageId: "home", noteId: "home-open", subtitle: "매장 운영 홈 진입", tag: "완료" }
+    ]
+  },
+  {
+    id: "s2", num: "02", title: "오픈 담당 출근 체크 & 매장 오픈 (GPS 예외)",
+    desc: "오픈 담당자가 출근 체크 시 발생할 수 있는 GPS 3대 예외를 통과한 뒤 필수 매뉴얼을 체크하고 매장을 엽니다.",
+    steps: [
+      { pageId: "home", noteId: "home-crew-open", subtitle: "오픈 전 최상단 안내", tag: "오픈 전" },
+      { arrow: "GPS 체크" },
+      {
+        type: "group", label: "GPS 3대 예외 분기 (서버 검증)", isBranch: true,
+        items: [
+          { pageId: "home", noteId: "home-gps-fail", subtitle: "반경 초과 (78m)", tag: "403", isEdge: true },
+          { pageId: "home", noteId: "home-gps-acc", subtitle: "실내 정확도 (±65m)", tag: "재측정", isEdge: true },
+          { pageId: "home", noteId: "home-prev-unclosed", subtitle: "전일 18h 미마감", tag: "409", isEdge: true }
+        ]
+      },
+      { arrow: "출근 통과" },
+      { pageId: "operations", noteId: "ops-before-open", subtitle: "필수 매뉴얼 체크", tag: "오픈 실행" },
+      { arrow: "오픈 완료" },
+      { pageId: "home", noteId: "home-open", subtitle: "영업 중 상태 전환", tag: "영업 중" }
+    ]
+  },
+  {
+    id: "s3", num: "03", title: "새벽 일일 마감 & 매니저 단독 동시 퇴근",
+    desc: "STEP 1에서 미해결 근태·단독 마감 동시 퇴근·확정 월 잠금을 검증한 뒤, 반드시 선행 완료 후 STEP 2로 넘어갑니다.",
+    steps: [
+      { pageId: "home", noteId: "home-open", subtitle: "영업 종료 · 마감 진입", tag: "시작" },
+      { arrow: "마감 시작" },
+      {
+        type: "group", label: "종속 위저드 · STEP 1 완료 후 STEP 2 진행", isBranch: false,
+        items: [
+          { pageId: "operations-close", noteId: "close-unresolved", subtitle: "미해결 근태 차단", tag: "STEP 1", isEdge: true },
+          { pageId: "operations-close", noteId: "close-solo", subtitle: "매니저 동시 퇴근", tag: "STEP 1", isEdge: true },
+          { pageId: "operations-close", noteId: "close-locked", subtitle: "확정 월 잠금 (409)", tag: "STEP 1", isEdge: true },
+          { arrow: "다음 단계" },
+          { pageId: "operations-close-step2", noteId: "close-step2", subtitle: "마감 매뉴얼·전달사항", tag: "STEP 2" }
+        ]
+      },
+      { arrow: "마감 완료" },
+      { pageId: "operations", noteId: "ops-closed", subtitle: "익일 01:15 단일 귀속", tag: "종결" }
+    ]
+  },
+  {
+    id: "s4", num: "04", title: "[매장] 허브 — 레시피북 · 매뉴얼 · 필요 물품",
+    desc: "신입 크루도 바로 찾아보는 푸어링 레시피, 오픈·마감 매뉴얼, 긴급 필요 물품 3초 등록 동선입니다.",
+    steps: [
+      {
+        type: "group", label: "선행 묶음 · 목록 → 상세", isBranch: false,
+        items: [
+          { pageId: "store-recipes", noteId: "recipes-grid", subtitle: "푸어링 4종·안주 검색", tag: "목록" },
+          { arrow: "메뉴 선택" },
+          { pageId: "store-recipe-detail", noteId: "recipe-detail", subtitle: "탭 확대 · 재료표", tag: "상세" }
+        ]
+      },
+      { arrow: "허브 탭" },
+      { pageId: "store-manuals", noteId: "manuals-list", subtitle: "OPEN/CLOSE 절차", tag: "매뉴얼" },
+      { arrow: "허브 탭" },
+      { pageId: "store-supplies", noteId: "supplies-urgent", subtitle: "긴급 우선 · 3초 등록", tag: "필요 물품" }
+    ]
+  },
+  {
+    id: "s5", num: "05", title: "주간 근무표 & 월말 급여 정산 (월급·시급)",
+    desc: "마감 완료일 보호가 적용된 근무표 관리부터 월급제·시급제 조회, 사장님 월말 조정 및 불변 스냅샷 확정 흐름입니다.",
+    steps: [
+      { pageId: "shifts", noteId: "shifts-crud", subtitle: "일정 CRUD · 대타 결재", tag: "근무표" },
+      { arrow: "월말 집계" },
+      { pageId: "payroll", noteId: "payroll-monthly", subtitle: "월급제 · 시급제 명세", tag: "내 급여" },
+      { arrow: "사장 정산" },
+      { pageId: "admin", noteId: "admin-adjust", subtitle: "LEFT JOIN · ±조정·확정", tag: "확정", isEdge: true }
+    ]
+  },
+  {
+    id: "s6", num: "06", title: "현장 예외 상황 (Day-0 · 오프라인) & 개발자 문의",
+    desc: "첫 영업일 빈 화면과 오프라인 단절 가드, 그리고 현장 오류 제보 → 디스코드 연동 상세 확인 흐름입니다.",
+    steps: [
+      { pageId: "home", noteId: "home-day0", subtitle: "첫 영업일 빈 상태", tag: "Day-0", isEdge: true },
+      { pageId: "home", noteId: "home-offline", subtitle: "네트워크 단절 차단", tag: "오프라인", isEdge: true },
+      { arrow: "오류 제보" },
+      {
+        type: "group", label: "선행 묶음 · 작성 → 상세", isBranch: false,
+        items: [
+          { pageId: "support", noteId: "support-form", subtitle: "4유형 문의·진단 첨부", tag: "작성" },
+          { arrow: "알림 랜딩" },
+          { pageId: "support-detail", noteId: "support-detail", subtitle: "Signed URL · 답변", tag: "상세" }
+        ]
       }
     ]
   }
 ];
 
-const ALL_ITEMS = LANES.flatMap(l => l.items);
-let activeFilter = "all";
-let visibleItems = [...ALL_ITEMS];
-let currentSeq = new URLSearchParams(location.search).get("item") || "04";
-if (!ALL_ITEMS.some(x => x.seq === currentSeq)) currentSeq = "04";
-let deviceMode = "mobile";
-let toastTimer = null;
-
-const listEl = document.getElementById("story-list");
-const stageEl = document.getElementById("stage");
-const frameEl = document.getElementById("live-frame");
-const insEl = document.getElementById("inspector");
-const toastEl = document.getElementById("toast");
-
-function showToast(msg) {
-  clearTimeout(toastTimer);
-  toastEl.textContent = msg;
-  toastEl.classList.add("show");
-  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2500);
-}
-
-function absoluteUrl(rel) {
-  try { return new URL(rel, location.href).href; } catch { return rel; }
-}
-
-function copyUrl(rel) {
-  const url = absoluteUrl(rel);
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(url).then(() => showToast("공개 CTA URL을 복사했어요.")).catch(() => showToast(url));
-  } else showToast(url);
-}
-
-function renderSidebar() {
-  visibleItems = [];
-  let html = "";
-  for (const lane of LANES) {
-    const items = lane.items.filter(x => activeFilter === "all" || x.kind === activeFilter);
-    if (!items.length) continue;
-    html += '<div class="lane-label"><i>' + lane.num + '</i>' + lane.title + '</div>';
-    for (const it of items) {
-      visibleItems.push(it);
-      html += '<button type="button" class="story-item ' + (it.kind === "edge" ? "is-edge" : "") + ' ' + (it.seq === currentSeq ? "active" : "") + '" data-seq="' + it.seq + '">' +
-        '<span class="story-seq">' + it.seq + '</span>' +
-        '<span class="story-text"><strong>' + it.title + '</strong><small>' + it.sub + '</small></span>' +
-        (it.kind === "edge" ? '<span class="edge-dot" title="엣지 케이스"></span>' : '') +
-        '</button>';
-    }
+/* ==========================================================================
+   3. ALL PAGES LAYOUT — 선행-종속 묶음 4개 + 독립 페이지 6개 (하이라이팅 OFF)
+   ========================================================================== */
+const ALL_PAGE_SECTIONS = [
+  {
+    cat: "onboarding", title: "진입 · 온보딩", desc: "카카오 로그인 선행 후 초대 코드 또는 퇴사 차단으로 분기",
+    blocks: [
+      { type: "group", label: "선행 묶음 · 온보딩", pages: ["auth", "auth-inactive"] }
+    ]
+  },
+  {
+    cat: "ops", title: "일일 운영 · 오픈 · 마감 위저드", desc: "일일 마감 STEP 2는 항상 STEP 1 선행 완료 후 진입",
+    blocks: [
+      { type: "single", pageId: "home" },
+      { type: "group", label: "선행 묶음 · 오픈·마감 → STEP 1 → STEP 2", pages: ["operations", "operations-close", "operations-close-step2"] }
+    ]
+  },
+  {
+    cat: "store", title: "[매장] 허브 (레시피 · 매뉴얼 · 필요 물품)", desc: "레시피 상세는 레시피북 목록에서 진입",
+    blocks: [
+      { type: "group", label: "선행 묶음 · 레시피 목록 → 상세", pages: ["store-recipes", "store-recipe-detail"] },
+      { type: "single", pageId: "store-manuals" },
+      { type: "single", pageId: "store-supplies" }
+    ]
+  },
+  {
+    cat: "manage", title: "근무표 · 급여 · 매장 관리 · 개발자 문의", desc: "문의 상세는 문의 목록 또는 디스코드 알림에서 진입",
+    blocks: [
+      { type: "single", pageId: "shifts" },
+      { type: "single", pageId: "payroll" },
+      { type: "single", pageId: "admin" },
+      { type: "group", label: "선행 묶음 · 문의 작성 → 상세", pages: ["support", "support-detail"] }
+    ]
   }
-  listEl.innerHTML = html;
+];
+
+/* ==========================================================================
+   4. STATE & RENDERING
+   ========================================================================== */
+const initSp = new URLSearchParams(location.search);
+let viewMode = initSp.get("view") === "all" ? "all" : "scenarios";
+let scenarioFilter = initSp.get("scenario") || "all";
+let allCatFilter = "all";
+
+let modalState = {
+  pageId: null,
+  highlightNoteId: null, // 시나리오에서 열었을 때만 값 존재 (전체 페이지에서는 null)
+  selectedNoteId: null,
+  scenarioTitle: ""
+};
+
+const boardRoot = document.getElementById("board-root");
+const filterBar = document.getElementById("filter-bar");
+const introTitle = document.getElementById("intro-title");
+const introDesc = document.getElementById("intro-desc");
+const modal = document.getElementById("page-modal");
+
+function mockupHref(target) {
+  const from = viewMode === "all" ? "all" : (scenarioFilter !== "all" ? scenarioFilter : "");
+  return "mockup.html?target=" + encodeURIComponent(target) + (from ? "&from=" + encodeURIComponent(from) : "");
 }
 
-function selectItem(seq, pushHistory = true) {
-  const item = ALL_ITEMS.find(x => x.seq === seq) || visibleItems[0] || ALL_ITEMS[0];
-  currentSeq = item.seq;
+function renderScenarioNode(item, scenarioTitle) {
+  const page = PAGES[item.pageId];
+  const note = page.notes.find(n => n.id === item.noteId) || page.notes[0];
+  const tagCls = item.isEdge ? "tag-edge" : (item.tag?.startsWith("STEP") ? "tag-step" : "tag-core");
+  return '<button type="button" class="wf-node ' + (item.isEdge ? "is-edge" : "") + '" data-open-page="' + item.pageId + '" data-note-id="' + note.id + '" data-scenario="' + scenarioTitle + '">' +
+    '<div class="node-top"><span class="node-code">' + page.code + '</span><span class="node-tag ' + tagCls + '">' + item.tag + '</span></div>' +
+    '<div class="node-thumb"><img src="' + note.img + '" alt="' + page.title + '" loading="lazy"></div>' +
+    '<div class="node-body"><strong>' + page.title + '</strong><small>' + item.subtitle + '</small></div>' +
+    '</button>';
+}
 
-  const embedSrc = item.live + (item.live.includes("?") ? "&embed=1" : "?embed=1");
-  document.getElementById("t-spec").textContent = item.spec;
-  document.getElementById("t-title").textContent = item.title;
-  document.getElementById("t-route").textContent = item.route;
-  document.getElementById("btn-tab").href = item.live;
+function renderAllPageNode(pageId) {
+  const page = PAGES[pageId];
+  return '<button type="button" class="wf-node" data-open-page="' + pageId + '" data-note-id="" data-scenario="">' +
+    '<div class="node-top"><span class="node-code">' + page.code + '</span><span class="node-tag tag-count">특이사항 ' + page.notes.length + '건</span></div>' +
+    '<div class="node-thumb"><img src="' + page.defaultImg + '" alt="' + page.title + '" loading="lazy"></div>' +
+    '<div class="node-body"><strong>' + page.title + '</strong><span class="node-route">' + page.route + '</span><small>' + page.role + '</small></div>' +
+    '</button>';
+}
 
-  insEl.className = "inspector" + (item.kind === "edge" ? " is-edge" : "");
-  const roleEl = document.getElementById("i-role");
-  roleEl.textContent = item.roleLabel;
-  roleEl.className = "role-tag " + item.roleTone;
-  document.getElementById("i-seq").textContent = "#" + item.seq + " · " + item.spec;
-  document.getElementById("i-title").textContent = item.title;
-  document.getElementById("i-trigger").textContent = item.trigger;
-  document.getElementById("i-why").textContent = item.why;
-  document.getElementById("i-guard").textContent = item.guard;
-  document.getElementById("i-png").href = item.img;
+function renderArrow(label) {
+  return '<div class="flow-arrow" aria-hidden="true"><span class="arw">→</span>' + (label ? '<span>' + label + '</span>' : '') + '</div>';
+}
 
-  frameEl.src = embedSrc;
-
-  document.querySelectorAll(".story-item").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.seq === currentSeq);
-  });
-  const activeBtn = listEl.querySelector('.story-item.active');
-  if (activeBtn) activeBtn.scrollIntoView({ block: "nearest" });
-
-  if (pushHistory && location.protocol.startsWith("http")) {
-    const sp = new URLSearchParams(location.search);
-    sp.set("item", currentSeq);
-    history.replaceState(null, "", "?" + sp.toString());
+function renderFilters() {
+  if (viewMode === "scenarios") {
+    const chips = [["all", "전체 시나리오 (6)"], ...SCENARIOS.map(s => [s.id, s.num + ". " + s.title.split(" · ")[0].split(" & ")[0].split(" — ")[0]])];
+    filterBar.innerHTML = chips.map(([id, label]) =>
+      '<button type="button" class="fchip ' + (scenarioFilter === id ? "active" : "") + '" data-sfilter="' + id + '">' + label + '</button>'
+    ).join("");
+  } else {
+    const chips = [
+      ["all", "전체 영역"],
+      ["onboarding", "온보딩"],
+      ["ops", "운영 · 오픈/마감"],
+      ["store", "[매장] 허브"],
+      ["manage", "근무 · 급여 · 관리 · 문의"]
+    ];
+    filterBar.innerHTML = chips.map(([id, label]) =>
+      '<button type="button" class="fchip ' + (allCatFilter === id ? "active" : "") + '" data-cfilter="' + id + '">' + label + '</button>'
+    ).join("");
   }
 }
 
-function step(delta) {
-  if (!visibleItems.length) return;
-  const idx = Math.max(0, visibleItems.findIndex(x => x.seq === currentSeq));
-  const next = visibleItems[(idx + delta + visibleItems.length) % visibleItems.length];
-  selectItem(next.seq);
+function renderBoard() {
+  document.querySelectorAll("#mode-tabs button").forEach(b => b.classList.toggle("active", b.dataset.mode === viewMode));
+  renderFilters();
+
+  if (viewMode === "scenarios") {
+    introTitle.textContent = "M1 시나리오별 와이어프레임";
+    introDesc.innerHTML = '실제 매장 운영 흐름에 따라 화면을 연결했습니다. <strong>특정 페이지를 클릭하면 페이지 특이사항 모달</strong>이 열리며, 호출한 시나리오의 핵심 특이사항이 최상단에 하이라이팅됩니다.';
+    const list = SCENARIOS.filter(s => scenarioFilter === "all" || s.id === scenarioFilter);
+    boardRoot.innerHTML = '<div class="scenario-list">' + list.map(s => {
+      const sLabel = "시나리오 " + s.num + " · " + s.title;
+      const trackHtml = s.steps.map(st => {
+        if (st.arrow) return renderArrow(st.arrow);
+        if (st.type === "group") {
+          const inner = st.items.map(sub => sub.arrow ? renderArrow(sub.arrow) : renderScenarioNode(sub, sLabel)).join("");
+          return '<div class="dep-group ' + (st.isBranch ? "is-branch" : "") + '"><span class="dep-label">' + st.label + '</span>' + inner + '</div>';
+        }
+        return renderScenarioNode(st, sLabel);
+      }).join("");
+
+      return '<section class="scenario-card">' +
+        '<div class="scenario-head"><div>' +
+          '<div class="scenario-title"><span class="s-num">SCENARIO ' + s.num + '</span><h2>' + s.title + '</h2></div>' +
+          '<p class="scenario-desc">' + s.desc + '</p>' +
+        '</div></div>' +
+        '<div class="flow-track">' + trackHtml + '</div>' +
+      '</section>';
+    }).join("") + '</div>';
+  } else {
+    introTitle.textContent = "M1 전체 페이지 (선행-종속 그룹 구성)";
+    introDesc.innerHTML = 'M1의 모든 고유 페이지를 한눈에 볼 수 있습니다. 선행 페이지가 필수인 하위 화면은 묶어서 배치했으며, <strong>페이지를 클릭하면 하이라이팅 없이 해당 페이지의 전체 특이사항</strong>을 확인할 수 있습니다.';
+    const secs = ALL_PAGE_SECTIONS.filter(sec => allCatFilter === "all" || sec.cat === allCatFilter);
+    boardRoot.innerHTML = '<div class="all-pages-wrap">' + secs.map(sec => {
+      const blocksHtml = sec.blocks.map(b => {
+        if (b.type === "single") return renderAllPageNode(b.pageId);
+        const inner = b.pages.map((pid, idx) => (idx > 0 ? renderArrow("") : "") + renderAllPageNode(pid)).join("");
+        return '<div class="dep-group"><span class="dep-label">' + b.label + '</span>' + inner + '</div>';
+      }).join("");
+      return '<section class="scenario-card">' +
+        '<div class="all-section-title"><h2>' + sec.title + '</h2><span>' + sec.desc + '</span></div>' +
+        '<div class="all-flow-wrap">' + blocksHtml + '</div>' +
+      '</section>';
+    }).join("") + '</div>';
+  }
 }
 
-document.getElementById("filter-seg").addEventListener("click", ev => {
-  const b = ev.target.closest("button[data-filter]");
-  if (!b) return;
-  activeFilter = b.dataset.filter;
-  document.querySelectorAll("#filter-seg button").forEach(x => x.classList.toggle("active", x === b));
-  renderSidebar();
-  if (!visibleItems.some(x => x.seq === currentSeq) && visibleItems[0]) {
-    selectItem(visibleItems[0].seq);
+function renderModal() {
+  const page = PAGES[modalState.pageId];
+  if (!page) return;
+  const isHighlightedMode = Boolean(modalState.highlightNoteId);
+  const selectedNote = page.notes.find(n => n.id === modalState.selectedNoteId) || page.notes[0];
+
+  document.getElementById("pm-code").textContent = page.code;
+  document.getElementById("pm-route").textContent = page.route;
+  document.getElementById("pm-title").textContent = page.title;
+
+  const spPill = document.getElementById("pm-scenario-pill");
+  if (isHighlightedMode && modalState.scenarioTitle) {
+    spPill.textContent = modalState.scenarioTitle;
+    spPill.style.display = "inline-block";
+  } else {
+    spPill.style.display = "none";
   }
-});
 
-listEl.addEventListener("click", ev => {
-  const b = ev.target.closest("button[data-seq]");
+  document.getElementById("pm-img").src = selectedNote.img;
+  document.getElementById("pm-img").alt = page.title + " - " + selectedNote.label;
+  document.getElementById("pm-go-mockup").href = mockupHref(selectedNote.target);
+  document.getElementById("pm-cap").textContent = "선택된 상태: " + selectedNote.label + " · 목업 페이지에서 모바일/데스크톱 토글 가능";
+
+  function noteCardHtml(n, highlighted) {
+    const isSel = modalState.userPickedNote && n.id === selectedNote.id;
+    const cls = "note-item" +
+      (highlighted ? " is-highlighted" : "") +
+      (n.kind === "edge" ? " is-edge-note" : "") +
+      (!highlighted && isSel ? " is-selected" : "");
+    return '<button type="button" class="' + cls + '" data-select-note="' + n.id + '">' +
+      '<div class="note-top"><strong>' + n.label + '</strong>' +
+      (highlighted ? '<span class="hl-badge">★ 현재 시나리오 특이사항</span>' : (n.kind === "edge" ? '<span class="node-tag tag-edge">예외 분기</span>' : '<span class="node-tag tag-core">핵심 흐름</span>')) +
+      '</div>' +
+      '<dl class="note-grid">' +
+        '<div><dt>분기 조건</dt><dd>' + n.trigger + '</dd></div>' +
+        '<div><dt>현장 이유</dt><dd>' + n.why + '</dd></div>' +
+        '<div><dt>서버 가드</dt><dd class="guard-dd">' + n.guard + '</dd></div>' +
+      '</dl></button>';
+  }
+
+  const notesBox = document.getElementById("pm-notes");
+  if (isHighlightedMode) {
+    const primary = page.notes.find(n => n.id === modalState.highlightNoteId) || page.notes[0];
+    const others = page.notes.filter(n => n.id !== primary.id);
+    notesBox.innerHTML =
+      '<div class="pm-sec-label hl-label">★ 호출한 시나리오의 핵심 특이사항</div>' +
+      noteCardHtml(primary, true) +
+      (others.length
+        ? '<div class="pm-sec-label">이 페이지의 다른 특이사항 (' + others.length + '건 · 클릭하여 미리보기 전환)</div>' +
+          others.map(n => noteCardHtml(n, false)).join("")
+        : '');
+  } else {
+    notesBox.innerHTML =
+      '<div class="pm-sec-label">이 페이지의 전체 특이사항 (' + page.notes.length + '건' + (page.notes.length > 1 ? ' · 항목 클릭 시 미리보기 전환' : '') + ')</div>' +
+      page.notes.map(n => noteCardHtml(n, false)).join("");
+  }
+}
+
+function openPageModal(pageId, highlightNoteId = "", scenarioTitle = "") {
+  const page = PAGES[pageId];
+  if (!page) return;
+  modalState = {
+    pageId,
+    highlightNoteId: highlightNoteId || null,
+    selectedNoteId: highlightNoteId || page.notes[0].id,
+    userPickedNote: false,
+    scenarioTitle: scenarioTitle || ""
+  };
+  renderModal();
+  if (!modal.open) modal.showModal();
+}
+
+document.getElementById("mode-tabs").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-mode]");
   if (!b) return;
-  selectItem(b.dataset.seq);
-  document.body.classList.remove("drawer-open");
+  viewMode = b.dataset.mode;
+  renderBoard();
 });
 
-document.getElementById("dev-seg").addEventListener("click", ev => {
-  const b = ev.target.closest("button[data-dev]");
-  if (!b) return;
-  deviceMode = b.dataset.dev;
-  document.querySelectorAll("#dev-seg button").forEach(x => x.classList.toggle("active", x === b));
-  stageEl.classList.toggle("desktop-mode", deviceMode === "desktop");
+filterBar.addEventListener("click", ev => {
+  const sb = ev.target.closest("button[data-sfilter]");
+  if (sb) { scenarioFilter = sb.dataset.sfilter; return renderBoard(); }
+  const cb = ev.target.closest("button[data-cfilter]");
+  if (cb) { allCatFilter = cb.dataset.cfilter; return renderBoard(); }
 });
 
-const insBtn = document.getElementById("btn-ins");
-insBtn.addEventListener("click", () => {
-  const hidden = document.body.classList.toggle("hide-inspector");
-  insBtn.classList.toggle("active", !hidden);
+boardRoot.addEventListener("click", ev => {
+  const node = ev.target.closest("[data-open-page]");
+  if (!node) return;
+  openPageModal(node.dataset.openPage, node.dataset.noteId, node.dataset.scenario);
 });
 
-document.getElementById("btn-prev").addEventListener("click", () => step(-1));
-document.getElementById("btn-next").addEventListener("click", () => step(1));
-document.getElementById("btn-copy").addEventListener("click", () => {
-  const it = ALL_ITEMS.find(x => x.seq === currentSeq);
-  if (it) copyUrl(it.live);
-});
-document.getElementById("i-copy").addEventListener("click", () => {
-  const it = ALL_ITEMS.find(x => x.seq === currentSeq);
-  if (it) copyUrl(it.live);
+document.getElementById("pm-notes").addEventListener("click", ev => {
+  const card = ev.target.closest("[data-select-note]");
+  if (!card) return;
+  modalState.selectedNoteId = card.dataset.selectNote;
+  modalState.userPickedNote = true;
+  renderModal();
 });
 
-document.getElementById("open-drawer").addEventListener("click", () => document.body.classList.add("drawer-open"));
-document.getElementById("close-drawer").addEventListener("click", () => document.body.classList.remove("drawer-open"));
-document.getElementById("drawer-backdrop").addEventListener("click", () => document.body.classList.remove("drawer-open"));
+document.getElementById("pm-close").addEventListener("click", () => modal.close());
+modal.addEventListener("click", ev => { if (ev.target === modal) modal.close(); });
 
-document.addEventListener("keydown", ev => {
-  if (ev.target.matches("input,textarea,select")) return;
-  if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") { ev.preventDefault(); step(-1); }
-  if (ev.key === "ArrowRight" || ev.key === "ArrowDown") { ev.preventDefault(); step(1); }
-});
+renderBoard();
 
-renderSidebar();
-selectItem(currentSeq, false);
+// Optional URL hook for quick modal preview (e.g. ?openPage=operations-close&note=close-solo&sc=시나리오+3)
+if (initSp.get("openPage")) {
+  openPageModal(initSp.get("openPage"), initSp.get("note") || "", initSp.get("sc") || "");
+}
 </script>
 </body>
 </html>
