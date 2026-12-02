@@ -6,11 +6,22 @@
 
 ## M1 화면 미리보기 & 시나리오 와이어프레임
 
-송리단길 벌컥 실제 매장 인테리어와 빈티지 메뉴판 컨셉([`DESIGN.md`](DESIGN.md))을 반영한 M1 운영 화면입니다. **아래 스크린샷이나 `목업 보기` 링크를 클릭하면 모바일·데스크톱 전환이 가능한 인터랙티브 목업 페이지로 바로 이동**합니다.
+송리단길 벌컥 실제 매장 인테리어와 빈티지 메뉴판 컨셉([`DESIGN.md`](DESIGN.md))을 반영한 M1 운영 화면입니다. **아래 와이어프레임 보드 또는 목업 스크린샷을 클릭하면 역할별 시나리오 분기 보드와 모바일·데스크톱 인터랙티브 목업으로 바로 이동**합니다.
 
 > 🌐 **[역할별 시나리오 와이어프레임 보드 바로가기 ↗](https://bulkuk.pages.dev/design/)** · [M1 화면 정의서](docs/milestones/m1/screen-spec.md) · [디자인 가이드](design/README.md)
 
 <table>
+  <tr>
+    <th align="center" colspan="2">역할별 시나리오 와이어프레임 보드 (사장 · 매니저 · 크루)</th>
+  </tr>
+  <tr>
+    <td align="center" valign="middle" colspan="2">
+      <a href="https://bulkuk.pages.dev/design/">
+        <img src="design/previews/wireframe-board.png" alt="벌컥 M1 역할별 시나리오 와이어프레임 보드" width="100%" />
+      </a><br/>
+      <a href="https://bulkuk.pages.dev/design/"><b>▶ 역할별 시나리오 와이어프레임 보드 바로가기 ↗</b></a>
+    </td>
+  </tr>
   <tr>
     <th align="center" width="72%">운영 홈 · 데스크톱 (1280px)</th>
     <th align="center" width="28%">운영 홈 · 모바일 PWA (390px)</th>

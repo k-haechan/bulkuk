@@ -1,7 +1,7 @@
 # 벌컥 (Bulkuk) M1 디자인 · 페이지별 HTML & 와이어프레임 보드
 
 송리단길 벌컥 매장 인테리어와 빈티지 메뉴판 컨셉([`DESIGN.md`](../DESIGN.md))을 반영한 **M1 디자인 단일 원본(Design Source of Truth)** 디렉터리입니다.
-별도 빌드 도구 없이 로컬 브라우저(`file://` 또는 정적 HTTP 서버)에서 바로 열어 모든 화면과 실제 인터랙션을 확인할 수 있습니다.
+Cloudflare Pages 라이브 배포 페이지를 통해 별도 설치 없이 브라우저에서 모든 화면과 실제 인터랙션을 바로 확인할 수 있습니다.
 
 ---
 
@@ -11,6 +11,17 @@
 > 📑 **[M1 화면 정의서 · 31장 스크린샷 & 예외 명세 SSOT (`screen-spec.md`)](../docs/milestones/m1/screen-spec.md)** · **[디자인 시스템 (`DESIGN.md`)](../DESIGN.md)**
 
 <table>
+  <tr>
+    <th align="center" colspan="2">역할별 시나리오 와이어프레임 보드 (사장 · 매니저 · 크루)</th>
+  </tr>
+  <tr>
+    <td align="center" valign="middle" colspan="2">
+      <a href="https://bulkuk.pages.dev/design/">
+        <img src="previews/wireframe-board.png" alt="벌컥 M1 역할별 시나리오 와이어프레임 보드" width="100%" />
+      </a><br/>
+      <a href="https://bulkuk.pages.dev/design/"><b>▶ 역할별 시나리오 와이어프레임 보드 바로가기 ↗</b></a>
+    </td>
+  </tr>
   <tr>
     <th align="center" width="72%">운영 홈 · 데스크톱 (1280px)</th>
     <th align="center" width="28%">운영 홈 · 모바일 PWA (390px)</th>
@@ -35,22 +46,11 @@
 
 ---
 
-## 1. 바로 열어보기
+## 1. 바로 열어보기 (Cloudflare Pages)
 
-### 방법 A: 파일 직접 열기 (`file://`)
-- 저장소 루트에서 **`design/index.html`** 을 브라우저로 열면 **사장 · 매니저 · 크루 역할별 시나리오 분기 와이어프레임**이 로드됩니다.
-- 특정 페이지를 클릭하면 호출한 시나리오의 분기 요약이 최상단에 하이라이팅된 모달이 열리고, **`화면 정의서 상세 (M1-SXX)`** 링크와 **`목업 페이지 바로가기`** 버튼으로 `design/mockup.html`에서 모바일/데스크톱을 토글하며 직접 조작할 수 있습니다.
-- 개별 화면은 `design/pages/*.html` 파일을 직접 열어도 독립 실행됩니다.
-
-### 방법 B: 로컬 정적 서버 실행 (권장)
-```bash
-python3 -m http.server 8080
-# 브라우저에서 http://localhost:8080/design/ 열기
-```
-
-### 방법 C: Cloudflare Pages 배포 페이지
-- 역할별 와이어프레임 보드: https://bulkuk.pages.dev/design/ (`?role=owner|manager|crew&scenario=...&device=mobile|desktop`)
-- 목업 페이지 직접 열기: `https://bulkuk.pages.dev/design/mockup.html?target=pages%2Foperations-close.html%3Frole%3Dmanager%26state%3Dmanager-solo-close%26modal%3Dsolo-gps-ok`
+- **역할별 시나리오 와이어프레임 보드:** https://bulkuk.pages.dev/design/  
+  *(쿼리 파라미터 지원: `?role=owner|manager|crew&scenario=o1|o2|o3|m1|m2|m3|c1|c2|c3&device=mobile|desktop`)*
+- **인터랙티브 목업 딥링크 예시:** https://bulkuk.pages.dev/design/mockup.html?target=pages%2Foperations-close.html%3Frole%3Dmanager%26state%3Dmanager-solo-close%26modal%3Dsolo-gps-ok
 
 ---
 
@@ -63,7 +63,7 @@ design/
 ├── README.md                     # 이 문서
 ├── captures/                     # 31개 주요 분기·역할·엣지 케이스 2x 모바일 PNG (screen-spec.md 공용)
 ├── captures-desktop/             # 31개 동일 분기 1.5x 데스크톱 WebP (1920×1200)
-├── previews/                     # README 문서용 정적 화면 캡처 (home-desktop.png, home-mobile.png)
+├── previews/                     # README 문서용 정적 화면 캡처 (wireframe-board.png, home-desktop.png, home-mobile.png)
 ├── shared/
 │   ├── tokens.css                # DESIGN.md v2 CSS 토큰 (올리브-차콜 다크, 앰버 #F7BA55, 메뉴판 크림지 #E8DFC5)
 │   ├── base.css                  # 공용 반응형 셸, 5탭 하단 바, 히어로, [매장] 허브, 바텀시트, 9:16 온보딩 스타일
