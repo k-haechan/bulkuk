@@ -1,9 +1,9 @@
 # M1 TRD — 1차 선물 버전 기술 요구사항 및 구현 명세
 
 * **마일스톤:** M1 (Milestone 1)
-* **연관 문서:** [M1 BRD](brd.md) · [M1 PRD](prd.md) · [M1 화면 정의서](screen-spec.md) · [`context.md`](../../context.md)
+* **연관 문서:** [M1 BRD](brd.md) · [M1 PRD](prd.md) · [M1 화면 정의서](screen-spec.md) · [`context.md`](../../context.md) · [`ADR 인덱스`](../../adr/README.md)
 
-> 공통 시스템 아키텍처, 기술 스택, 2단계 환경 분리(`dev`/`prod`), 시크릿 격리 및 소유권 이관 절차는 [`context.md`](../../context.md)를 따른다. 이 문서는 **M1 구현에 필요한 상세 DB 스키마, RLS 정책, Next.js 서버 인터페이스(Route Handlers · Server Actions · 내부 모듈), PWA 설정, 배치 및 NFR**을 정의한다. (Layer 2 상주 AI 봇용 `/api/bot-query` 및 정규화 `v_bot_*` Read Views는 M1.5 Bot Add-on 단계로 분리하여 [`docs/bots/README.md`](../../bots/README.md)에 정의한다.)
+> 공통 시스템 아키텍처, 기술 스택, 2단계 환경 분리(`dev`/`prod`), 시크릿 격리 및 소유권 이관 절차는 [`context.md`](../../context.md)를, 각 설계 결정의 배경·기각 대안·트레이드오프는 [`docs/adr/`](../../adr/README.md)([ADR-0001](../../adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md)~[ADR-0008](../../adr/0008-시급제-월급제-혼합-정산-및-불변-급여-스냅샷.md))을 따른다. 이 문서는 **M1 구현에 필요한 상세 DB 스키마, RLS 정책, Next.js 서버 인터페이스(Route Handlers · Server Actions · 내부 모듈), PWA 설정, 배치 및 NFR**을 정의한다. (Layer 2 상주 AI 봇용 `/api/bot-query` 및 정규화 `v_bot_*` Read Views는 M1.5 Bot Add-on 단계로 분리하여 [`docs/bots/README.md`](../../bots/README.md)에 정의한다.)
 
 ---
 
@@ -249,8 +249,8 @@
 * **인덱스:** `CREATE INDEX idx_supply_requests_store_status ON supply_requests (store_id, status, urgency DESC, created_at DESC);`
 
 ### 1.3 Supabase Storage 비공개 버킷 (`inquiry-screenshots`, `recipe-images`, `manual-images`)
-* **공통 정책:** 비공개(Private) 버킷, 허용 MIME(`image/jpeg`, `image/png`, `image/webp`), 최대 파일 크기 **5MB**. Next.js Server Action 기본 `1MB` 바디 제한을 피하기 위해 프론트엔드에서 최대 폭 `1280px`로 리사이즈·압축한 뒤 **클라이언트에서 Supabase Storage로 직접 업로드**하고 Server Action에는 경로 문자열만 전달한다.
-* **고유 파일 UUID 경로 규칙:** 신규 등록 시 DB ID 부재 문제와 이미지 교체 시 기존 파일 덮어쓰기 파괴를 막기 위해 매 업로드마다 새 고유 UUID(`file_uuid = crypto.randomUUID()`)를 부여한다. DB 업데이트 성공 후 **`old_image_path !== new_image_path`**인 경우에만 이전 파일을 서버에서 Best-Effort 삭제한다.
+* **공통 정책 ([ADR-0006](../../adr/0006-클라이언트-직통-storage-업로드-및-고유-uuid-경로.md)):** 비공개(Private) 버킷, 허용 MIME(`image/jpeg`, `image/png`, `image/webp`), 최대 파일 크기 **5MB**. 프론트엔드에서 최대 폭 `1280px`로 리사이즈·압축한 뒤 **클라이언트에서 Supabase Storage로 직접 업로드**하고 Server Action에는 경로 문자열만 전달한다.
+* **고유 파일 UUID 경로 규칙:** 매 업로드마다 새 고유 UUID(`file_uuid = crypto.randomUUID()`)를 부여하며, DB 업데이트 성공 후 **`old_image_path !== new_image_path`**인 경우에만 이전 파일을 서버에서 Best-Effort 삭제한다.
 * **`inquiry-screenshots` (개발자 문의 스크린샷):**
   * 경로 규칙: `{store_id}/{reporter_id}/{file_uuid}.{ext}`
   * Storage RLS: `(storage.foldername(name))[1] = current_store_id()::text`, 업로드는 본인 폴더(`(storage.foldername(name))[2] = current_profile_id()::text`)만 허용. 열람은 본인(`CREW`/`MANAGER`) 및 소속 매장 `OWNER`가 앱 상세 화면(`/support/<id>`) 진입 시 신선한 단기 Signed URL로 수행.

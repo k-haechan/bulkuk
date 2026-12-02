@@ -65,17 +65,18 @@
 
 ## 2. 기술 스택 선정 및 채택 근거
 
-| 영역 | 채택 기술 | 선정 근거 |
+> 기술 선정 배경, 기각 대안(Vercel Hobby·Supabase Edge Functions·Firebase Spark 등) 및 트레이드오프 상세는 [`docs/adr/README.md`](adr/README.md) ([ADR-0001](adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md) · [ADR-0005](adr/0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md))를 참조합니다.
+
+| 영역 | 채택 기술 | 핵심 역할 |
 | :--- | :--- | :--- |
-| App & Server | Next.js (App Router, TypeScript) + PWA + Tailwind CSS | UI·Server Actions·`/api/*` Route Handlers를 **단일 TypeScript 런타임**으로 통합해 Deno Edge Function 파편화·인증 이중화 제거. 모바일 PWA 다크 모드 최적화 |
-| Hosting | Cloudflare Workers / Pages (`@opennextjs/cloudflare`, `nodejs_compat`) | **상업 매장 운영을 무료 티어(일 10만 요청)에서 약관상 허용**, GitHub 브랜치별(`dev`/`main`) 자동 배포 및 단일 런타임 시크릿 관리 |
-| Database & BaaS | Supabase (PostgreSQL, Auth, Storage — **Edge Functions 미사용**) | 관계형 데이터(급여·재고·손익 집계 View)와 RLS 보안에 집중. 무료 조직 권한 이양으로 무중단 소유권 이전 용이 |
-| Auth | Supabase Auth + Kakao OAuth (`@supabase/ssr`) | 국내 현장 크루 진입 장벽 최소화. 개인 개발자 비즈 앱으로 사업자등록증 없이 초기 세팅 가능 |
-| Notification / Ops Bot | Discord Webhook (M1, 내부 `notifyDiscord` 모듈) + HTTP Interactions (M3~M4) + 선택형 상주 AI 봇(M1.5+) | iOS PWA 웹 푸시 제약을 월 0원으로 보완. 내부 모듈화로 위조 호출 원천 차단. 상주 AI 봇은 M1.5 경량 CQRS Read Model(`/api/bot-query` / Google Sheets)로 격리 |
-| OCR / AI (M4) | Gemini API 무료 티어 (착수 시점 최신 Gemini Flash / Flash-Lite 모델) | 전용 OCR 서버 불필요. 사진 1회 호출로 텍스트 인식 + JSON 구조화 + 계정과목 추천 동시 해결 |
-| Tax Bridge (M4) | Google Sheets REST API v4 + Google Sheets MCP | 운영 DB와 세무 에이전트 물리 격리, 커스텀 MCP 개발 공수 제거, 무료 버전 히스토리 자동 백업 효과 (Workers 번들 제한 대응으로 경량 REST `fetch` 사용) |
-| CI/CD & Batch | GitHub Actions | 스키마 마이그레이션 자동 배포(`db push`), 매일 새벽 `/api/cron/daily-sync` 호출로 Supabase 무료 플랜 7일 휴면 방지 및 M4 동기화 통합 |
-| 미채택 기술 | Vercel Hobby / Firebase Spark / Supabase Edge Functions | Vercel Hobby는 **비상업 전용 약관**(Pro 월 $20로 제로 코스트 위반), Firebase Spark는 Cloud Functions·Storage 유료화 제약, Supabase Edge Functions(Deno)는 Next.js 서버와 백엔드 런타임 파편화를 유발해 제외 |
+| App & Server | Next.js (App Router, TypeScript) + PWA + Tailwind CSS | UI·Server Actions·`/api/*` Route Handlers **단일 TypeScript 런타임** 및 다크 모드 PWA ([ADR-0001](adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md)) |
+| Hosting | Cloudflare Workers / Pages (`@opennextjs/cloudflare`, `nodejs_compat`) | 상업 매장 운영 무료 티어(일 10만 요청), 브랜치별(`dev`/`main`) 자동 배포 및 단일 런타임 Secrets ([ADR-0001](adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md)) |
+| Database & BaaS | Supabase (PostgreSQL, Auth, Storage — **Edge Functions 미사용**) | 관계형 스키마·RLS·최소 원자적 RPC·집계 View 및 무중단 조직 소유권 이관 ([ADR-0001](adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md) · [ADR-0002](adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)) |
+| Auth | Supabase Auth + Kakao OAuth (`@supabase/ssr`) | 국내 현장 크루 진입 장벽 최소화, 개인 개발자 비즈 앱 구성 |
+| Notification / Ops Bot | Discord Webhook (M1, 내부 `notifyDiscord` 모듈) + HTTP Interactions (M3~M4) + 선택형 상주 AI 봇(M1.5+) | iOS PWA 웹 푸시 제약 보완(월 0원) 및 경량 CQRS Read Model 격리 ([ADR-0005](adr/0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md)) |
+| OCR / AI (M4) | Gemini API 무료 티어 (착수 시점 최신 Gemini Flash / Flash-Lite 모델) | 영수증 인식 + JSON 구조화 + 계정과목 추천 (429/오류 시 수동 입력 폴백) |
+| Tax Bridge (M4) | Google Sheets REST API v4 (`fetch` + Web Crypto JWT) + Google Sheets MCP | 운영 DB와 세무 에이전트 물리 격리, Workers 3MB 번들 제한 준수 ([ADR-0001](adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md) · [ADR-0005](adr/0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md)) |
+| CI/CD & Batch | GitHub Actions | 스키마 마이그레이션 자동 배포(`db push`) 및 매일 06:00 KST `/api/cron/daily-sync` 실행 |
 
 ---
 
@@ -93,6 +94,7 @@ bulkuk/
 │   ├── context.md                   # 시스템 아키텍처, 스택, 환경, 공통 RBAC/RLS/보안/이관 Runbook
 │   ├── plan.md                      # 전체 로드맵 및 현재 마일스톤 실행 체크리스트
 │   ├── backlog.md                   # 마일스톤 외 신규 아이디어 및 조건부 보류 백로그
+│   ├── adr/                         # 아키텍처·보안·도메인 결정 근거 기록 (ADR-0001~)
 │   ├── bots/                        # 디스코드 채널별 독립 AI 봇 페르소나, M1.5 /api/bot-query 명세 & System Prompt
 │   └── milestones/
 │       ├── m1/                      # brd.md, prd.md, trd.md, screen-spec.md (1차 선물 버전)
@@ -139,6 +141,8 @@ bulkuk/
 ---
 
 ## 4. 2단계 환경 분리 및 스키마 동기화 전략
+
+> `local` Docker를 배제하고 2단계 클라우드 환경(`dev`/`prod`)을 채택한 결정 근거는 [ADR-0002](adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)를 참조합니다.
 
 | 환경 | 실행 위치 | 소유 계정 | 용도 | 데이터 성격 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -224,6 +228,8 @@ stores (매장 기준 좌표·허용 반경)
 
 ## 7. 공통 보안 · RLS · 시크릿 관리
 
+> `profiles`/`employee_pay_profiles` 분리 및 퇴사자 차단 근거는 [ADR-0003](adr/0003-profiles-pii-분리-및-퇴사자-rls-차단.md), 외부 AI 봇 경량 CQRS 격리 근거는 [ADR-0005](adr/0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md)를 참조합니다.
+
 ### PostgreSQL RLS 기본 원칙
 * 모든 테이블에 RLS를 기본 활성화하며, 소속 매장(`store_id`) 밖 데이터 접근을 차단한다.
 * **RLS 헬퍼 함수 보안 및 퇴사자(`is_active = false`) 완전 차단:**
@@ -246,6 +252,8 @@ stores (매장 기준 좌표·허용 반경)
 ---
 
 ## 8. 소유권 무중단 이관 Runbook
+
+> 사업 자산과 배포 파이프라인의 소유권 경계 및 Day-0 `OWNER` 선물 부트스트랩 결정 근거는 [ADR-0002](adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)를 참조합니다.
 
 선물 전달 시점에 URL·API 키·Redirect URI 변경이나 서비스 중단 없이 핵심 사업 자산의 소유권을 친구(`OWNER`)에게 이전하고, 앱 배포·CI/CD 운영 경계를 명확히 분리한다.
 

@@ -16,6 +16,7 @@
    - [`docs/milestones/m1/prd.md`](docs/milestones/m1/prd.md) (기능·UX·예외·IA)
    - [`docs/milestones/m1/trd.md`](docs/milestones/m1/trd.md) (DB 스키마·RLS·서버 인터페이스·NFR)
    - [`docs/milestones/m1/screen-spec.md`](docs/milestones/m1/screen-spec.md) · [`DESIGN.md`](DESIGN.md) (14개 화면 상태·입력 검증·디자인 토큰 SSOT 및 `design/pages/` 기준 UI)
+5. *(결정 근거 확인 필요 시)* [`docs/adr/README.md`](docs/adr/README.md) — 주요 아키텍처·보안·도메인 결정 배경 및 기각 대안 기록(ADR)
 
 ---
 
@@ -89,4 +90,5 @@ supabase --workdir backend db push                         # 미적용 마이그
 - 기능·스키마·인프라 작업이 완료될 때마다 [`docs/plan.md`](docs/plan.md)의 체크리스트 상태를 갱신합니다.
 - 요구사항이나 스키마가 변경되면 코드만 수정하지 말고 해당 마일스톤의 `prd.md` 또는 `trd.md`를 함께 업데이트합니다.
 - 공통 원칙·아키텍처·보안·이관 절차가 바뀌면 `docs/intent.md` 또는 `docs/context.md`의 단일본만 수정하여 중복 불일치를 방지합니다.
+- 중요한 아키텍처·보안·도메인 정책이 새로 결정되거나 변경되면 [`docs/adr/`](docs/adr/README.md)에 새 ADR을 추가하고(기존 결정을 대체하는 경우 기존 ADR 상태를 `Superseded by ADR-XXXX`로 갱신), 기존 ADR 본문은 임의로 덮어쓰지 않습니다.
 - 디스코드 이벤트 포맷·채널·권한 경계가 바뀌면 [`docs/bots/`](docs/bots/README.md)의 해당 봇 페르소나 문서도 함께 동기화합니다.

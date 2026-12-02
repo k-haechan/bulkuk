@@ -1,0 +1,26 @@
+# 아키텍처 · 설계 결정 기록 (ADR, `docs/adr/`)
+
+이 디렉터리는 **‘벌컥(Bulkuk)’**의 주요 아키텍처·보안·도메인 정책에 대해 **"왜 다른 대안을 버리고 이렇게 결정했는가(Why / Alternatives / Trade-offs)"**를 기록하는 공간입니다.
+
+* **역할 분리 원칙:**
+  * **현재 상태의 단일 원본(What / How):** [`docs/intent.md`](../intent.md) · [`docs/context.md`](../context.md) · [`docs/milestones/m1~m4/`](../plan.md)
+  * **결정 근거 및 히스토리(Why / Alternatives):** `docs/adr/0001~NNNN-*.md`
+* **작성 및 갱신 규칙:**
+  1. 새 결정을 기록할 때는 [`0000-template.md`](0000-template.md)을 복사해 다음 4자리 번호(`NNNN-<한국어-슬러그>.md`)로 작성합니다.
+  2. 이미 채택(`Accepted`)된 ADR은 임의로 덮어쓰지 않습니다. 추후 결정이 바뀌면 새 ADR을 추가하고 기존 ADR의 상태를 `Superseded by ADR-XXXX`로 갱신합니다.
+  3. 상태 정의: `Accepted`(채택) · `Superseded by ADR-XXXX`(후속 결정으로 대체) · `Deprecated`(폐기)
+
+---
+
+## ADR 인덱스
+
+| 번호 | 제목 | 상태 | 결정일 | 주요 연관 문서 |
+| :--- | :--- | :--- | :--- | :--- |
+| [ADR-0001](0001-nextjs-단일-런타임-및-cloudflare-채택.md) | Next.js App Router 단일 백엔드 및 Cloudflare Workers/Pages 채택 | Accepted | 2026-12-01 | [`context.md`](../context.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
+| [ADR-0002](0002-2단계-클라우드-환경-및-소유권-이관-경계.md) | 2단계 클라우드 환경(`dev`/`prod`) 분리 및 무중단 소유권 이관 경계 | Accepted | 2026-12-01 | [`intent.md`](../intent.md) · [`context.md`](../context.md) |
+| [ADR-0003](0003-profiles-pii-분리-및-퇴사자-rls-차단.md) | 직원 공용 신원(`profiles`)·PII(`employee_pay_profiles`) 분리 및 퇴사자 RLS 차단 | Accepted | 2026-12-01 | [`context.md`](../context.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
+| [ADR-0004](0004-자정-경과-영업일-통합-및-원자적-오픈마감.md) | 자정 경과 영업일(`business_date`) 통합 및 원자적 오픈·마감 트랜잭션 | Accepted | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
+| [ADR-0005](0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md) | 디스코드 2계층(Layer 1 무서버 / Layer 2 M1.5 상주 봇) 및 경량 CQRS 읽기 격리 | Accepted | 2026-12-01 | [`bots/README.md`](../bots/README.md) · [`context.md`](../context.md) |
+| [ADR-0006](0006-클라이언트-직통-storage-업로드-및-고유-uuid-경로.md) | 클라이언트 리사이즈·Storage 직통 업로드 및 고유 파일 UUID 경로 규칙 | Accepted | 2026-12-01 | [`m1/trd.md`](../milestones/m1/trd.md) |
+| [ADR-0007](0007-모바일-5탭-상한-및-매장-허브-통합-ia.md) | 모바일 하단 5탭 상한 유지 및 `[매장]` 허브 통합 IA | Accepted | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) |
+| [ADR-0008](0008-시급제-월급제-혼합-정산-및-불변-급여-스냅샷.md) | 시급제(`HOURLY`)·월급제(`MONTHLY`) 혼합 정산 및 불변 급여 스냅샷 | Accepted | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
