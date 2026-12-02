@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23151715%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%23f7ba55%27/%3E%3C/svg%3E">
+<title>벌컥 · 오픈·마감 매뉴얼 (/store/manuals)</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>
+"use strict";
+const initParams = BK.params();
+let phaseTab = initParams.tab === "close" ? "CLOSE" : "OPEN";
+
+function manualFormSheet(ctx, editId = "") {
+  if (!ctx.isOwner()) return;
+  const m = editId ? ctx.st.manuals.find(x => x.id === editId) : null;
+  const { inputText } = BKShell;
+  const { e } = BK;
+  ctx.show(m ? "매뉴얼 항목 수정" : "새 매뉴얼 항목 등록 (사장 전용)",
+    '<p class="hint">필수(is_required)로 지정된 항목은 실제 매장 오픈·일일 마감 완료 전 반드시 체크해야 통과할 수 있습니다.</p>' +
+    '<form data-form="manual" data-id="' + e(editId) + '">' +
+    '<div class="twocol">' +
+    '<label class="field">단계<select name="phase"><option value="OPEN" ' + ((m?.phase || phaseTab) === "OPEN" ? "selected" : "") + '>오픈 매뉴얼 (OPEN)</option><option value="CLOSE" ' + ((m?.phase || phaseTab) === "CLOSE" ? "selected" : "") + '>마감 매뉴얼 (CLOSE)</option></select></label>' +
+    inputText("정렬 순서", "order", 'type="number" min="1" max="99" value="' + (m?.order ?? (ctx.st.manuals.filter(x => x.phase === phaseTab).length + 1)) + '"') +
+    '</div>' +
+    inputText("절차 제목 (필수)", "title", 'required maxlength="80" value="' + e(m?.title || "") + '" placeholder="예: 탄산(CO2) 메인 밸브 완전 잠금"') +
+    '<label class="field">상세 실행 방법 · 주의사항 (선택)<textarea name="desc" rows="3" maxlength="500" placeholder="초보자도 실수하지 않도록 구체적인 기준·수치를 적어 주세요.">' + e(m?.desc || "") + '</textarea></label>' +
+    '<label class="field">참고 사진 (선택 · manual-images 직통 업로드)<select name="image">' +
+    '<option value="" ' + (!m?.image ? "selected" : "") + '>사진 없음</option>' +
+    '<option value="pour" ' + (m?.image === "pour" ? "selected" : "") + '>탭/탄산 밸브 참고 (pour.webp)</option>' +
+    '<option value="storefront" ' + (m?.image === "storefront" ? "selected" : "") + '>매장 홀/시건 참고 (storefront.webp)</option>' +
+    '</select></label>' +
+    '<label class="checkline"><input type="checkbox" name="required" ' + (m?.required ? "checked" : "") + '> 필수 체크 항목으로 지정 (오픈·마감 시 미체크 차단)</label>' +
+    '<button class="btn amber wide" type="submit">' + (m ? "수정 저장" : "매뉴얼 등록") + '</button></form>');
+}
+
+BKShell.mount({
+  route: "/store/manuals",
+  title: "매장 · 매뉴얼",
+  defaultRole: "crew",
+  renderMain(ctx) {
+    const { heading, storeHubTabs, tabsBar, panel, btn, pill, empty, resolveImg } = BKShell;
+    const { e } = BK;
+    const items = ctx.st.manuals
+      .filter(m => m.phase === phaseTab)
+      .sort((a, b) => a.order - b.order);
+    const reqCnt = items.filter(m => m.required).length;
+
+    const listHtml = items.length ? items.map((m, idx) => {
+      const imgSrc = resolveImg(m.image);
+      return '<details class="manual-item" ' + (idx === 0 ? "open" : "") + '>' +
+        '<summary><span class="manual-num">' + (idx + 1) + '</span>' +
+        '<span style="flex:1">' + e(m.title) + '</span>' +
+        (m.required ? pill("필수", "rose") : pill("참고", "neutral")) +
+        '</summary>' +
+        '<div class="manual-detail">' +
+        (m.desc ? '<p>' + e(m.desc) + '</p>' : '<p class="muted">추가 설명 없음</p>') +
+        (imgSrc ? '<img src="' + imgSrc + '" alt="' + e(m.title) + '" data-act="lightbox:' + e(m.image) + ':' + e(m.title) + '">' : '') +
+        (ctx.isOwner() ? '<div class="actions">' + btn("수정", "edit-man:" + m.id, "btn secondary small", "edit") + btn("삭제", "del-man:" + m.id, "btn danger small", "trash") + '</div>' : '') +
+        '</div></details>';
+    }).join("") : empty("등록된 " + (phaseTab === "OPEN" ? "오픈" : "마감") + " 매뉴얼이 없습니다.");
+
+    return heading("매장 허브", "레시피북 · 오픈/마감 매뉴얼 · 필요 물품", ctx.isOwner() ? btn("항목 등록", "new-man", "btn amber", "plus") : "") +
+      storeHubTabs(ctx, "manuals") +
+      tabsBar([["OPEN", "오픈 매뉴얼"], ["CLOSE", "마감 매뉴얼"]], phaseTab, "phase") +
+      '<div class="formwrap">' +
+      panel(
+        (phaseTab === "OPEN" ? "오픈 매뉴얼 절차" : "마감 매뉴얼 절차"),
+        '<p class="hint">' + (phaseTab === "OPEN" ? "매장 오픈 실행 시 필수 항목이 체크리스트로 자동 연동됩니다." : "관리자 일일 마감 STEP 2에서 필수 항목이 체크리스트로 자동 연동됩니다.") + '</p>' + listHtml,
+        pill("총 " + items.length + "건 · 필수 " + reqCnt + "건", reqCnt ? "gold" : "neutral")
+      ) +
+      '</div>';
+  },
+  onReady(ctx) {
+    if (ctx.q.modal === "new-manual" && ctx.isOwner()) manualFormSheet(ctx);
+  },
+  onAction(act, id, _extra, ctx) {
+    if (act === "phase") { phaseTab = id; ctx.render(); }
+    if (act === "new-man") return manualFormSheet(ctx);
+    if (act === "edit-man") return manualFormSheet(ctx, id);
+    if (act === "del-man") {
+      ctx.st.manuals = ctx.st.manuals.filter(x => x.id !== id);
+      ctx.persist("매뉴얼 항목을 삭제했어요. (과거 영업일 스냅샷은 유지됩니다)");
+      ctx.render();
+    }
+  },
+  onSubmit(kind, fd, form, ctx) {
+    if (kind !== "manual") return;
+    const item = {
+      id: form.dataset.id || BK.uid(),
+      phase: fd.get("phase") || "OPEN",
+      order: Number(fd.get("order") || 1),
+      required: fd.has("required"),
+      title: String(fd.get("title") || "").trim(),
+      desc: String(fd.get("desc") || "").trim(),
+      image: String(fd.get("image") || "")
+    };
+    const idx = ctx.st.manuals.findIndex(x => x.id === item.id);
+    if (idx >= 0) ctx.st.manuals[idx] = item; else ctx.st.manuals.push(item);
+    phaseTab = item.phase;
+    ctx.persist("매뉴얼 항목을 저장했어요.");
+    ctx.repaint();
+  }
+});
+</script>
+</body>
+</html>

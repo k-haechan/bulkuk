@@ -1,0 +1,47 @@
+@charset "UTF-8";
+
+/* ==========================================================================
+   벌컥 (Bulkuk) M1 Design System v2 — Design Tokens
+   Source of Truth: DESIGN.md (송리단길 벌컥 매장 인테리어 · 빈티지 메뉴판 컨셉)
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* 1. Surfaces — Warm Olive-Charcoal Dark Scale */
+  --page: #151715;
+  --bar: #191b18;
+  --sidebar: #1b1d19;
+  --panel: #20221f;
+  --surface: #292b27;
+  --line: #353832;
+
+  /* 2. Ink & Brand Accents */
+  --ink: #f3f2e9;
+  --muted: #a7aba0;
+  --amber: #f7ba55;
+  --amber-hover: #ffcc76;
+  --amber-ink: #242014;
+  --kakao: #fae100;
+  --kakao-hover: #ffea2e;
+
+  /* 3. Muted Earthy Semantic Status Tones */
+  --green: #a0c9a5;
+  --rose: #e9a78e;
+  --gold: #f0c47d;
+  --violet: #bab0df;
+  --blue: #b7d2e0;
+
+  /* 4. Signature Vintage Menu Cream Paper */
+  --paper: #e8dfc5;
+  --paper-ink: #383325;
+  --paper-rule: #b6a98a;
+
+  /* 5. Geometry & Typography */
+  --radius: 15px;
+  --font-sans: "Pretendard Variable", Pretendard, Inter, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  font-family: var(--font-sans);
+  font-size: 16px;
+}

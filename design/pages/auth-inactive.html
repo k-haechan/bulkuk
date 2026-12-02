@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23151715%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%23f7ba55%27/%3E%3C/svg%3E">
+<title>벌컥 · 접근 제한 안내 (/auth/inactive)</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>
+"use strict";
+
+BKShell.mount({
+  route: "/auth/inactive",
+  title: "접근 제한 안내",
+  defaultRole: "crew",
+  authShell: true,
+  renderMain() {
+    const { ASSETS, pill, btn } = BKShell;
+    return '<div class="authwrap"><div class="authpic"></div><section>' +
+      '<div class="auth-top-mob"><div class="authpic"></div><div>' +
+      '<img class="auth-logo" src="' + ASSETS.logoStacked + '" alt="BULKUK 벌컥">' +
+      pill("접근 제한", "rose") +
+      '<h1 style="margin-top:8px">비활성화된<br>계정입니다</h1>' +
+      '</div></div>' +
+      '<img class="auth-logo" src="' + ASSETS.logoStacked + '" alt="BULKUK 벌컥">' +
+      '<div class="auth-desk-head">' + pill("접근 제한 · 퇴사 처리", "rose") +
+      '<h1 style="margin-top:12px">비활성화된 계정입니다</h1></div>' +
+      '<p class="hint" style="margin-top:8px">퇴사 처리(is_active = false)된 직원은 보안 정책에 따라 과거 급여 명세를 포함한 매장 데이터에 접근할 수 없습니다.</p>' +
+      '<p class="muted" style="font-size:13px">재입사 또는 오류라고 생각되시면 벌컥 사장님께 계정 복구를 요청해 주세요.</p>' +
+      btn("운영 홈으로 돌아가기 (체험 종료)", "nav:/", "btn secondary wide") +
+      '</section></div>';
+  }
+});
+</script>
+</body>
+</html>

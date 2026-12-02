@@ -4,6 +4,74 @@
 
 ---
 
+## M1 화면 미리보기 & 시나리오 와이어프레임
+
+송리단길 벌컥 실제 매장 인테리어와 빈티지 메뉴판 컨셉([`DESIGN.md`](DESIGN.md))을 반영한 M1 운영 화면입니다. **아래 스크린샷이나 `목업 보기` 링크를 클릭하면 모바일·데스크톱 전환이 가능한 인터랙티브 목업 페이지로 바로 이동**합니다.
+
+> 🌐 **[역할별 시나리오 와이어프레임 보드 바로가기 ↗](https://bulkuk.pages.dev/design/)** · [M1 화면 정의서](docs/milestones/m1/screen-spec.md) · [디자인 가이드](design/README.md)
+
+<table>
+  <tr>
+    <th align="center" width="72%">운영 홈 · 데스크톱 (1280px)</th>
+    <th align="center" width="28%">운영 홈 · 모바일 PWA (390px)</th>
+  </tr>
+  <tr>
+    <td align="center" valign="middle">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen&view=desktop">
+        <img src="design/previews/home-desktop.png" alt="벌컥 M1 운영 홈 데스크톱 화면" width="100%" />
+      </a><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen&view=desktop"><b>▶ 데스크톱 목업 페이지 바로가기 ↗</b></a>
+    </td>
+    <td align="center" valign="middle">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen&view=mobile">
+        <img src="design/previews/home-mobile.png" alt="벌컥 M1 운영 홈 모바일 PWA 화면" width="100%" />
+      </a><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dmanager%26state%3Dopen&view=mobile"><b>▶ 모바일 목업 보기 ↗</b></a>
+    </td>
+  </tr>
+</table>
+
+### 핵심 현장 흐름 · 엣지 케이스 목업
+
+<table>
+  <tr>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fstore-recipe-detail.html%3Fid%3Drec-perfect%26role%3Dcrew">
+        <img src="design/captures/16_store_recipe_detail_perfect.png" width="180" alt="생맥주 퍼펙트 레시피 상세" />
+      </a><br/>
+      <b>매장 레시피북 (M1-F8)</b><br/>
+      <sub>푸어링 4종 · 탭 확대 · 재료표</sub><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fstore-recipe-detail.html%3Fid%3Drec-perfect%26role%3Dcrew">▶ 목업 보기 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Foperations-close.html%3Frole%3Dmanager%26state%3Dmanager-solo-close%26modal%3Dsolo-gps-ok">
+        <img src="design/captures/13_close_manager_solo_clockout.png" width="180" alt="매니저 단독 마감 동시 퇴근" />
+      </a><br/>
+      <b>매니저 단독 마감 동시 퇴근</b><br/>
+      <sub>close_store 원자적 RPC</sub><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Foperations-close.html%3Frole%3Dmanager%26state%3Dmanager-solo-close%26modal%3Dsolo-gps-ok">▶ 목업 보기 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dopen%26sheet%3Dgps-fail">
+        <img src="design/captures/08_gps_radius_fail_78m.png" width="180" alt="GPS 허용 반경 초과 차단" />
+      </a><br/>
+      <b>GPS 반경 초과 차단 (78m)</b><br/>
+      <sub>서버 Haversine 40m 검증</sub><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dopen%26sheet%3Dgps-fail">▶ 목업 보기 ↗</a>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dpay%26modal%3Dadjust">
+        <img src="design/captures/21_admin_payroll_adjust.png" width="180" alt="사장 월말 급여 조정" />
+      </a><br/>
+      <b>월급제 · 월말 급여 조정</b><br/>
+      <sub>LEFT JOIN · 409 확정 잠금</sub><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dpay%26modal%3Dadjust">▶ 목업 보기 ↗</a>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## 문서 구조
 
 ### 1. AI 코딩 에이전트 & 프로젝트 컨텍스트

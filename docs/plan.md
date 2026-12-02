@@ -24,7 +24,7 @@
 > 상세 요구사항은 [`milestones/m1/prd.md`](milestones/m1/prd.md), 스키마 및 서버 인터페이스는 [`milestones/m1/trd.md`](milestones/m1/trd.md)를 기준으로 구현한다.
 
 ### Phase 0. 프로젝트 부트스트랩 & 2단계 환경(`dev` / `prod`) 세팅
-- [ ] `frontend/`에 Next.js (App Router, TypeScript) + Tailwind CSS + `@opennextjs/cloudflare` (`wrangler.jsonc` `nodejs_compat` 포함) 설정 및 다크 테마 토큰(`#0F1115`, `#1A1D24`, `#F59E0B`) 구성
+- [ ] `frontend/`에 Next.js (App Router, TypeScript) + Tailwind CSS + `@opennextjs/cloudflare` (`wrangler.jsonc` `nodejs_compat` 포함) 설정 및 [`DESIGN.md`](../DESIGN.md) 다크 테마 토큰(`#151715`, `#20221F`, `#F7BA55`) 구성
 - [ ] 벌컥(Bulkuk) 전용 PWA 설정 (`frontend/public/manifest.json`, `frontend/public/brand/` SVG 로고, 아이콘, 다크 스플래시, 메타 태그)
 - [ ] `backend/`에 Supabase CLI 초기화 (`backend/supabase/config.toml`, `backend/supabase/seed.sql`) 및 `dev` 프로젝트 연결(`supabase --workdir backend link`)
 - [ ] Supabase 클라우드 `dev`(개발자 개인 조직) 및 `prod`(‘벌컥’ 전용 무료 조직) 프로젝트 생성 + Storage 비공개 버킷 3종(`inquiry-screenshots`, `recipe-images`, `manual-images`) 생성

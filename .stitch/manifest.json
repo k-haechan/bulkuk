@@ -1,0 +1,57 @@
+{
+  "version": "1.0",
+  "stitch": {
+    "projectId": "16683170439019226481",
+    "referenceScreen": {
+      "id": "8792955979289552020",
+      "route": "/auth",
+      "title": "v2-06 온보딩 · 카카오 로그인 (비율 보정)",
+      "deviceType": "DESKTOP",
+      "extractedAt": "2026-12-01T02:36:56.917Z"
+    },
+    "referenceScreens": [
+      {
+        "id": "8005472114499803347",
+        "route": "/",
+        "title": "v2-01 운영 홈 (모바일)",
+        "deviceType": "DESKTOP",
+        "extractedAt": "2026-12-01T02:20:26.418Z"
+      },
+      {
+        "id": "5440249129250957033",
+        "route": "/desktop",
+        "title": "v2-02 운영 홈 (데스크톱)",
+        "deviceType": "DESKTOP",
+        "extractedAt": "2026-12-01T02:20:28.728Z"
+      },
+      {
+        "id": "13610727606616172458",
+        "route": "/operations/close",
+        "title": "v2-03 일일 마감 · 미체크/미출근 처리",
+        "deviceType": "DESKTOP",
+        "extractedAt": "2026-12-01T02:20:30.422Z"
+      },
+      {
+        "id": "17567818104573008897",
+        "route": "/shifts",
+        "title": "v2-04 근무표 · 대타/변경",
+        "deviceType": "DESKTOP",
+        "extractedAt": "2026-12-01T02:20:32.275Z"
+      },
+      {
+        "id": "18384818906524234679",
+        "route": "/support",
+        "title": "v2-05 개발자 문의하기",
+        "deviceType": "DESKTOP",
+        "extractedAt": "2026-12-01T02:20:33.865Z"
+      },
+      {
+        "id": "8792955979289552020",
+        "route": "/auth",
+        "title": "v2-06 온보딩 · 카카오 로그인 (비율 보정)",
+        "deviceType": "DESKTOP",
+        "extractedAt": "2026-12-01T02:36:56.917Z"
+      }
+    ]
+  }
+}

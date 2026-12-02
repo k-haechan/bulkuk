@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23151715%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%23f7ba55%27/%3E%3C/svg%3E">
+<title>벌컥 · 매장 레시피북 (/store/recipes)</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>
+"use strict";
+let catFilter = "ALL";
+let searchQuery = "";
+
+function recipeFormSheet(ctx, editId = "") {
+  if (!ctx.isOwner()) return;
+  const r = editId ? ctx.st.recipes.find(x => x.id === editId) : null;
+  const ings = r?.ingredients?.length ? r.ingredients : [{ name: "", amount: "" }];
+  const { inputText, btn } = BKShell;
+  const { e } = BK;
+
+  ctx.show(r ? "레시피 수정" : "새 레시피 등록 (사장 전용)",
+    '<p class="hint">대표 이미지나 재료가 없어도 메뉴명과 설명만으로 바로 등록할 수 있습니다. (현장 편집 시 디스코드 알림은 발송되지 않습니다)</p>' +
+    '<form data-form="recipe" data-id="' + e(editId) + '">' +
+    '<div class="twocol">' +
+    '<label class="field">카테고리<select name="category"><option value="DRINK" ' + ((r?.category || "DRINK") === "DRINK" ? "selected" : "") + '>주류 (DRINK)</option><option value="FOOD" ' + (r?.category === "FOOD" ? "selected" : "") + '>음식 (FOOD)</option></select></label>' +
+    inputText("정렬 순서", "order", 'type="number" min="0" max="999" value="' + (r?.order ?? (ctx.st.recipes.length + 1)) + '"') +
+    '</div>' +
+    inputText("메뉴명 (필수)", "name", 'required maxlength="60" value="' + e(r?.name || "") + '" placeholder="예: 생맥주 - 퍼펙트, 명란 버터 구이"') +
+    '<label class="field">대표 사진 (선택 · recipe-images 직통 업로드)<select name="image">' +
+    '<option value="" ' + (!r?.image ? "selected" : "") + '>사진 없음 (카테고리 기본 아이콘)</option>' +
+    '<option value="pour" ' + (r?.image === "pour" ? "selected" : "") + '>생맥주 푸어링 실사 (pour.webp)</option>' +
+    '<option value="menuGlass" ' + (r?.image === "menuGlass" ? "selected" : "") + '>메뉴판 맥주잔 일러스트 (menu-glass.webp)</option>' +
+    '<option value="storefront" ' + (r?.image === "storefront" ? "selected" : "") + '>매장 플레이팅 참고 (storefront.webp)</option>' +
+    '</select></label>' +
+    '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px"><strong style="font-size:14px">재료 · 준비물 (선택)</strong>' + btn("재료 추가", "add-ing", "btn secondary small", "plus") + '</div>' +
+    '<div id="ing-list">' + ings.map(row =>
+      '<div class="ing-edit-row"><input name="ingName" placeholder="재료·항목명" value="' + e(row.name) + '"><input name="ingAmt" placeholder="계량·비율" value="' + e(row.amount) + '"><button type="button" class="iconbtn" data-act="rm-ing" aria-label="행 삭제">' + BKShell.ic("close", 15) + '</button></div>'
+    ).join("") + '</div>' +
+    '<label class="field">따르는 방법 · 조리 설명 (필수)<textarea name="description" required rows="5" maxlength="1500" placeholder="거품 비율, 따르는 각도, 조리 순서, 현장 팁을 편하게 적어 주세요.">' + e(r?.description || "") + '</textarea></label>' +
+    '<button class="btn amber wide" type="submit">' + (r ? "레시피 수정 저장" : "레시피 등록하기") + '</button></form>');
+}
+
+BKShell.mount({
+  route: "/store/recipes",
+  title: "매장 · 레시피",
+  defaultRole: "crew",
+  renderMain(ctx) {
+    const { heading, storeHubTabs, tabsBar, btn, pill, ic, empty, resolveImg } = BKShell;
+    const { e } = BK;
+    const q = searchQuery.trim().toLowerCase();
+    const list = [...ctx.st.recipes]
+      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+      .filter(r => catFilter === "ALL" || r.category === catFilter)
+      .filter(r => !q || r.name.toLowerCase().includes(q) || r.description.toLowerCase().includes(q) || (r.ingredients || []).some(i => i.name.toLowerCase().includes(q)));
+
+    const cards = list.length
+      ? '<div class="recipe-grid">' + list.map(r => {
+          const cat = BK.recipeCats[r.category] || BK.recipeCats.DRINK;
+          const imgSrc = resolveImg(r.image);
+          return '<a href="' + BKShell.buildHref("/store/recipes/detail", "id=" + encodeURIComponent(r.id) + (ctx.isolated && ctx.q.role ? "&role=" + encodeURIComponent(ctx.q.role) : ""), ctx.q.embed) + '" class="recipe-card">' +
+            '<div class="recipe-thumb">' +
+            (imgSrc ? '<img src="' + imgSrc + '" alt="' + e(r.name) + '">' : ic("store", 32)) +
+            '<span class="cat-float">' + pill(cat.label, cat.tone) + '</span>' +
+            '</div><div class="recipe-body">' +
+            '<strong>' + e(r.name) + '</strong>' +
+            '<small>' + e(r.description.replace(/\n+/g, " ")) + '</small>' +
+            '</div></a>';
+        }).join("") + '</div>'
+      : empty("조건에 맞는 레시피가 없습니다.");
+
+    return heading("매장 허브", "레시피북 · 오픈/마감 매뉴얼 · 필요 물품", ctx.isOwner() ? btn("레시피 등록", "new-recipe", "btn amber", "plus") : "") +
+      storeHubTabs(ctx, "recipes") +
+      '<div class="search-row">' +
+      tabsBar([["ALL", "전체 (" + ctx.st.recipes.length + ")"], ["DRINK", "주류"], ["FOOD", "음식"]], catFilter, "cat") +
+      '<input type="search" id="recipe-search" class="search-input" placeholder="메뉴명 · 재료 검색 (예: 밀코, 사케, 명란)" value="' + e(searchQuery) + '">' +
+      '</div>' +
+      cards;
+  },
+  onReady(ctx) {
+    if (ctx.q.modal === "new-recipe" && ctx.isOwner()) recipeFormSheet(ctx);
+  },
+  onAction(act, id, _extra, ctx, el) {
+    if (act === "cat") { catFilter = id; ctx.render(); }
+    if (act === "new-recipe") return recipeFormSheet(ctx);
+    if (act === "add-ing") {
+      const box = document.querySelector("#ing-list");
+      if (!box) return;
+      const div = document.createElement("div");
+      div.className = "ing-edit-row";
+      div.innerHTML = '<input name="ingName" placeholder="재료·항목명"><input name="ingAmt" placeholder="계량·비율"><button type="button" class="iconbtn" data-act="rm-ing" aria-label="행 삭제">' + BKShell.ic("close", 15) + '</button>';
+      box.appendChild(div);
+    }
+    if (act === "rm-ing") {
+      const row = el?.closest?.(".ing-edit-row");
+      if (row) row.remove();
+    }
+  },
+  onInput(t, ctx) {
+    if (t.id === "recipe-search") {
+      searchQuery = t.value;
+      ctx.render();
+      const el = document.querySelector("#recipe-search");
+      if (el) { el.focus(); el.setSelectionRange(searchQuery.length, searchQuery.length); }
+    }
+  },
+  onSubmit(kind, fd, form, ctx) {
+    if (kind !== "recipe") return;
+    const names = fd.getAll("ingName");
+    const amts = fd.getAll("ingAmt");
+    const ingredients = names.map((n, i) => ({ name: String(n || "").trim(), amount: String(amts[i] || "").trim() })).filter(x => x.name);
+    const data = {
+      id: form.dataset.id || BK.uid(),
+      category: fd.get("category") || "DRINK",
+      order: Number(fd.get("order") || 0),
+      name: String(fd.get("name") || "").trim(),
+      image: String(fd.get("image") || ""),
+      ingredients,
+      description: String(fd.get("description") || "").trim()
+    };
+    const idx = ctx.st.recipes.findIndex(x => x.id === data.id);
+    if (idx >= 0) ctx.st.recipes[idx] = data; else ctx.st.recipes.push(data);
+    ctx.persist("레시피를 저장했어요.");
+    ctx.repaint();
+  }
+});
+</script>
+</body>
+</html>

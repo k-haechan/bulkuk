@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23151715%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%23f7ba55%27/%3E%3C/svg%3E">
+<title>벌컥 (Bulkuk) · M1 목업</title>
+<link rel="stylesheet" href="shared/tokens.css">
+<style>
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  background: var(--page); color: var(--ink);
+  font-family: var(--font-sans);
+  word-break: keep-all; -webkit-font-smoothing: antialiased;
+}
+button, a { font: inherit; color: inherit; text-decoration: none; cursor: pointer; border: 0; background: none; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+.mockup-shell {
+  display: flex; flex-direction: column;
+  height: 100vh; height: 100dvh; overflow: hidden;
+}
+
+/* Slim Top Control Bar */
+.mockup-bar {
+  min-height: 52px; padding: 8px clamp(12px, 2vw, 22px);
+  background: rgba(21, 23, 21, 0.95);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  z-index: 10;
+}
+.bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.back-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 11px; border-radius: 8px; font-size: 13px; font-weight: 650;
+  border: 1px solid #41463c; background: #242721; color: var(--ink); white-space: nowrap;
+  transition: border-color .15s, color .15s;
+}
+.back-btn:hover { border-color: var(--amber); color: #ffe1a5; }
+.brand-sep { width: 1px; height: 18px; background: var(--line); flex-shrink: 0; }
+.page-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.page-meta .badge {
+  font-size: 11px; font-weight: 750; color: #ffd283;
+  background: #393426; border: 1px solid #594b2d;
+  padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+}
+.page-meta strong {
+  font-size: 14px; font-weight: 700; letter-spacing: -.02em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.bar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.viewport-toggle {
+  display: inline-flex; align-items: center; gap: 3px;
+  background: #171916; border: 1px solid var(--line);
+  padding: 3px; border-radius: 10px;
+}
+.viewport-toggle button {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 700;
+  color: var(--muted); white-space: nowrap;
+}
+body.is-ready .viewport-toggle button {
+  transition: background .15s, color .15s;
+}
+.viewport-toggle button:hover { color: var(--ink); }
+.viewport-toggle button.active { background: var(--amber); color: var(--amber-ink); }
+
+.solo-link {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+  border: 1px solid #3f443a; background: #22251f; color: var(--muted); white-space: nowrap;
+  transition: border-color .15s, color .15s;
+}
+.solo-link:hover { border-color: var(--amber); color: #ffe1a5; }
+
+/* Stage */
+.mockup-stage {
+  flex: 1; min-height: 0;
+  display: grid; place-items: center;
+  overflow: auto;
+  background: radial-gradient(rgba(243, 242, 233, .05) 1px, transparent 1px) var(--page);
+  background-size: 22px 22px;
+  padding: 18px;
+}
+body.is-ready .mockup-stage {
+  transition: padding .2s ease;
+}
+.mockup-stage.desktop {
+  padding: 0;
+  display: block;
+}
+
+.frame-box {
+  background: var(--page);
+  width: 390px;
+  height: min(844px, calc(100vh - 88px));
+  height: min(844px, calc(100dvh - 88px));
+  border-radius: 28px;
+  border: 2px solid #41463d;
+  box-shadow: 0 26px 80px rgba(0, 0, 0, .62);
+  overflow: hidden;
+}
+body.is-ready .frame-box {
+  transition: width .22s ease, height .22s ease, border-radius .22s ease;
+}
+.mockup-stage.desktop .frame-box {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+}
+.frame-box iframe {
+  width: 100%; height: 100%; border: 0; display: block; background: var(--page);
+}
+
+@media (max-width: 640px) {
+  .brand-sep, .page-meta .badge, .solo-link { display: none; }
+  .mockup-stage { padding: 0; display: block; }
+  .frame-box {
+    width: 100%; height: 100%; border-radius: 0; border: 0; box-shadow: none;
+  }
+}
+</style>
+</head>
+<body>
+
+<div class="mockup-shell">
+  <header class="mockup-bar">
+    <div class="bar-left">
+      <a class="back-btn" id="back-wf" href="index.html">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>
+        와이어프레임
+      </a>
+      <span class="brand-sep"></span>
+      <div class="page-meta">
+        <span class="badge">M1 목업</span>
+        <strong id="mockup-title">운영 홈</strong>
+      </div>
+    </div>
+
+    <div class="bar-right">
+      <div class="viewport-toggle" id="vp-toggle" role="group" aria-label="화면 크기 전환">
+        <button type="button" data-view="mobile" class="active" aria-pressed="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
+          모바일
+        </button>
+        <button type="button" data-view="desktop" aria-pressed="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          데스크톱
+        </button>
+      </div>
+      <a class="solo-link" id="solo-link" href="pages/home.html" title="컨트롤 바 없이 전체 화면으로 열기">전체 화면</a>
+    </div>
+  </header>
+
+  <main class="mockup-stage" id="stage">
+    <div class="frame-box">
+      <iframe id="mockup-frame" title="벌컥 M1 인터랙티브 목업"></iframe>
+    </div>
+  </main>
+</div>
+
+<script>
+"use strict";
+
+const sp = new URLSearchParams(location.search);
+const rawTarget = sp.get("target") || "pages/home.html?role=manager&state=open";
+const fromTab = sp.get("from") || "";
+const fromSc = sp.get("sc") || "";
+let viewMode = sp.get("view") === "desktop" ? "desktop" : "mobile";
+
+// Sanitize target to stay strictly inside local pages/
+function safeTarget(t) {
+  const clean = String(t || "").trim();
+  if (/^pages\/[a-z0-9-]+\.html(\?.*)?$/i.test(clean)) return clean;
+  return "pages/home.html?role=manager&state=open";
+}
+
+let currentTarget = safeTarget(rawTarget);
+const stageEl = document.getElementById("stage");
+const frameEl = document.getElementById("mockup-frame");
+const titleEl = document.getElementById("mockup-title");
+const soloEl = document.getElementById("solo-link");
+const backEl = document.getElementById("back-wf");
+
+function syncUrl() {
+  if (!location.protocol.startsWith("http")) return;
+  const next = new URLSearchParams(location.search);
+  next.set("target", currentTarget);
+  next.set("view", viewMode);
+  history.replaceState(null, "", "?" + next.toString());
+}
+
+function updateBackHref() {
+  const qs = new URLSearchParams();
+  if (fromTab === "owner" || fromTab === "manager" || fromTab === "crew") qs.set("role", fromTab);
+  if (fromSc) qs.set("scenario", fromSc);
+  qs.set("device", viewMode);
+  backEl.href = "index.html?" + qs.toString();
+}
+
+function applyView(mode, updateUrl = true) {
+  viewMode = mode === "desktop" ? "desktop" : "mobile";
+  stageEl.classList.toggle("desktop", viewMode === "desktop");
+  document.querySelectorAll("#vp-toggle button").forEach(btn => {
+    const active = btn.dataset.view === viewMode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  updateBackHref();
+  if (updateUrl) syncUrl();
+}
+
+document.getElementById("vp-toggle").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-view]");
+  if (!b) return;
+  applyView(b.dataset.view, true);
+});
+
+frameEl.addEventListener("load", () => {
+  try {
+    const t = frameEl.contentDocument?.title;
+    if (t) {
+      titleEl.textContent = t.replace(/^벌컥\s*·\s*/, "");
+      document.title = t + " · 목업";
+    }
+    const loc = frameEl.contentWindow?.location;
+    if (loc && loc.pathname) {
+      const m = loc.pathname.match(/pages\/[a-z0-9-]+(?:\.html)?/i);
+      if (m) {
+        const path = m[0].endsWith(".html") ? m[0] : m[0] + ".html";
+        currentTarget = path + (loc.search || "");
+        soloEl.href = currentTarget;
+        syncUrl();
+      }
+    }
+  } catch {}
+});
+
+applyView(viewMode, false);
+soloEl.href = currentTarget;
+frameEl.src = currentTarget;
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("is-ready")));
+</script>
+</body>
+</html>

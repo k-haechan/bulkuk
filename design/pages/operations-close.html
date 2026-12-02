@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151715">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23151715%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%23f7ba55%27/%3E%3C/svg%3E">
+<title>벌컥 · 일일 마감 (/operations/close)</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>
+"use strict";
+let step = 1;
+let checked = false;
+let noNote = false;
+let viewNote = "";
+let closeChecks = {};
+let selfCloseClockOut = true;
+let selfGeo = null;
+
+function isMonthLocked(ctx, day) {
+  return Boolean(ctx.st.snapshots[String(day || "").slice(0, 7)]);
+}
+
+function fixSheet(ctx, id) {
+  if (!ctx.isLead()) return;
+  const r = ctx.st.shifts.find(x => x.id === id);
+  if (!r) return;
+  if (isMonthLocked(ctx, r.day)) {
+    return ctx.notify("급여 확정 완료 월의 근태는 보정할 수 없습니다 (409 PAYROLL_LOCKED).");
+  }
+  const { inputText } = BKShell;
+  ctx.show(ctx.empName(r.emp) + " · 출퇴근 시간 직접 기입",
+    '<p class="hint">' + ctx.dateLabel(r.day) + ' 영업일 · 근무표 예정 ' + BK.longTime(r.start) + ' – ' + BK.longTime(r.end) + ' 자동 프리필</p>' +
+    '<form data-form="fix" data-id="' + BK.e(id) + '">' +
+    '<div class="twocol">' +
+    inputText("실제 출근 시각", "cin", 'type="time" required value="' + BK.time(r.cin ?? r.start) + '"') +
+    inputText("실제 퇴근 시각", "cout", 'type="time" required value="' + BK.time(r.cout ?? r.end) + '"') +
+    '</div>' +
+    '<label class="checkline"><input name="overnight" type="checkbox" ' + ((r.cout ?? r.end) >= 1440 ? 'checked' : '') + '> 자정 경과 (익일 새벽 퇴근)</label>' +
+    '<label class="field">보정 사유 (감사 로그 기록)</label>' +
+    '<div class="chips">' + ["퇴근 체크 미완료", "실내 GPS 오차", "조기 퇴근", "직접 입력"].map((v, i) =>
+      '<label><input type="radio" name="why" value="' + v + '" data-change="fix-why" ' + (i === 0 ? 'checked' : '') + '><span>' + v + '</span></label>'
+    ).join("") + '</div>' +
+    '<div id="fix-custom-wrap" style="display:none;margin-top:8px">' +
+    inputText("직접 입력 사유", "customWhy", 'maxlength="120" placeholder="보정 사유를 구체적으로 입력해 주세요."') +
+    '</div>' +
+    '<button class="btn amber wide" type="submit">보정 저장 (ADJUSTED)</button></form>');
+}
+
+function absentSheet(ctx, id) {
+  if (!ctx.isLead()) return;
+  const r = ctx.st.shifts.find(x => x.id === id);
+  if (!r) return;
+  if (isMonthLocked(ctx, r.day)) {
+    return ctx.notify("급여 확정 완료 월의 근태는 변경할 수 없습니다 (409 PAYROLL_LOCKED).");
+  }
+  ctx.show(ctx.empName(r.emp) + " · 미근무(결근/취소) 처리",
+    '<p class="hint">실제 근무하지 않은 예정자를 미근무 처리하면 당월 급여 계산에서 제외되고 마감 차단이 해소됩니다.</p>' +
+    '<form data-form="absent" data-id="' + BK.e(id) + '">' +
+    '<label class="field">미근무 사유</label>' +
+    '<div class="chips">' + ["개인 사정 결근", "휴무·일정 취소", "조기 취소", "대타 교체 미반영"].map((v, i) =>
+      '<label><input type="radio" name="why" value="' + v + '" ' + (i === 0 ? 'checked' : '') + '><span>' + v + '</span></label>'
+    ).join("") + '</div>' +
+    '<button class="btn danger wide" type="submit">미근무 처리 확정</button></form>');
+}
+
+function getCloseState(ctx, rec) {
+  const rows = [...BK.shifts(ctx.st, rec.day)].sort((a, b) => Number(BK.isUnresolved(b)) - Number(BK.isUnresolved(a)));
+  const selfRow = ctx.me().role === "MANAGER"
+    ? rows.find(r => r.emp === ctx.me().id && !r.absent && r.cin != null && r.cout == null)
+    : null;
+  const usingSelfClose = Boolean(selfRow && selfCloseClockOut);
+  const effectiveUnresolved = rows.filter(r => BK.isUnresolved(r) && !(usingSelfClose && r.id === selfRow.id));
+  const closeManuals = (ctx.st.manuals || []).filter(m => m.phase === "CLOSE").sort((a, b) => a.order - b.order);
+  const missingCloseReq = closeManuals.filter(m => m.required && !closeChecks[m.id]).length;
+  const needSelfGeo = usingSelfClose && !selfGeo?.ok;
+  const step1Ready = checked && effectiveUnresolved.length === 0 && !needSelfGeo;
+  const canFinish = !ctx.st.offline && step1Ready && missingCloseReq === 0 && (noNote || Boolean(viewNote.trim()));
+  return { rows, selfRow, usingSelfClose, effectiveUnresolved, closeManuals, missingCloseReq, needSelfGeo, step1Ready, canFinish };
+}
+
+BKShell.mount({
+  route: "/operations/close",
+  title: "일일 마감",
+  defaultRole: "manager",
+  requireRoles: ["MANAGER", "OWNER"],
+  ensureOpenRecord: true,
+  renderMain(ctx) {
+    const { heading, panel, btn, pill, avatar, ic, manualChecklistHtml } = BKShell;
+    const { e } = BK;
+    const rec = BK.activeRecord(ctx.st);
+    if (!rec) {
+      return heading("일일 마감", "영업 기록") + panel("마감할 영업일이 없습니다.", btn("오픈·마감으로 돌아가기", "nav:/operations", "btn secondary"));
+    }
+    const locked = isMonthLocked(ctx, rec.day);
+    const { rows, selfRow, usingSelfClose, effectiveUnresolved, closeManuals, missingCloseReq, needSelfGeo, step1Ready, canFinish } = getCloseState(ctx, rec);
+    if (step === 2 && !step1Ready) step = 1;
+
+    const neededSup = (ctx.st.supplies || []).filter(x => x.status === "NEEDED");
+    const urgentSup = neededSup.filter(x => x.urgency === "URGENT").length;
+
+    const stepperHtml = '<nav class="stepper" aria-label="일일 마감 단계">' +
+      '<button type="button" class="step-btn ' + (step === 1 ? "active" : "") + ' ' + (step1Ready ? "done" : "") + '" data-act="go-step:1">' +
+      '<span class="step-badge">' + (step1Ready ? ic("check", 14) : "1") + '</span>' +
+      '<span><strong>STEP 1 · 출퇴근 확인</strong><small>' + (step1Ready ? "확인 완료" : effectiveUnresolved.length ? "미해결 " + effectiveUnresolved.length + "건" : needSelfGeo ? "동시 퇴근 GPS 대기" : "이상 없음 체크 대기") + '</small></span></button>' +
+      '<button type="button" class="step-btn ' + (step === 2 ? "active" : "") + '" data-act="go-step:2" ' + (!step1Ready ? "disabled" : "") + '>' +
+      '<span class="step-badge">2</span>' +
+      '<span><strong>STEP 2 · 매뉴얼 · 전달</strong><small>' + (!step1Ready ? "STEP 1 완료 후 열림" : missingCloseReq ? "필수 매뉴얼 " + missingCloseReq + "건 남음" : "마감 완료 가능") + '</small></span></button>' +
+      '</nav>';
+
+    const soloCardHtml = selfRow
+      ? '<div class="warning" style="background:rgba(217,154,43,.09);border-color:rgba(217,154,43,.34);color:var(--ink);margin-bottom:14px">' +
+        ic("gps", 20) +
+        '<div style="flex:1"><strong>매니저 본인 단독 마감 · 동시 퇴근 지원 (close_store RPC)</strong>' +
+        '<p style="color:var(--muted)">본인이 퇴근하지 않은 상태라도 강제 보정(ADJUSTED) 대신 마감 완료와 동시에 정상(NORMAL) 퇴근 체크를 원자적으로 기록할 수 있습니다.</p>' +
+        '<label class="checkline" style="margin-top:8px"><input type="checkbox" data-change="selfClose" ' + (selfCloseClockOut ? "checked" : "") + '> 마감 완료 시 내 퇴근 동시 체크 (GPS ' + ctx.st.config.radius + 'm 검증 · NORMAL)</label>' +
+        (selfCloseClockOut
+          ? '<div class="locbox ' + (selfGeo && !selfGeo.ok ? "bad" : "") + '" style="margin-top:10px">' + ic("gps", 18) +
+            '<div><strong>' + (selfGeo ? e(selfGeo.title) : "매장 반경 GPS 확인 필요") + '</strong>' +
+            '<p>' + (selfGeo ? e(selfGeo.message) : "lib/gps/verify.ts 서버 검증 통과 시 마감과 내 퇴근이 함께 완료됩니다.") + '</p></div></div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
+            btn("GPS 검증 (14m 통과)", "solo-gps-ok", "btn amber small", "check", ctx.st.offline) +
+            btn("GPS 반경 초과 (78m)", "solo-gps-fail", "btn danger small") +
+            '</div>'
+          : '') +
+        '</div></div>'
+      : '';
+
+    const listHtml = rows.map(r => {
+      const p = BK.member(ctx.st, r.emp);
+      const isSelfSimultaneous = usingSelfClose && r.id === selfRow.id;
+      const missingOut = !r.absent && r.cin != null && r.cout == null;
+      const noShow = !r.absent && r.cin == null;
+      let badge = pill("확인 완료", "green");
+      if (isSelfSimultaneous) badge = pill(selfGeo?.ok ? "마감 시 동시 퇴근 (NORMAL)" : "동시 퇴근 · GPS 대기", selfGeo?.ok ? "green" : "gold");
+      else if (r.absent) badge = pill("미근무 처리됨", "neutral");
+      else if (missingOut) badge = pill("퇴근 미체크", "rose");
+      else if (noShow) badge = pill("미출근 예정자", "gold");
+      else if (r.fixes.length) badge = pill("보정 완료 · ADJUSTED", "gold");
+
+      const sub = isSelfSimultaneous
+        ? BK.longTime(r.cin) + " 출근 · 마감 완료 시 서버 시각으로 정상 퇴근(NORMAL) 자동 기록"
+        : r.absent
+          ? "미근무(급여 제외) · 사유: " + e(r.absentReason || "결근/취소")
+          : noShow
+            ? "예정 " + BK.longTime(r.start) + " – " + BK.longTime(r.end) + " · 출근 기록 없음"
+            : BK.longTime(r.cin) + " – " + (r.cout != null ? BK.longTime(r.cout) : "미체크") + " (예정 " + BK.time(r.end) + ")";
+
+      let actionBtns = "";
+      if (isSelfSimultaneous) {
+        actionBtns = '<span class="muted" style="font-size:12px">상단 동시 퇴근 옵션 적용 중 (직접 기입 불필요)</span>';
+      } else if (missingOut) {
+        actionBtns = btn("퇴근 시간 직접 기입", "fix:" + r.id, "btn amber small", "edit", locked);
+      } else if (noShow) {
+        actionBtns = btn("출·퇴근 직접 기입", "fix:" + r.id, "btn secondary small", "edit", locked) +
+                     btn("미근무(결근/취소) 처리", "absent:" + r.id, "btn danger small", "ban", locked);
+      } else if (r.absent) {
+        actionBtns = btn("미근무 취소", "unabsent:" + r.id, "btn secondary small", "", locked);
+      } else {
+        actionBtns = btn("시각 수정", "fix:" + r.id, "btn secondary small", "edit", locked);
+      }
+
+      return '<div class="close-row"><div class="close-row-top">' + avatar(p) +
+        '<div><strong>' + e(p.name) + ' <small class="muted" style="font-weight:400">' + BK.roles[p.role] + (p.payType === "MONTHLY" ? " · 월급제" : "") + '</small></strong><small>' + sub + '</small></div>' +
+        badge + '</div><div class="close-actions">' + actionBtns + '</div></div>';
+    }).join("");
+
+    const supplyBanner = '<div class="supply-quick" style="margin:14px 0">' +
+      '<div class="supply-quick-left">' +
+      '<span class="metric-ico ' + (urgentSup ? "rose-ink" : "amber-ink") + '">' + ic("cart", 18) + '</span>' +
+      '<div><strong>미처리 필요 물품 ' + neededSup.length + '건 ' + (urgentSup ? pill("긴급 " + urgentSup + "건", "rose") : "") + '</strong>' +
+      '<small>' + (neededSup.length ? e(neededSup.slice(0, 2).map(x => x.itemName).join(", ")) + (neededSup.length > 2 ? " 외 " + (neededSup.length - 2) + "건" : "") : "마감 중 부족한 물품이 발견되면 바로 등록하세요.") + '</small></div>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      btn("물품 등록", "quick-supply", "btn secondary small", "plus", ctx.st.offline) +
+      btn("목록", "nav:/store/supplies", "btn secondary small") +
+      '</div></div>';
+
+    const lockBanner = locked
+      ? '<div class="warning danger-box">' + ic("lock", 20) + '<div><strong>409 PAYROLL_LOCKED · 급여 확정 완료 월의 근태는 보정할 수 없습니다.</strong><p>' + rec.day.slice(0, 7) + ' 월말 급여 불변 스냅샷이 이미 확정되어 과거 근태 수정·미근무 처리가 서버에서 차단되었습니다.</p></div></div>'
+      : '';
+
+    const ctaLabel = usingSelfClose ? "일일 마감 + 내 퇴근 완료하기" : "일일 마감 완료하기";
+
+    const step1View =
+      lockBanner +
+      (effectiveUnresolved.length
+        ? '<div class="warning danger-box">' + ic("alert", 20) + '<div><strong>미해결 근태 ' + effectiveUnresolved.length + '건 · 모두 해소해야 다음 단계로 넘어갈 수 있어요.</strong><p>퇴근 미체크는 시각 직접 기입, 미출근 예정자는 시각 기입 또는 미근무 처리를 진행해 주세요.</p></div></div>'
+        : '') +
+      panel("STEP 1 · 금일 출퇴근 현황 확인 및 보정",
+        '<p class="hint">사장님(OWNER)은 검증 대상에서 자동 제외되며, 모든 보정은 감사 로그로 영구 보관됩니다.</p>' +
+        soloCardHtml +
+        listHtml +
+        '<label class="checkline"><input type="checkbox" data-change="checked" ' + (checked && !effectiveUnresolved.length && !needSelfGeo ? 'checked' : '') + ' ' + (effectiveUnresolved.length || needSelfGeo ? 'disabled' : '') + '> 금일 출퇴근 이상 없음 확인</label>',
+        pill(effectiveUnresolved.length ? "미해결 " + effectiveUnresolved.length + "건" : needSelfGeo ? "동시 퇴근 GPS 대기" : "STEP 1 완료", effectiveUnresolved.length ? "rose" : needSelfGeo ? "gold" : "green")) +
+      '<div class="step-nav">' +
+      btn("다음 단계 (STEP 2 · 매뉴얼 & 전달사항)", "go-step:2", "btn amber", "chevron", !step1Ready) +
+      '</div>';
+
+    const step2View =
+      '<div class="step-summary"><strong>' + ic("check", 16) + ' STEP 1 출퇴근 확인 완료 (' + rows.length + '명' + (usingSelfClose ? ' · 매니저 동시 퇴근 포함' : '') + ')</strong>' +
+      btn("STEP 1 다시 보기", "go-step:1", "btn secondary small", "left") + '</div>' +
+      panel("STEP 2 · 마감 매뉴얼 체크 & 내일 오픈 전달사항",
+        (closeManuals.length
+          ? '<p class="hint">마감 필수 매뉴얼을 모두 체크해야 일일 마감을 완료할 수 있습니다 (완료 시 체크 스냅샷 영구 보존).</p>' +
+            manualChecklistHtml(closeManuals, closeChecks, "close-check")
+          : '') +
+        supplyBanner +
+        '<label class="field" style="margin-top:14px">오픈 담당자에게 남길 메모<textarea maxlength="1000" id="close-note" rows="4" placeholder="예: 탄산(CO2) 잔량, 냉각기 상태, 익일 오픈 유의사항 등을 남겨 주세요." ' + (noNote ? 'disabled' : '') + '>' + e(viewNote) + '</textarea></label>' +
+        '<label class="checkline"><input type="checkbox" data-change="noNote" ' + (noNote ? 'checked' : '') + '> 전달할 특이사항 없음</label>',
+        pill(missingCloseReq ? "필수 매뉴얼 " + missingCloseReq + "건 남음" : "STEP 2 준비", missingCloseReq ? "rose" : "green")) +
+      '<div class="step-nav">' +
+      btn("이전 단계 (STEP 1)", "go-step:1", "btn secondary", "left") +
+      btn(ctaLabel, "finish-close", "btn amber", "check", !canFinish) +
+      '</div>';
+
+    return heading("일일 마감", ctx.dateLabel(rec.day) + " 영업일 · 새벽 마감 통합 귀속", btn("오픈·마감", "nav:/operations", "btn secondary small", "left")) +
+      '<div class="formwrap">' +
+      stepperHtml +
+      (step === 1 ? step1View : step2View) +
+      '</div>';
+  },
+  onReady(ctx) {
+    const rec = BK.activeRecord(ctx.st);
+    if (!rec) return;
+    const rows = BK.shifts(ctx.st, rec.day);
+    if (ctx.q.modal === "fix") {
+      const target = rows.find(r => !r.absent && r.cin != null && r.cout == null) || rows[0];
+      if (target) fixSheet(ctx, target.id);
+    } else if (ctx.q.modal === "absent") {
+      const target = rows.find(r => !r.absent && r.cin == null) || rows[0];
+      if (target) absentSheet(ctx, target.id);
+    } else if (ctx.q.modal === "solo-gps-ok") {
+      selfCloseClockOut = true;
+      selfGeo = { ok: true, title: "매장 반경 이내 · 14m (검증 통과)", message: "현재 위치 14m (정확도 ±8m) · 허용 반경 " + ctx.st.config.radius + "m · close_store 동시 퇴근 준비 완료" };
+      checked = true;
+      if (new URLSearchParams(location.search).get("step") === "2") step = 2;
+      ctx.render();
+    } else if (new URLSearchParams(location.search).get("step") === "2") {
+      rows.forEach(r => {
+        if (!r.absent) {
+          if (r.cin == null) r.cin = r.start;
+          if (r.cout == null) r.cout = r.end;
+          r.flag = false;
+        }
+      });
+      checked = true;
+      step = 2;
+      ctx.render();
+    }
+  },
+  onAction(act, id, _extra, ctx) {
+    if (act === "go-step") {
+      const nextStep = Number(id);
+      const rec = BK.activeRecord(ctx.st);
+      if (nextStep === 2 && rec && !getCloseState(ctx, rec).step1Ready) {
+        return ctx.notify("STEP 1 출퇴근 확인을 먼저 완료해 주세요.");
+      }
+      step = nextStep === 2 ? 2 : 1;
+      ctx.render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (act === "fix") return fixSheet(ctx, id);
+    if (act === "absent") return absentSheet(ctx, id);
+    if (act === "solo-gps-ok") {
+      selfGeo = { ok: true, title: "매장 반경 이내 · 14m (검증 통과)", message: "현재 위치 14m (정확도 ±8m) · 허용 반경 " + ctx.st.config.radius + "m · close_store 동시 퇴근 준비 완료" };
+      ctx.notify("동시 퇴근 GPS 검증을 통과했어요.");
+      return ctx.render();
+    }
+    if (act === "solo-gps-fail") {
+      selfGeo = { ok: false, title: "허용 반경 초과 · 78m (OUT_OF_RADIUS)", message: "매장 안에서 다시 측정해야 마감과 동시 퇴근을 완료할 수 있습니다." };
+      checked = false;
+      ctx.notify("허용 반경 초과로 동시 퇴근 GPS 검증에 실패했어요.");
+      return ctx.render();
+    }
+    if (act === "unabsent") {
+      const r = ctx.st.shifts.find(x => x.id === id);
+      if (!r) return;
+      if (isMonthLocked(ctx, r.day)) return ctx.notify("급여 확정 완료 월의 근태는 변경할 수 없습니다 (409 PAYROLL_LOCKED).");
+      r.absent = false;
+      r.absentReason = "";
+      checked = false;
+      ctx.persist("미근무 처리를 취소했어요.");
+      ctx.render();
+    }
+    if (act === "finish-close") {
+      const rec = BK.activeRecord(ctx.st);
+      if (!rec) return;
+      const { selfRow, usingSelfClose, closeManuals, canFinish } = getCloseState(ctx, rec);
+      if (!canFinish) return;
+      const nowM = Math.max(rec.opened, BK.clock());
+      if (usingSelfClose && selfRow) {
+        selfRow.cout = Math.max(selfRow.cin + 1, nowM);
+        selfRow.flag = false;
+        ctx.st.events.unshift({ text: ctx.me().name + " · 마감 동시 퇴근 체크 완료 (NORMAL · #출퇴근-근무표)", at: ctx.st.day });
+      }
+      rec.closed = nowM;
+      rec.note = noNote ? "전달할 특이사항 없음" : viewNote.trim();
+      rec.closeBy = ctx.me().id;
+      rec.closeChecklist = closeManuals.map(m => ({ manual_id: m.id, title: m.title, is_required: m.required, checked: Boolean(closeChecks[m.id]) }));
+      step = 1;
+      checked = false;
+      noNote = false;
+      viewNote = "";
+      closeChecks = {};
+      selfGeo = null;
+      ctx.st.events.unshift({ text: ctx.dateLabel(rec.day) + " 일일 마감 완료 (체크 스냅샷 저장 · #오픈-마감)", at: ctx.st.day });
+      ctx.persist(usingSelfClose ? "일일 마감과 매니저 본인 퇴근 체크를 함께 완료했어요." : "일일 마감을 완료했어요.");
+      ctx.go("/operations", "state=closed");
+    }
+  },
+  onChange(t, ctx) {
+    if (t.dataset.change === "checked") { checked = t.checked; ctx.render(); }
+    else if (t.dataset.change === "noNote") { noNote = t.checked; ctx.render(); }
+    else if (t.dataset.change === "selfClose") { selfCloseClockOut = t.checked; checked = false; ctx.render(); }
+    else if (t.dataset.change === "fix-why") {
+      const wrap = document.getElementById("fix-custom-wrap");
+      if (wrap) {
+        const isCustom = t.value === "직접 입력";
+        wrap.style.display = isCustom ? "block" : "none";
+        const inp = wrap.querySelector('input[name="customWhy"]');
+        if (inp) { inp.required = isCustom; if (isCustom) inp.focus(); }
+      }
+    }
+    else if (t.dataset.change?.startsWith("close-check:")) {
+      const mid = t.dataset.change.slice("close-check:".length);
+      closeChecks[mid] = t.checked;
+      ctx.render();
+    }
+  },
+  onInput(t, ctx) {
+    if (t.id === "close-note") {
+      viewNote = t.value;
+      const b = document.querySelector('[data-act="finish-close"]');
+      const rec = BK.activeRecord(ctx.st);
+      if (b && rec) b.disabled = !getCloseState(ctx, rec).canFinish;
+    }
+  },
+  onSubmit(kind, fd, form, ctx) {
+    if (kind === "fix") {
+      const r = ctx.st.shifts.find(x => x.id === form.dataset.id);
+      if (!r) return;
+      if (isMonthLocked(ctx, r.day)) return ctx.notify("급여 확정 완료 월의 근태는 보정할 수 없습니다 (409 PAYROLL_LOCKED).");
+      const sM = BK.mins(fd.get("cin"));
+      const eM = BK.mins(fd.get("cout")) + (fd.has("overnight") ? 1440 : 0);
+      if (eM <= sM) return ctx.notify("퇴근 시각이 출근 시각보다 늦어야 해요.");
+      const rawWhy = String(fd.get("why") || "");
+      const customWhy = String(fd.get("customWhy") || "").trim();
+      const finalWhy = rawWhy === "직접 입력" ? (customWhy || "직접 입력") : rawWhy;
+      r.fixes.push({ by: ctx.me().id, why: finalWhy, at: new Date().toISOString() });
+      r.cin = sM;
+      r.cout = eM;
+      r.flag = false;
+      r.absent = false;
+      checked = false;
+      ctx.persist("근태 보정(ADJUSTED)을 감사 로그와 함께 저장했어요.");
+      ctx.repaint();
+    }
+    if (kind === "absent") {
+      const r = ctx.st.shifts.find(x => x.id === form.dataset.id);
+      if (!r) return;
+      if (isMonthLocked(ctx, r.day)) return ctx.notify("급여 확정 완료 월의 근태는 변경할 수 없습니다 (409 PAYROLL_LOCKED).");
+      r.absent = true;
+      r.absentReason = fd.get("why");
+      r.cin = null;
+      r.cout = null;
+      r.flag = false;
+      checked = false;
+      ctx.persist("미근무 처리 완료 (급여 계산 제외).");
+      ctx.repaint();
+    }
+  }
+});
+</script>
+</body>
+</html>
