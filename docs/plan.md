@@ -34,15 +34,15 @@
 - [ ] GitHub Actions 워크플로우 구성 (`deploy-dev.yml`, `deploy-prod.yml` DB `db push` + `daily-maintenance-sync.yml` 06:00 KST `/api/cron/daily-sync` Keep-Alive 호출)
 
 ### Phase 1. M1 데이터베이스 스키마 & RLS (`backend/supabase/migrations/`)
-- [ ] 초기 마이그레이션 작성: `stores`, `profiles`(공용 신원·PII 0%), `employee_pay_profiles`(입·퇴사일·연락처·계좌), `employee_pay_terms`(적용일별 급여 조건), `invite_codes`(`created_by` NULLABLE — Day-0 `OWNER` 부트스트랩 지원), `shifts`(근무표·대타/시간 변경 요청·미근무 기록), `daily_operations`(체크리스트 스냅샷 포함), `attendance_logs`(영업일·실제 휴게·미오픈 확인 결과), `payroll_runs`(확정 월 잠금), `payroll_snapshots`(시급/월급 스냅샷·선택 조정 금액 포함), `support_inquiries`, `recipes`, `operation_manuals`, `supply_requests` + 공용 `set_updated_at()` 트리거
+- [ ] 초기 마이그레이션 작성: `stores`, `profiles`(공용 신원·PII 0%), `employee_pay_profiles`(입·퇴사일·연락처·계좌), `employee_pay_terms`(적용일별 급여 조건·`default_break_minutes` 기본 0분, `OWNER` 미생성), `invite_codes`(`created_by` NULLABLE — Day-0 `OWNER` 부트스트랩 지원), `shifts`(근무표·대타/시간 변경 요청·미근무 기록), `daily_operations`(체크리스트 스냅샷 포함), `attendance_logs`(영업일·실제 휴게·미오픈 확인 결과), `payroll_runs`(확정 월 잠금), `payroll_snapshots`(시급/월급 스냅샷·선택 조정 금액 포함), `support_inquiries`, `recipes`, `operation_manuals`, `supply_requests` + 공용 `set_updated_at()` 트리거
 - [ ] 제약 조건 및 인덱스 검증 (`profiles(id, store_id)` Unique + `employee_pay_profiles` 복합 FK, `daily_operations`의 `(store_id, business_date)` Unique 및 단일 `OPENED` 부분 유니크 인덱스, `attendance_logs`의 `(store_id, business_date, profile_id)` Unique, `recipes` / `operation_manuals` / `supply_requests` 복합 인덱스, `stores.allowed_radius_m` 30~50m 범위, `profiles` 소프트 비활성화 전제 `ON DELETE RESTRICT` 등)
 - [ ] `SECURITY DEFINER STABLE SET search_path = public` 헬퍼 함수(`is_active = true` 퇴사자 차단 포함), 전 테이블 RLS(`supply_requests` `CREW` `WITH CHECK` 상태 불변 강제 포함), 원자적 RPC(`create_staff_profile`, `redeem_invite_code`, `record_attendance`, `open_store`, `close_store`, `adjust_attendance`, `request_shift_change`, `review_shift`, `confirm_payroll`) 및 Storage RLS 정책(`inquiry-screenshots`, `recipe-images`, `manual-images` 고유 UUID 경로) 작성
-- [ ] 영업일·근태·정산 데이터에 직원 세션 직접 쓰기 및 서버 전용 RPC 직접 실행 권한 회수. 서버 경유 쓰기는 매장 단위 트랜잭션 잠금과 역할·상태 검증 적용
+- [ ] 영업일·근태·정산·근무 일정·직원·초대 코드 데이터에 직원 세션 직접 쓰기 및 서버 전용 RPC 직접 실행 권한 회수. 서버 경유 쓰기는 매장 단위 트랜잭션 잠금과 역할·상태 검증 적용
 - [ ] `dev` 테스트용 시드 데이터(`backend/supabase/seed.sql`) 작성 및 `supabase --workdir backend db push` 반영·검증
 
 ### Phase 2. 인증 & 6자리 초대 코드 온보딩 (`M1-F1`)
 - [ ] 진입/온보딩 화면(`/auth`) 및 퇴사자 차단 화면(`/auth/inactive`) 구현: 다크 스플래시 → [카카오로 3초 시작하기]
-- [ ] 사장님 직원 등록(`profiles` + `employee_pay_profiles` 동시 생성, `[시급제 | 월급제]` 토글) + 6자리 초대 코드 발급/재발급(기존 미사용 코드 자동 만료) + [카톡 공유용 복사] 구현
+- [ ] 사장님 직원 등록(`profiles` + `employee_pay_profiles` + `employee_pay_terms` 동시 생성, `[시급제 | 월급제]` 토글, 기본 휴게 `0분` 기본값) + 6자리 초대 코드 발급/재발급(기존 미사용 코드 자동 만료) + [카톡 공유용 복사] 구현
 - [ ] 최초 접속자(Day-0 `OWNER` 선물 코드 포함) 6자리 코드 검증 → 이름·직급 확인 → `redeem_invite_code` RPC 즉시 매핑 플로우 구현
 - [ ] 역할별 하단 탭 네비게이션 레이아웃 구성 (`CREW` 4탭 / `MANAGER` 5탭 / `OWNER` 5탭 — **`매장`** 허브 탭 `[레시피 | 매뉴얼 | 필요 물품]` + `근무표` 탭명 적용)
 
@@ -56,8 +56,8 @@
 - [ ] 오픈 화면 및 `openStore` Server Action 구현: 전일 마감 전달사항 고정 노출 → [전달사항 확인 완료] 체크 + **오픈 매뉴얼 체크리스트(`is_required = true` 필수 체크 강제 + `open_checklist_snapshot` 저장)** → [매장 오픈 시작하기] 활성화 (`OWNER` 미출근 시 `openStore` 내부 GPS 직접 검증 + `#오픈-마감` `STORE_OPENED` 비동기 알림 연동)
 - [ ] 역할별 오픈 권한 분기 (사장: 출근 체크 없이 GPS 반경 내 오픈 가능 / 매니저: 출근 체크 후 / 크루: 당일 `is_open_shift` 오픈 담당 배정 & 출근 체크 후 홈 카드 노출)
 - [ ] 이전 영업일 미마감 경고와 중복 오픈·마감 차단, 오픈 전 근태 연결 및 지난 미연결 근태 관리자 확인 구현
-- [ ] 관리자 일일 마감 STEP 1: 대상 영업일 출퇴근 및 시급제 실제 휴게 확인, 퇴근 미체크 건 빨간 배지 강조 및 마감 차단, **매니저 단독 마감 시 본인 미퇴근 상태용 `[마감 완료 시 내 퇴근 동시 체크]` 옵션(GPS 검증 + `NORMAL` 동시 기록)**, [퇴근 시간 직접 기입] 바텀시트 + `adjustAttendance` Server Action(`ADJUSTED` 감사 로그, 급여 확정 월 보정 차단 가드, `#출퇴근-근무표` `ATTENDANCE_ADJUSTED` 비동기 알림 연동), 미출근 근무 예정자용 [미근무(결근/취소) 처리] 액션 구현
-- [ ] 관리자 일일 마감 STEP 2: **마감 매뉴얼 체크리스트(`is_required = true` 필수 체크 강제 + `close_checklist_snapshot` 저장)** 확인 + 내일 오픈 전달사항 입력 또는 [전달할 특이사항 없음] 원터치 체크 → `closeStore` Server Action으로 `CLOSED` 종결 (자정 경과 새벽 마감 포함, `#오픈-마감` `STORE_CLOSED` 비동기 알림에 미처리 필요 물품 건수 요약 포함)
+- [ ] 관리자 일일 마감 STEP 1: 대상 영업일 출퇴근 확인 및 시급제 기본 휴게(`default_break_minutes`, 기본 `0분`) 자동 프리필·인라인 수정(별도 클릭 없이 `close_store` 일괄 확정), 퇴근 미체크 건 빨간 배지 강조 및 마감 차단, **매니저 단독 마감 시 본인 미퇴근 상태용 `[마감 완료 시 내 퇴근 동시 체크]` 옵션(GPS 검증 + `NORMAL` 동시 기록)**, [퇴근 시간 직접 기입] 바텀시트 + `adjustAttendance` Server Action(`ADJUSTED` 감사 로그, 급여 확정 월 보정 차단 가드, `#출퇴근-근무표` `ATTENDANCE_ADJUSTED` 비동기 알림 연동), 미출근 근무 예정자용 [미근무(결근/취소) 처리] 액션 구현
+- [ ] 관리자 일일 마감 STEP 2: **마감 매뉴얼 체크리스트(`is_required = true` 필수 체크 강제 + `close_checklist_snapshot` 저장)** 확인 + 내일 오픈 전달사항 입력 또는 [전달할 특이사항 없음] 원터치 체크 → `closeStore` Server Action(`close_store` RPC로 시급제 `break_minutes` 일괄 확정 + `CLOSED` 종결, 자정 경과 새벽 마감 포함, `#오픈-마감` `STORE_CLOSED` 비동기 알림에 미처리 필요 물품 건수 요약 포함)
 
 ### Phase 5. 근무표·대타 결재 & 맞춤형 급여 정산 (`M1-F5`, `M1-F6`)
 - [ ] 근무표 캘린더/리스트 조회·관리(`createShift`/`updateShift`/`deleteShift`, `is_open_shift` 오픈 담당 표시) 및 크루 대타·근무 시간 변경 요청(`requestShiftChange` Server Action + 자기 자신·퇴사자·과거/마감일 가드, `#출퇴근-근무표` `SHIFT_REQUESTED` 비동기 알림 연동)
