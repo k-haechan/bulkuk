@@ -63,6 +63,7 @@
    - `/store/recipes`, `/store/recipes/[id]`, `/store/manuals`, `/store/supplies`는 전 재직자 열람 가능하되, 레시피/매뉴얼 쓰기는 `OWNER`만, 필요 물품 구매 완료 토글은 `OWNER`/`MANAGER`만 허용한다.
 
 ### 2.2 모바일 PWA & 인터랙션 공통 규칙
+- **영업일 표시.** 신규 출근·오픈은 한국시간 오전 6시 기준 영업일을 사용한다. 퇴근과 마감 화면에는 현재 날짜와 달라도 연결된 기록의 영업일을 표시한다.
 - **Safe Area & 5탭 fit:** 모바일 하단 탭 바는 `padding-bottom: max(6px, env(safe-area-inset-bottom))`, 최대 5탭(`MANAGER`/`OWNER`)이 `390px` 폭에서 텍스트 줄바꿈 없이 균등 분배(`flex: 1; min-width: 0;`)되도록 배치하고, 메인 콘텐츠 하단은 `88px` 여백을 확보한다.
 - **중복 제출 방지 (Double-Submit Guard):** 모든 쓰기 버튼(`출근 체크`, `매장 오픈`, `일일 마감`, `급여 확정`, `문의 접수`, `필요 물품 등록` 등)은 요청 진행 중 `disabled` + 로딩 텍스트로 전환.
 - **오프라인 / 네트워크 단절:** `navigator.onLine === false` 또는 fetch 네트워크 실패 시 상단 경고 배너 노출 (오프라인 출퇴근 체크·오픈/마감 저장 차단 — 서버 시각·GPS 검증 필수).
@@ -178,13 +179,13 @@
 | :--- | :--- |
 | **Default (영업 중)** | 헤더 `[내 출퇴근]` → 매장 외관 히어로(`영업 중 · HH:MM 오픈`) → 4대 운영 지표 → **매장 필요 물품 퀵 카드**(`미처리 N건 · 긴급 M건` + `[바로 등록]` / `[목록]`) → `오늘의 근무자` 리스트 + `전일 전달사항` 크림지 카드 |
 | **Empty (Day-0 첫 영업일)** | `전일 전달사항` 카드: `"전일 특이사항이 없습니다."` / `오늘의 근무자`: `"이 영업일에 배정된 근무 일정이 없어요."` / `필요 물품`: `"부족한 소모품·재료를 3초 만에 등록해 주세요."` |
-| **Warning (전일 미마감)** | 직전 영업일이 `OPENED` 상태이면 최상단에 빨간 경고 배너 `"MM월 DD일 마감이 완료되지 않았습니다."` + (`OWNER`/`MANAGER`는 `[관리자 마감 바로가기]`, `CREW`는 관리자 요청 안내) |
+| **Warning (이전 영업일 미마감)** | 오전 6시 경계를 지나 이전 영업일이 열려 있으면 경고 배너와 관리자 마감 안내를 표시한다. 새 출근·오픈은 비활성화하고 미퇴근 직원에게는 기존 영업일의 `[퇴근하기]`를 제공한다. |
 | **Loading** | 히어로·4대 지표·근무자 행 스켈레톤 카드 |
 
 | UI 액션 | 조건 / 검증 | 서버 인터페이스 | 성공/실패 피드백 |
 | :--- | :--- | :--- | :--- |
 | `[내 출퇴근]` | 전 직원 (`OWNER` 선택) | `M1-B01` 시트 오픈 | — |
-| `[매장 오픈 시작하기]` | `오픈 필수 매뉴얼(is_required) 전체 체크` + `전일 전달사항 확인 완료` 체크 + (`MANAGER`/`CREW`는 당일 출근 체크 완료 필수, `OWNER`는 `lib/gps/verify.ts` 공통 GPS 검증 통과) | `openStore` (`open_checklist_snapshot` 저장) | 성공: `"매장을 오픈했어요."` · `409`: `"전일 마감을 먼저 완료해 주세요."` |
+| `[매장 오픈 시작하기]` | `오픈 필수 매뉴얼(is_required) 전체 체크` + `전일 전달사항 확인 완료` 체크 + (`MANAGER`/`CREW`는 당일 출근 체크 완료 필수, `OWNER`는 `lib/gps/verify.ts` 공통 GPS 검증 통과) | `openStore` (`open_checklist_snapshot` 저장) | 성공 `"매장을 오픈했어요."` · 이전 영업일 미마감 `"이전 영업일 마감을 먼저 완료해 주세요."` · 같은 영업일 마감 완료 `"이미 마감한 영업일입니다."` |
 | `[바로 등록]` (필요 물품) | 전 재직자 (온라인 상태) | `M1-B10` 시트 오픈 | `URGENT` 등록 시 `#오픈-마감` 알림 |
 
 ---
@@ -213,7 +214,7 @@
 | **오픈 전 (`!record`)** | 좌측: `전일 전달사항` 크림지 카드 + **오픈 매뉴얼 체크리스트(`필수 N건 남음` 배지)** + `[전일 전달사항 확인 완료]` 체크박스 + `[출근 체크 먼저 하기]`(미출근 시) 또는 `[매장 오픈 시작하기]` / 우측: `당일 오픈 담당` 목록 |
 | **영업 중 (`OPENED`)** | 타임라인(`매장 오픈 완료` · `오픈 매뉴얼 체크 스냅샷 N/M건` · `일일 마감 대기 · 새벽 마감 동일 영업일 귀속 안내`) + (`OWNER`/`MANAGER` 전용) `[관리자 일일 마감 시작]` → `/operations/close` |
 | **마감 완료 (`CLOSED`)** | `마감 완료 기록`(오픈 시각·담당자, 마감 시각·담당자, **오픈/마감 체크 스냅샷 건수**, 내일 오픈 전달사항) + `마감 완료` 바이올렛 배지 |
-| **전일 미마감 차단** | 직전 영업일 `OPENED` 잔류 시 신규 오픈 버튼 숨김 + 경고 배너 + `[관리자 마감 바로가기]` |
+| **이전 영업일 미마감 차단** | 이전 영업일이 `OPENED`면 새 오픈 버튼을 숨기고 관리자 마감 바로가기를 표시한다. |
 
 ---
 
@@ -223,7 +224,7 @@
 * **정렬 규칙:** STEP 1 목록은 **미해결 건(`퇴근 미체크`, `미출근 예정자`)을 항상 최상단**으로 정렬한다. `OWNER` 프로필은 검증 대상에서 자동 제외한다.
 * **2단계 위저드 스텝 전환 UX:** 모바일 세로 스크롤 부담을 줄이기 위해 상단 2단계 스텝 바(`STEP 1 · 출퇴근 확인` → `STEP 2 · 매뉴얼 · 전달`)와 하단 `[다음 단계 (STEP 2)]` / `[← 이전 단계 (STEP 1)]` 버튼으로 단계를 분리 전환한다. `STEP 1` 확인 완료 전에는 `STEP 2` 진입이 잠기며, `STEP 2`에서 `STEP 1`으로 되돌아가도 입력 중인 전달사항·체크 상태가 보존된다.
 * **매니저 본인 단독 마감 동시 퇴근 (`close_store` 원자적 RPC):** 마감 진행자가 `MANAGER`이고 본인의 당일 출근 기록이 `clock_out_at IS NULL` 상태인 경우, 강제 보정(`ADJUSTED`) 대신 **`[마감 완료 시 내 퇴근 동시 체크 (GPS 40m 검증 · NORMAL)]`** 옵션을 최상단 카드로 제공한다. 해당 옵션 체크 + `lib/gps/verify.ts` GPS 검증 통과 시 매니저 본인은 미해결 차단에서 제외되고, 최종 버튼이 **`[일일 마감 + 내 퇴근 완료하기]`**로 전환되어 마감과 `NORMAL` 퇴근을 원자적으로 동시 커밋한다.
-* **확정 월 잠금 가드 (`409 PAYROLL_LOCKED`):** 마감 대상 영업일이 속한 월의 `payroll_snapshots`가 이미 확정된 경우, 상단에 빨간 잠금 배너를 노출하고 모든 근태 보정·미근무 처리 버튼을 비활성화하며 서버에서도 `409 PAYROLL_LOCKED`로 차단한다.
+* 대상 영업일의 정산월이 확정 상태(`payroll_runs`)면 근태 보정·미근무 처리를 비활성화한다. 서버는 `409 PAYROLL_LOCKED`를 반환한다. 오픈·마감 탭의 관리자 확인 항목에서 오픈 없이 지난 영업일의 미연결 근태를 보여준다. 기존 `M1-B03`에서 실제 근무 시각과 휴게 또는 미근무 사유를 기록한다.
 
 <table>
   <tr>
@@ -255,7 +256,8 @@
 | **STEP 1 · 매니저 동시 퇴근 카드** | `MANAGER` 본인 `clock_in != null && clock_out == null` 시 노출 · 체크 시 GPS 검증 필수 | `close_store` RPC (원자적 `CLOCK_OUT` + `CLOSED`) |
 | **STEP 1 · 퇴근 미체크 행** (`clock_in != null && clock_out == null`) | 로즈 배지 `퇴근 미체크` + `[퇴근 시간 직접 기입]` → `M1-B03` (확정 월 잠금 시 비활성) | `adjustAttendance` |
 | **STEP 1 · 미출근 예정자 행** (`shifts` 있음 · 출근 없음 · `!is_absent`) | 골드 배지 `미출근 예정자` + `[출·퇴근 직접 기입]`(`M1-B03`) 또는 `[미근무(결근/취소) 처리]`(`M1-B04`) | `adjustAttendance` / `markShiftAbsent` |
-| **STEP 1 · 확인 체크박스** | `미해결 === 0` AND (`동시 퇴근 미사용` OR `동시 퇴근 GPS 통과`)일 때 활성화 | `closeStore` 시 `attendance_confirmed_at` 기록 |
+| **STEP 1 · 실제 휴게시간** | 시급제 근무 행에 실제 휴게 분을 입력한다. `0분`을 선택하면 휴게 없음으로 확인한다. | `adjustAttendance` |
+| **STEP 1 · 확인 체크박스** | 미해결 근태 0건, 시급제 실제 휴게 확인 완료. 동시 퇴근을 선택한 경우 최종 제출에서 GPS 검증 | `closeStore` 시 `attendance_confirmed_at` 기록 |
 | **STEP 2 · 마감 매뉴얼 체크리스트 (`M1-F9`)** | `CLOSE` 페이즈 매뉴얼 목록 노출 · **`is_required = true` 전체 체크 필수** (필수 0건이면 통과) | `closeStore` (`close_checklist_snapshot` jsonb 영구 보존) |
 | **STEP 2 · 미처리 필요 물품 요약 배너 (`M1-F10`)** | 현재 `NEEDED` 물품 건수·긴급 건수 노출 + `[물품 등록]`(`M1-B10`) / `[목록]` 이동 | — |
 | **STEP 2 · 전달사항 입력** | `textarea` 최대 `1,000자` OR `[전달할 특이사항 없음]` 체크 시 `textarea` 비활성화 | `closeStore` (`closing_handover_memo`, `no_handover_issue`) |
@@ -308,19 +310,21 @@
 | 상태 / 급여 형태 | UI 표현 및 동작 |
 | :--- | :--- |
 | **`MONTHLY` (고정 월급제 · 예: 매니저)** | 블루 배지 `고정 월급제 · MONTHLY` · `월 기본급` + `실제 근무일수 · 총 근무시간` + `월말 조정 금액/메모(±)` + `근태 보정 건수` + 출퇴근 상세 내역 (출근 0건이어도 월 기본급 기준 표시) |
-| **`HOURLY` (시급제 · 예: 크루)** | 골드 배지 `실시간 예상` · 마감 완료(`CLOSED`)된 출퇴근 기록 + 시급 + 급여 규칙(`pay_rules`) 기반 당월 실시간 예상 금액 · `확정 근무 시간` / `적용 시급` / `월말 조정 금액/메모` / `근태 보정 건수` / `pay_rules` 요약 + 출퇴근 상세 내역 |
-| **확정 완료 (불변 스냅샷)** | 바이올렛 배지 `확정 완료` · `payroll_snapshots` 불변 데이터 표시 + `"월말 확정 시점의 불변 스냅샷입니다."` 안내 |
+| **`HOURLY` (시급제 · 예: 크루)** | 완료 근태의 출퇴근 시각, 실제 휴게 분, 근무일별 적용 시급과 합산 예상 금액을 표시한다. |
+| **확정 완료 (불변 스냅샷)** | `payroll_snapshots`의 근무·계산 근거와 조정 내역을 내부 정산 내역으로 표시한다. |
 
 ---
 
 <a id="m1-s08"></a>
 ### `M1-S08` 매장 관리 (`/admin`)
+
+급여 화면은 아래 정산월 선택과 확정 조건을 기준으로 구현한다. 기존 캡처는 화면 배치를 보여준다.
 * **권한:** `OWNER` 전용
 * **서브 탭 3종 (`?tab=pay|staff|settings`):**
   1. **`월말 급여 확정` (`pay`):**
-     - `LEFT JOIN` 기준으로 **`OWNER` 제외 재직자 전원**(월급제·시급제·당월 0시간 근무자 포함)을 목록에 표시하며 `월급제`/`시급제` 배지와 조정 금액을 함께 표기한다.
+     - 정산월 선택 후 지급 대상과 시급제·월급제 배지를 표시한다. 월중 퇴사자와 해당 월 지급 대상인 근태 0건 월급제 직원도 목록에 표시한다.
      - 미확정 월에서는 직원별 `[조정 (+/-)]` 버튼(`M1-B11`)으로 보너스(+)·가불/공제(-) 및 사유 메모를 입력할 수 있으며, `total_pay = GREATEST(0, base_pay + adjustment_amount)` 하한을 보장한다.
-     - `[이번 달 급여 확정]` → 확인 다이얼로그 → `confirmPayroll` (확정 후 불변 스냅샷 고정 및 해당 월 근태 `409 PAYROLL_LOCKED` 자동 잠금).
+     - `[선택한 월 급여 확정]`으로 `confirmPayroll`을 호출한다. 종료된 정산월을 대상으로 하며 `PAYROLL_UNRESOLVED` 응답은 확인이 필요한 날짜·직원·사유를 보여준다. 확정 후 불변 스냅샷을 표시하고 확정 월 보정을 잠근다.
   2. **`직원·초대 코드` (`staff`):** 직원 목록(이름·직급·월급/시급·상태 배지 `연결됨`/`초대 대기`/`퇴사 · 차단`), `[직원 등록]` 및 행 클릭 시 `M1-B07` 오픈. (`OWNER` 본인 계정은 비활성화/퇴사 차단)
   3. **`매장 GPS 설정` (`settings`):** 매장 기준 좌표 표시, `[현재 내 위치로 매장 좌표 설정]`, `GPS 허용 반경` 슬라이더(`30m ~ 50m`, 정수 `step=1`, 기본 `40m`) → `[허용 반경 저장]`.
 
@@ -437,6 +441,8 @@
 
 ### 핵심 GPS · 근태 예외 3종 미리보기 (`M1-B01`)
 
+예시 캡처에는 과거 미마감 조건이 표시되어 있다. 구현에는 아래의 오전 6시 기준을 적용한다.
+
 <table>
   <tr>
     <td align="center" width="33%" valign="top">
@@ -450,8 +456,8 @@
       <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dopen%26sheet%3Dgps-accuracy">▶ 목업 보기 ↗</a>
     </td>
     <td align="center" width="33%" valign="top">
-      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dprev-unclosed%26sheet%3Dattendance"><img src="../../../design/captures/10_gps_prev_unclosed_409.png" width="180" alt="전일 18h 미마감 차단" /></a><br/>
-      <b>409 · 전일 18h 미마감 차단</b><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dprev-unclosed%26sheet%3Dattendance"><img src="../../../design/captures/10_gps_prev_unclosed_409.png" width="180" alt="이전 영업일 미마감 차단" /></a><br/>
+      <b>409 · 이전 영업일 미마감 차단</b><br/>
       <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fhome.html%3Frole%3Dcrew%26state%3Dprev-unclosed%26sheet%3Dattendance">▶ 목업 보기 ↗</a>
     </td>
   </tr>
@@ -459,13 +465,13 @@
 
 | 시트 ID | 입력 / 검증 규칙 | 주요 에러 · 엣지 케이스 대응 |
 | :--- | :--- | :--- |
-| **`M1-B01` GPS 출퇴근 체크** | `enableHighAccuracy: true`, `maximumAge: 0`, `timeout: 8000ms` 측정 → `POST /api/attendance/verify-gps` (`lib/gps/verify.ts` 공통 검증) | • 브라우저 위치 권한 거부 안내<br>• `accuracy > 50m`: 창가·입구 재측정 유도<br>• `403 OUT_OF_RADIUS`: 빨간 박스 `"허용 반경 초과"`<br>• `409 PREV_OPERATION_UNCLOSED`: 전일 18h 이상 미마감 시 신규 출근 차단<br>• `409 ALREADY_CLOCKED_IN` / `NOT_CLOCKED_IN` |
+| **`M1-B01` GPS 출퇴근 체크** | `enableHighAccuracy: true`, `maximumAge: 0`, `timeout: 8000ms` 측정 → `POST /api/attendance/verify-gps` (`lib/gps/verify.ts` 공통 검증) | • 브라우저 위치 권한 거부 안내<br>• `accuracy > 50m`: 창가·입구 재측정 유도<br>• `403 OUT_OF_RADIUS`: 빨간 박스 `"허용 반경 초과"`<br>• `409 PREV_OPERATION_UNCLOSED`: 이전 영업일이 열린 경우 새 출근 차단<br>• `409 OPERATION_CLOSED`: 해당 영업일이 마감된 경우 신규 출근 차단<br>• `409 ALREADY_CLOCKED_IN` / `NOT_CLOCKED_IN` |
 | **`M1-B02` 초대 코드 연결** | 6자리 코드(`minlength=6, maxlength=6`) → 본인 확인 카드 → `[내 정보 맞아요 · 시작하기]` | • 만료/사용 완료/오류 코드: `"유효하지 않거나 만료된 6자리 코드입니다."`<br>• 이미 연결된 카카오 계정 중복 매핑 차단 |
-| **`M1-B03` 출퇴근 직접 기입** | 실제 출/퇴근 시각(예정 시각 프리필), `자정 경과`, 보정 사유 필수 | • `퇴근 <= 출근` 차단<br>• 확정 완료 월 수정 시도 시 **`409 PAYROLL_LOCKED`** 차단<br>• 저장 시 `ADJUSTED` 감사 로그(`adjusted_by`, `adjusted_at`, `adjustment_reason`) 영구 기록 |
+| **`M1-B03` 출퇴근 직접 기입** | 실제 출퇴근 시각, 시급제의 실제 휴게 분, 보정 사유. 지난 미연결 근태는 실제 근무 또는 미근무를 선택 | • `퇴근 <= 출근` 차단<br>• 확정 완료 월 수정 시도 시 **`409 PAYROLL_LOCKED`** 차단<br>• 저장 시 `ADJUSTED` 감사 로그(`adjusted_by`, `adjusted_at`, `adjustment_reason`) 영구 기록 |
 | **`M1-B04` 미근무 처리** | 미근무 사유 칩 필수 (`개인 사정 결근`, `휴무·일정 취소` 등) | • 확정 완료 월 변경 시 **`409 PAYROLL_LOCKED`** 차단<br>• 저장 시 `shifts.is_absent = true`, 급여 집계 제외 |
 | **`M1-B05` 근무 일정 등록·수정** | 대상 직원(`OWNER` 제외 재직자), 영업일, 출/퇴근 시각, `자정 경과`, `오픈 담당(is_open_shift)` | • `퇴근 <= 출근` 차단<br>• **마감 완료(`CLOSED`) 영업일 등록·수정·삭제 차단** |
 | **`M1-B06` 대타·변경 요청** | 본인 미래·미마감·미출근 일정만 선택 · 시간 변경 또는 대타 직원 선택(본인·사장·퇴사자 제외), 사유 최대 `240자` | • 변경 가능 일정 0건 시 Empty 안내<br>• 본인/퇴사자/과거/마감일 요청 및 중복 `PENDING` 요청 서버 차단 |
-| **`M1-B07` 직원·급여·초대·퇴사** | 이름(`1~20자`), 직급(`CREW`/`MANAGER`), **`pay_type` (`HOURLY`/`MONTHLY`)** 동적 분기 (`hourly_wage` + `pay_rules`(휴게·절사) vs `monthly_salary`; 주휴·야간수당 M1 제외 — [ADR-0009](../../adr/0009-주휴-야간수당-자동-계산-제외-및-단순-시급제-정산.md)), 연락처·계좌(PII 격리) | • **`OWNER` 본인 비활성화(자폭) 영구 차단**<br>• **초대 코드 재발급 시 기존 미사용 코드 자동 만료**<br>• 급여 설정 변경은 과거 `payroll_snapshots` 불변 금액에 무영향 |
+| **`M1-B07` 직원·급여·초대·퇴사** | 이름(`1~20자`), 직급(`CREW`/`MANAGER`), **`pay_type` (`HOURLY`/`MONTHLY`)** 동적 분기 (시급·절사 단위 또는 월급, 급여 조건 적용일; 주휴·야간수당 M1 제외 — [ADR-0010](../../adr/0010-m1-영업일-급여-쓰기-권한.md)), 입사일·퇴사일, 연락처·계좌(PII 격리) | • **`OWNER` 본인 비활성화(자폭) 영구 차단**<br>• **초대 코드 재발급 시 기존 미사용 코드 자동 만료**<br>• 급여 설정 변경은 과거 `payroll_snapshots` 불변 금액에 무영향 |
 | **`M1-B08` 레시피 등록·수정** | 카테고리(`DRINK`/`FOOD`), 정렬 순서, 메뉴명(`1~60자`), 대표 사진(선택 · `recipe-images` UUID 경로), 재료 행 동적 추가/삭제(`[]` 허용), 설명(`1~1,500자`) | • 사진·재료 없이도 메뉴명+설명만으로 저장 가능<br>• 사진 교체/삭제 시 이전 스토리지 객체 Best-Effort 정리 |
 | **`M1-B09` 매뉴얼 등록·수정** | 구분(`OPEN`/`CLOSE`), 정렬 순서, 제목(`1~80자`), `필수 체크(is_required)` 토글, 참고 사진(선택 · `manual-images`), 상세 설명(선택) | • 수정·삭제 시 과거 영업일의 `open_checklist_snapshot` / `close_checklist_snapshot`은 불변 유지 |
 | **`M1-B10` 필요 물품 3초 등록** | 물품명(필수 · `1~60자`), 수량·규격 메모(선택 · `80자`), 긴급도(`NORMAL` / `URGENT`) | • `URGENT`만 `#오픈-마감` 디스코드 비동기 알림 발송<br>• 오프라인 상태 등록 차단 |
