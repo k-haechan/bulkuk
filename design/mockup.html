@@ -189,8 +189,10 @@ const backEl = document.getElementById("back-wf");
 
 if (fromTab === "all") {
   backEl.href = "index.html?view=all";
+} else if (fromTab === "owner" || fromTab === "manager" || fromTab === "crew") {
+  backEl.href = "index.html?role=" + encodeURIComponent(fromTab);
 } else if (fromTab) {
-  backEl.href = "index.html?scenario=" + encodeURIComponent(fromTab);
+  backEl.href = "index.html";
 }
 
 function applyView(mode, updateUrl = true) {

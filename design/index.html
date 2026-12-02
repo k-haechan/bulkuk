@@ -79,6 +79,48 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
 .fchip:hover { color: var(--ink); border-color: #55594e; }
 .fchip.active { background: #393426; border-color: #7c683a; color: #ffe1a5; }
 
+/* Role Switcher & Banner (Role-based Wireframes) */
+.role-switch {
+  display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.role-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 15px; border-radius: 12px; font-size: 13.5px; font-weight: 750;
+  border: 1.5px solid var(--line); background: #1c1f1a; color: var(--muted);
+  transition: border-color .15s, background .15s, color .15s; white-space: nowrap;
+}
+.role-btn:hover { color: var(--ink); border-color: #5b6052; }
+.role-btn.active {
+  background: #302b1f; border-color: var(--amber); color: #ffe5b0;
+  box-shadow: 0 0 0 2px rgba(247, 186, 85, .14);
+}
+.role-btn small {
+  font-size: 11px; font-weight: 600; color: #9a9f90;
+  background: rgba(255, 255, 255, .05); padding: 2px 7px; border-radius: 999px;
+}
+.role-btn.active small { background: rgba(247, 186, 85, .18); color: #ffd484; }
+
+.role-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 13px 18px; margin-bottom: 22px; border-radius: 14px;
+  background: linear-gradient(90deg, rgba(247, 186, 85, .09) 0%, rgba(32, 34, 31, .75) 55%);
+  border: 1px solid #594b2d;
+}
+.role-banner-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.role-banner strong { font-size: 14.5px; font-weight: 800; color: #ffe3ab; }
+.role-banner span { font-size: 13px; color: #d1d4c7; }
+.role-ia-pill {
+  font-family: var(--font-mono); font-size: 11.5px; font-weight: 650;
+  color: #e6c687; background: #26231a; border: 1px solid #4e4229;
+  padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+}
+.node-states {
+  display: inline-block; margin-top: 4px;
+  font-size: 10px; font-weight: 650; color: #d5be8a;
+  background: #2b271c; border: 1px solid #4d4229;
+  padding: 2px 6px; border-radius: 5px; line-height: 1.3;
+}
+
 /* Legend */
 .wf-legend {
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
@@ -439,6 +481,7 @@ dialog.page-modal::backdrop { background: rgba(7, 9, 7, .78); backdrop-filter: b
 const PAGES = {
   "auth": {
     code: "M1-S01", route: "/auth", title: "온보딩 · 계정 연결", role: "비로그인 · 신규 직원", cat: "onboarding",
+    stateHint: "useState: 카카오 로그인 · 초대 코드 시트(M1-B02)",
     defaultImg: "captures/01_auth_default.png",
     defaultTarget: "pages/auth.html",
     notes: [
@@ -474,6 +517,7 @@ const PAGES = {
   },
   "home": {
     code: "M1-S03", route: "/", title: "운영 홈", role: "전 재직자 (4/5탭 분기)", cat: "ops",
+    stateHint: "useState: 영업중·오픈전·GPS시트(3)·Day-0·오프라인",
     defaultImg: "captures/04_home_manager_open.png",
     defaultTarget: "pages/home.html?role=manager&state=open",
     notes: [
@@ -550,7 +594,8 @@ const PAGES = {
     ]
   },
   "operations-close": {
-    code: "M1-S05", route: "/operations/close", title: "일일 마감 · STEP 1 (출퇴근)", role: "사장 · 매니저 전용", cat: "ops",
+    code: "M1-S05", route: "/operations/close", title: "관리자 일일 마감", role: "사장 · 매니저 전용", cat: "ops",
+    stateHint: "useState: STEP 1 ↔ STEP 2 · 보정/미근무 시트",
     defaultImg: "captures/12_close_step1_unresolved.png",
     defaultTarget: "pages/operations-close.html?role=manager&state=open",
     notes: [
@@ -569,25 +614,18 @@ const PAGES = {
         guard: "close_store 원자적 RPC · GPS 40m 검증 후 NORMAL 퇴근 + 마감 단일 트랜잭션 커밋"
       },
       {
+        id: "close-step2", label: "STEP 2 · 마감 필수 매뉴얼 체크 & 전달사항 (useState 스텝 전환)", kind: "core",
+        img: "captures/13b_close_step2_checklist.png", target: "pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok&step=2",
+        trigger: "STEP 1 출퇴근 확인 완료 후 [다음 단계] 클릭 시 동일 라우트 내 스텝 전환",
+        why: "CO2 밸브 잠금·노즐 세척 등 필수 마감 절차 누락을 막고, 미처리 필요 물품과 익일 전달사항을 한 번에 점검",
+        guard: "STEP 1 미완료 시 진입 차단 · CLOSE 필수 매뉴얼 전체 체크 + 전달사항 입력 시 close_store 실행"
+      },
+      {
         id: "close-locked", label: "STEP 1 · 급여 확정 완료 월 근태 보정 잠금 (409)", kind: "edge",
         img: "captures/14_close_payroll_locked_409.png", target: "pages/operations-close.html?role=manager&state=payroll-locked",
         trigger: "월말 급여 스냅샷이 확정된 월의 과거 근태 수정 시도",
         why: "이미 정산·지급된 월의 근태를 사후 수정해 스냅샷과 불일치가 생기는 회계 오류 방지",
         guard: "보정·미근무 버튼 전체 disabled + 서버 409 PAYROLL_LOCKED 차단"
-      }
-    ]
-  },
-  "operations-close-step2": {
-    code: "M1-S05 · S2", route: "/operations/close?step=2", title: "일일 마감 · STEP 2 (매뉴얼·전달)", role: "STEP 1 완료 후 진입", cat: "ops",
-    defaultImg: "captures/13b_close_step2_checklist.png",
-    defaultTarget: "pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok&step=2",
-    notes: [
-      {
-        id: "close-step2", label: "STEP 2 · 마감 필수 매뉴얼 체크 & 전달사항 (STEP 1 종속)", kind: "core",
-        img: "captures/13b_close_step2_checklist.png", target: "pages/operations-close.html?role=manager&state=manager-solo-close&modal=solo-gps-ok&step=2",
-        trigger: "STEP 1 출퇴근 확인 완료 후 [다음 단계] 클릭 시 진입",
-        why: "CO2 밸브 잠금·노즐 세척 등 필수 마감 절차 누락을 막고, 미처리 필요 물품과 익일 전달사항을 한 번에 점검",
-        guard: "STEP 1 미완료 시 진입 차단 · CLOSE 필수 매뉴얼 전체 체크 + 전달사항 입력 시 close_store 실행"
       }
     ]
   },
@@ -649,6 +687,7 @@ const PAGES = {
   },
   "shifts": {
     code: "M1-S06", route: "/shifts", title: "주간 근무표 · 결재", role: "전 직원 (관리자 CRUD/결재)", cat: "manage",
+    stateHint: "useState: 주간 근무표 · 대타/변경 결재 2탭",
     defaultImg: "captures/19_shifts_weekly.png",
     defaultTarget: "pages/shifts.html?role=manager",
     notes: [
@@ -663,20 +702,29 @@ const PAGES = {
   },
   "payroll": {
     code: "M1-S07", route: "/payroll", title: "내 급여", role: "크루(시급제) · 매니저(월급제)", cat: "manage",
+    stateHint: "useState: 월급제(MONTHLY) · 시급제(HOURLY) 분기",
     defaultImg: "captures/20_payroll_monthly_manager.png",
     defaultTarget: "pages/payroll.html?role=manager",
     notes: [
       {
-        id: "payroll-monthly", label: "고정 월급제(MONTHLY) · 시급제(HOURLY) 분기 & 불변 스냅샷", kind: "core",
+        id: "payroll-monthly", label: "매니저 고정 월급제 (MONTHLY) · 월말 조정 내역", kind: "core",
         img: "captures/20_payroll_monthly_manager.png", target: "pages/payroll.html?role=manager",
-        trigger: "김도윤 매니저(월급제 280만원) 또는 크루(시급제) 급여 명세 조회",
-        why: "시급제 크루와 월급제 매니저가 공존하는 실제 매장 고용 형태와 월말 조정 내역을 투명하게 분리 표기",
+        trigger: "김도윤 매니저(월급제 280만원) 급여 명세 조회",
+        why: "월 기본급·실제 근무일수·총 근무시간·월말 조정(±)을 한눈에 확인 (출근 0건이어도 월 기본급 기준 표시)",
         guard: "RLS 본인 행만 조회 · OWNER 접근 시 /admin?tab=pay 자동 리다이렉트"
+      },
+      {
+        id: "payroll-hourly", label: "크루 시급제 (HOURLY) · 실시간 예상 급여 & 불변 스냅샷", kind: "core",
+        img: "captures/20_payroll_monthly_manager.png", target: "pages/payroll.html?role=crew",
+        trigger: "이서윤 크루(시급제) 실시간 예상 급여 및 확정 스냅샷 조회",
+        why: "CLOSED 마감 확정 근무 + 잔여 예정 근무 합산 예상액과 적용 시급·보정 건수를 투명하게 제공",
+        guard: "확정 완료 월은 payroll_snapshots 불변 스냅샷으로 고정 · RLS 본인 행 격리"
       }
     ]
   },
   "admin": {
     code: "M1-S08", route: "/admin", title: "매장 관리", role: "사장 전용 (OWNER)", cat: "manage",
+    stateHint: "useState: 급여 확정(조정 모달) · 직원/초대 · GPS 3탭",
     defaultImg: "captures/21_admin_payroll_adjust.png",
     defaultTarget: "pages/admin.html?role=owner&tab=pay&modal=adjust",
     notes: [
@@ -698,6 +746,7 @@ const PAGES = {
   },
   "support": {
     code: "M1-S09", route: "/support", title: "개발자 문의", role: "전 재직자", cat: "manage",
+    stateHint: "useState: 문의 작성 · 내/전체 문의 목록 2탭",
     defaultImg: "captures/22a_support_form.png",
     defaultTarget: "pages/support.html?role=manager",
     notes: [
@@ -727,160 +776,272 @@ const PAGES = {
 };
 
 /* ==========================================================================
-   2. SCENARIOS — 6개 시나리오별 유향 분기 그래프 (DAG: 분기 · 합류 · 선행 묶음)
+   2. ROLE-BASED SCENARIO DAGS — 역할(사장 · 매니저 · 크루)별 분기 와이어프레임
    ========================================================================== */
-const SCENARIOS = [
-  {
-    id: "s1", num: "01", title: "신규 직원 온보딩 & 퇴사자 차단",
-    desc: "카카오 로그인 후 상태에 따라 3갈래로 분기합니다 — 정상 재직자는 운영 홈으로, 코드 오류·퇴사 계정은 즉시 차단됩니다.",
-    nodes: [
-      { gid: "auth", pageId: "auth", noteId: "auth-default", subtitle: "카카오 3초 로그인", tag: "시작", col: 1, row: "1 / 4" },
-      { gid: "home", pageId: "home", noteId: "home-open", subtitle: "매장 운영 홈 진입", tag: "완료", col: 2, row: "1" },
-      { gid: "invite-err", pageId: "auth", noteId: "auth-invite-error", subtitle: "만료·중복 차단 (M1-B02)", tag: "예외", isEdge: true, col: 2, row: "2" },
-      { gid: "inactive", pageId: "auth-inactive", noteId: "inactive-block", subtitle: "퇴사 계정 즉시 차단", tag: "차단", isEdge: true, col: 2, row: "3" }
-    ],
-    edges: [
-      { from: "auth", to: "home", label: "코드 연결 성공", type: "normal" },
-      { from: "auth", to: "invite-err", label: "만료·중복 코드", type: "edge" },
-      { from: "auth", to: "inactive", label: "퇴사 계정 차단", type: "edge" }
-    ],
-    groups: [
-      { label: "선행 묶음 · 온보딩 예외 / 차단 분기", gids: ["invite-err", "inactive"], isBranch: true }
-    ]
+const ROLE_PROFILES = {
+  owner: {
+    id: "owner", label: "사장 (OWNER)", badge: "5탭 · 전체 관리",
+    ia: "홈 · 오픈·마감 · 매장 · 근무표 · 관리",
+    summary: "매장 오픈·마감, 월말 급여 조정·스냅샷 확정, 직원·GPS 설정, 레시피·매뉴얼 편집 및 문의 답변을 총괄합니다.",
+    defaultMockup: "pages/home.html?role=owner&state=open"
   },
-  {
-    id: "s2", num: "02", title: "오픈 담당 출근 체크 & 매장 오픈 (GPS 예외 분기)",
-    desc: "오픈 전 홈에서 출근 체크를 시도하면 서버 GPS·영업일 검증 결과에 따라 정상 오픈 흐름과 3대 예외 차단으로 분기됩니다.",
-    nodes: [
-      { gid: "home-pre", pageId: "home", noteId: "home-crew-open", subtitle: "오픈 전 최상단 안내", tag: "오픈 전", col: 1, row: "1 / 5" },
-      { gid: "ops-open", pageId: "operations", noteId: "ops-before-open", subtitle: "필수 매뉴얼 체크", tag: "오픈 실행", col: 2, row: "1" },
-      { gid: "home-open", pageId: "home", noteId: "home-open", subtitle: "영업 중 상태 전환", tag: "영업 중", col: 3, row: "1" },
-      { gid: "gps-fail", pageId: "home", noteId: "home-gps-fail", subtitle: "반경 초과 (78m)", tag: "403", isEdge: true, col: 2, row: "2" },
-      { gid: "gps-acc", pageId: "home", noteId: "home-gps-acc", subtitle: "실내 정확도 (±65m)", tag: "재측정", isEdge: true, col: 2, row: "3" },
-      { gid: "prev-unclosed", pageId: "home", noteId: "home-prev-unclosed", subtitle: "전일 18h 미마감", tag: "409", isEdge: true, col: 2, row: "4" }
-    ],
-    edges: [
-      { from: "home-pre", to: "ops-open", label: "GPS 출근 통과", type: "normal" },
-      { from: "ops-open", to: "home-open", label: "필수 체크 · 오픈 완료", type: "normal" },
-      { from: "home-pre", to: "gps-fail", label: "반경 40m 초과", type: "edge" },
-      { from: "home-pre", to: "gps-acc", label: "정확도 > 50m", type: "edge" },
-      { from: "home-pre", to: "prev-unclosed", label: "전일 미마감 잔류", type: "edge" }
-    ],
-    groups: [
-      { label: "GPS · 근태 3대 예외 분기 (서버 검증)", gids: ["gps-fail", "gps-acc", "prev-unclosed"], isBranch: true }
-    ]
+  manager: {
+    id: "manager", label: "매니저 (MANAGER)", badge: "5탭 · 월급제",
+    ia: "홈 · 오픈·마감 · 매장 · 근무표 · 내 급여",
+    summary: "출근 체크·매장 오픈, 새벽 단독 마감(동시 퇴근), 대타 결재, 필요 물품 구매 처리 및 본인 월급 명세를 관리합니다.",
+    defaultMockup: "pages/home.html?role=manager&state=open"
   },
-  {
-    id: "s3", num: "03", title: "새벽 일일 마감 & 매니저 단독 동시 퇴근 (분기 · 합류)",
-    desc: "STEP 1 진입 시 단독 동시 퇴근·미해결 보정 분기는 모두 STEP 2로 합류하여 마감 완료되며, 급여 확정 완료 월은 409 잠금으로 차단됩니다.",
-    nodes: [
-      { gid: "home-end", pageId: "home", noteId: "home-open", subtitle: "영업 종료 · 마감 진입", tag: "시작", col: 1, row: "1 / 4" },
-      { gid: "close-solo", pageId: "operations-close", noteId: "close-solo", subtitle: "매니저 단독 동시 퇴근", tag: "STEP 1", col: 2, row: "1" },
-      { gid: "close-unres", pageId: "operations-close", noteId: "close-unresolved", subtitle: "미해결 보정 · 미근무", tag: "STEP 1", isEdge: true, col: 2, row: "2" },
-      { gid: "close-locked", pageId: "operations-close", noteId: "close-locked", subtitle: "확정 월 보정 잠금", tag: "409 잠금", isEdge: true, col: 2, row: "3" },
-      { gid: "close-step2", pageId: "operations-close-step2", noteId: "close-step2", subtitle: "마감 매뉴얼·전달사항", tag: "STEP 2", col: 3, row: "1 / 3" },
-      { gid: "ops-closed", pageId: "operations", noteId: "ops-closed", subtitle: "익일 01:15 단일 귀속", tag: "종결", col: 4, row: "1 / 3" }
-    ],
-    edges: [
-      { from: "home-end", to: "close-solo", label: "단독 마감 (GPS 통과)", type: "normal" },
-      { from: "home-end", to: "close-unres", label: "미해결 근태 존재", type: "edge" },
-      { from: "home-end", to: "close-locked", label: "급여 확정 완료 월", type: "edge" },
-      { from: "close-solo", to: "close-step2", label: "다음 단계", type: "normal" },
-      { from: "close-unres", to: "close-step2", label: "보정 해소 → 다음", type: "normal" },
-      { from: "close-step2", to: "ops-closed", label: "일일 마감 완료", type: "normal" }
-    ],
-    groups: [
-      { label: "종속 위저드 · STEP 1 선행 완료 후 STEP 2 진입", gids: ["close-solo", "close-unres", "close-locked", "close-step2"], isBranch: false }
-    ]
-  },
-  {
-    id: "s4", num: "04", title: "[매장] 허브 — 레시피북 · 매뉴얼 · 필요 물품",
-    desc: "운영 홈에서 [매장] 허브의 3개 탭으로 분기하며, 레시피북은 카드 선택 시 상세 화면으로 이어집니다.",
-    nodes: [
-      { gid: "hub-home", pageId: "home", noteId: "home-open", subtitle: "[매장] 탭 · 퀵 카드", tag: "진입", col: 1, row: "1 / 4" },
-      { gid: "recipes", pageId: "store-recipes", noteId: "recipes-grid", subtitle: "푸어링 4종·안주 검색", tag: "목록", col: 2, row: "1" },
-      { gid: "recipe-detail", pageId: "store-recipe-detail", noteId: "recipe-detail", subtitle: "탭 확대 · 재료표", tag: "상세", col: 3, row: "1" },
-      { gid: "manuals", pageId: "store-manuals", noteId: "manuals-list", subtitle: "OPEN/CLOSE 절차", tag: "매뉴얼", col: 2, row: "2" },
-      { gid: "supplies", pageId: "store-supplies", noteId: "supplies-urgent", subtitle: "긴급 우선 · 3초 등록", tag: "필요 물품", col: 2, row: "3" }
-    ],
-    edges: [
-      { from: "hub-home", to: "recipes", label: "레시피 탭", type: "normal" },
-      { from: "recipes", to: "recipe-detail", label: "메뉴 선택", type: "normal" },
-      { from: "hub-home", to: "manuals", label: "매뉴얼 탭", type: "normal" },
-      { from: "hub-home", to: "supplies", label: "필요 물품 / 퀵 등록", type: "normal" }
-    ],
-    groups: [
-      { label: "선행 묶음 · 목록 → 상세", gids: ["recipes", "recipe-detail"], isBranch: false }
-    ]
-  },
-  {
-    id: "s5", num: "05", title: "주간 근무표 & 월말 급여 정산 (역할별 분기)",
-    desc: "주간 근무표와 마감 완료 기록을 기반으로 월말 정산 시 역할에 따라 크루·매니저(내 급여)와 사장(조정·스냅샷 확정) 화면으로 분기합니다.",
-    nodes: [
-      { gid: "shifts", pageId: "shifts", noteId: "shifts-crud", subtitle: "일정 CRUD · 대타 결재", tag: "근무표", col: 1, row: "1 / 3" },
-      { gid: "payroll", pageId: "payroll", noteId: "payroll-monthly", subtitle: "월급제 · 시급제 명세", tag: "크루·매니저", col: 2, row: "1" },
-      { gid: "admin", pageId: "admin", noteId: "admin-adjust", subtitle: "LEFT JOIN · ±조정·확정", tag: "사장 전용", col: 2, row: "2" }
-    ],
-    edges: [
-      { from: "shifts", to: "payroll", label: "CREW · MANAGER 조회", type: "normal" },
-      { from: "shifts", to: "admin", label: "OWNER 조정 · 확정", type: "normal" }
-    ],
-    groups: []
-  },
-  {
-    id: "s6", num: "06", title: "현장 예외 상황 (Day-0 · 오프라인) & 개발자 문의",
-    desc: "운영 홈에서 발생할 수 있는 첫 영업일·오프라인 예외 분기와, 상단 [문의] 버튼을 통한 이슈 제보 → 상세 확인 동선입니다.",
-    nodes: [
-      { gid: "exc-home", pageId: "home", noteId: "home-open", subtitle: "매장 운영 중 분기", tag: "기준", col: 1, row: "1 / 4" },
-      { gid: "support", pageId: "support", noteId: "support-form", subtitle: "4유형 문의·진단 첨부", tag: "작성", col: 2, row: "1" },
-      { gid: "support-detail", pageId: "support-detail", noteId: "support-detail", subtitle: "Signed URL · 답변", tag: "상세", col: 3, row: "1" },
-      { gid: "day0", pageId: "home", noteId: "home-day0", subtitle: "첫 영업일 빈 상태", tag: "Day-0", isEdge: true, col: 2, row: "2" },
-      { gid: "offline", pageId: "home", noteId: "home-offline", subtitle: "네트워크 단절 차단", tag: "오프라인", isEdge: true, col: 2, row: "3" }
-    ],
-    edges: [
-      { from: "exc-home", to: "support", label: "상단 [문의] 제보", type: "normal" },
-      { from: "support", to: "support-detail", label: "알림 · 목록 랜딩", type: "normal" },
-      { from: "exc-home", to: "day0", label: "데이터 0건 (첫 영업)", type: "edge" },
-      { from: "exc-home", to: "offline", label: "네트워크 단절 감지", type: "edge" }
-    ],
-    groups: [
-      { label: "선행 묶음 · 작성 → 상세", gids: ["support", "support-detail"], isBranch: false }
-    ]
+  crew: {
+    id: "crew", label: "크루 (CREW)", badge: "4탭 · 시급제",
+    ia: "홈 · 매장 · 근무표 · 내 급여",
+    summary: "카카오 초대 온보딩, GPS 출퇴근 체크, 오픈 담당 시 매장 오픈, 레시피·물품 3초 등록, 대타 요청 및 예상 시급을 확인합니다.",
+    defaultMockup: "pages/home.html?role=crew&state=before-open"
   }
-];
+};
+
+const ROLE_SCENARIOS = {
+  owner: [
+    {
+      id: "o1", num: "OWNER 01", title: "매장 오픈 & 현장 운영 예외 분기",
+      desc: "오픈 전 홈에서 필수 매뉴얼을 확인해 매장을 열거나, 첫 영업일(Day-0)·전일 미마감·오프라인 예외를 감지해 차단합니다.",
+      nodes: [
+        { gid: "o-pre", pageId: "home", noteId: "home-crew-open", subtitle: "오픈 전 최상단 안내", tag: "오픈 전", col: 1, row: "1 / 5" },
+        { gid: "o-ops", pageId: "operations", noteId: "ops-before-open", subtitle: "GPS·필수 매뉴얼 체크", tag: "오픈 실행", col: 2, row: "1" },
+        { gid: "o-open", pageId: "home", noteId: "home-open", subtitle: "영업 중 상태 전환", tag: "영업 중", col: 3, row: "1" },
+        { gid: "o-day0", pageId: "home", noteId: "home-day0", subtitle: "첫 영업일 빈 상태", tag: "Day-0", isEdge: true, col: 2, row: "2" },
+        { gid: "o-unclosed", pageId: "home", noteId: "home-prev-unclosed", subtitle: "전일 18h 미마감 경고", tag: "409", isEdge: true, col: 2, row: "3" },
+        { gid: "o-offline", pageId: "home", noteId: "home-offline", subtitle: "네트워크 단절 차단", tag: "오프라인", isEdge: true, col: 2, row: "4" }
+      ],
+      edges: [
+        { from: "o-pre", to: "o-ops", label: "GPS·매뉴얼 통과", type: "normal" },
+        { from: "o-ops", to: "o-open", label: "오픈 완료", type: "normal" },
+        { from: "o-pre", to: "o-day0", label: "초기 데이터 0건", type: "edge" },
+        { from: "o-pre", to: "o-unclosed", label: "전일 미마감 잔류", type: "edge" },
+        { from: "o-pre", to: "o-offline", label: "네트워크 단절", type: "edge" }
+      ],
+      groups: [
+        { label: "현장 운영 예외 분기", gids: ["o-day0", "o-unclosed", "o-offline"], isBranch: true }
+      ]
+    },
+    {
+      id: "o2", num: "OWNER 02", title: "일일 마감 & 월말 급여 조정 · 스냅샷 확정",
+      desc: "미해결 근태를 보정해 STEP 2 마감까지 종결하며, 급여 확정 완료 월은 409 잠금으로 차단됩니다. 월말에는 매장 관리에서 직원 전원 급여를 조정·확정합니다.",
+      nodes: [
+        { gid: "o-end", pageId: "home", noteId: "home-open", subtitle: "영업 종료 · 정산 진입", tag: "시작", col: 1, row: "1 / 4" },
+        { gid: "o-unres", pageId: "operations-close", noteId: "close-unresolved", subtitle: "미해결 보정 · 미근무", tag: "STEP 1", isEdge: true, col: 2, row: "1" },
+        { gid: "o-step2", pageId: "operations-close", noteId: "close-step2", subtitle: "마감 매뉴얼·전달사항", tag: "STEP 2", col: 3, row: "1" },
+        { gid: "o-closed", pageId: "operations", noteId: "ops-closed", subtitle: "익일 01:15 단일 귀속", tag: "종결", col: 4, row: "1" },
+        { gid: "o-locked", pageId: "operations-close", noteId: "close-locked", subtitle: "확정 월 보정 잠금", tag: "409 잠금", isEdge: true, col: 2, row: "2" },
+        { gid: "o-shifts", pageId: "shifts", noteId: "shifts-crud", subtitle: "근무표 CRUD · 결재", tag: "근무표", col: 2, row: "3" },
+        { gid: "o-admin", pageId: "admin", noteId: "admin-adjust", subtitle: "±조정 · 불변 스냅샷 확정", tag: "급여 확정", col: 3, row: "3" }
+      ],
+      edges: [
+        { from: "o-end", to: "o-unres", label: "일일 마감 시작", type: "normal" },
+        { from: "o-unres", to: "o-step2", label: "보정 해소 → 다음", type: "normal" },
+        { from: "o-step2", to: "o-closed", label: "마감 완료", type: "normal" },
+        { from: "o-end", to: "o-locked", label: "급여 확정 완료 월", type: "edge" },
+        { from: "o-end", to: "o-shifts", label: "주간 근무 · 월말 정산", type: "normal" },
+        { from: "o-shifts", to: "o-admin", label: "LEFT JOIN · ±조정", type: "normal" }
+      ],
+      groups: [
+        { label: "일일 마감 위저드 (useState: STEP 1 → STEP 2)", gids: ["o-unres", "o-locked", "o-step2"], isBranch: false }
+      ]
+    },
+    {
+      id: "o3", num: "OWNER 03", title: "[매장] 콘텐츠 편집 & 개발자 문의 답변",
+      desc: "사장님 전용 권한으로 레시피·오픈/마감 매뉴얼을 편집하고, 긴급 필요 물품 구매 처리 및 현장 문의에 답변합니다.",
+      nodes: [
+        { gid: "o-hub", pageId: "home", noteId: "home-open", subtitle: "[매장] 탭 · 상단 문의", tag: "진입", col: 1, row: "1 / 5" },
+        { gid: "o-rec", pageId: "store-recipes", noteId: "recipes-grid", subtitle: "레시피 등록 · 검색", tag: "목록", col: 2, row: "1" },
+        { gid: "o-recd", pageId: "store-recipe-detail", noteId: "recipe-detail", subtitle: "상세 수정 · 삭제", tag: "상세", col: 3, row: "1" },
+        { gid: "o-man", pageId: "store-manuals", noteId: "manuals-list", subtitle: "OPEN/CLOSE 필수 설정", tag: "매뉴얼", col: 2, row: "2" },
+        { gid: "o-sup", pageId: "store-supplies", noteId: "supplies-urgent", subtitle: "긴급 확인 · 구매 완료", tag: "필요 물품", col: 2, row: "3" },
+        { gid: "o-inq", pageId: "support", noteId: "support-form", subtitle: "전체 문의 확인", tag: "문의 목록", col: 2, row: "4" },
+        { gid: "o-inqd", pageId: "support-detail", noteId: "support-detail", subtitle: "Signed URL · 답변 등록", tag: "답변", col: 3, row: "4" }
+      ],
+      edges: [
+        { from: "o-hub", to: "o-rec", label: "레시피 관리", type: "normal" },
+        { from: "o-rec", to: "o-recd", label: "메뉴 선택", type: "normal" },
+        { from: "o-hub", to: "o-man", label: "매뉴얼 편집", type: "normal" },
+        { from: "o-hub", to: "o-sup", label: "물품 구매 처리", type: "normal" },
+        { from: "o-hub", to: "o-inq", label: "문의 열람", type: "normal" },
+        { from: "o-inq", to: "o-inqd", label: "상세 · 답변", type: "normal" }
+      ],
+      groups: [
+        { label: "선행 묶음 · 레시피 목록 → 상세", gids: ["o-rec", "o-recd"], isBranch: false },
+        { label: "선행 묶음 · 문의 목록 → 상세", gids: ["o-inq", "o-inqd"], isBranch: false }
+      ]
+    }
+  ],
+  manager: [
+    {
+      id: "m1", num: "MANAGER 01", title: "출근 체크 (GPS 3대 예외 분기) & 매장 오픈",
+      desc: "오픈 전 출근 체크 시 GPS 40m 반경·정확도·전일 미마감 서버 검증을 통과해야 필수 매뉴얼 체크 후 매장을 열 수 있습니다.",
+      nodes: [
+        { gid: "m-pre", pageId: "home", noteId: "home-crew-open", subtitle: "오픈 전 최상단 안내", tag: "오픈 전", col: 1, row: "1 / 5" },
+        { gid: "m-ops", pageId: "operations", noteId: "ops-before-open", subtitle: "필수 매뉴얼 체크", tag: "오픈 실행", col: 2, row: "1" },
+        { gid: "m-open", pageId: "home", noteId: "home-open", subtitle: "영업 중 상태 전환", tag: "영업 중", col: 3, row: "1" },
+        { gid: "m-gps-fail", pageId: "home", noteId: "home-gps-fail", subtitle: "반경 초과 (78m)", tag: "403", isEdge: true, col: 2, row: "2" },
+        { gid: "m-gps-acc", pageId: "home", noteId: "home-gps-acc", subtitle: "실내 정확도 (±65m)", tag: "재측정", isEdge: true, col: 2, row: "3" },
+        { gid: "m-prev", pageId: "home", noteId: "home-prev-unclosed", subtitle: "전일 18h 미마감", tag: "409", isEdge: true, col: 2, row: "4" }
+      ],
+      edges: [
+        { from: "m-pre", to: "m-ops", label: "GPS 출근 통과", type: "normal" },
+        { from: "m-ops", to: "m-open", label: "필수 체크 · 오픈 완료", type: "normal" },
+        { from: "m-pre", to: "m-gps-fail", label: "반경 40m 초과", type: "edge" },
+        { from: "m-pre", to: "m-gps-acc", label: "정확도 > 50m", type: "edge" },
+        { from: "m-pre", to: "m-prev", label: "전일 미마감 잔류", type: "edge" }
+      ],
+      groups: [
+        { label: "GPS · 근태 3대 예외 분기 (서버 검증)", gids: ["m-gps-fail", "m-gps-acc", "m-prev"], isBranch: true }
+      ]
+    },
+    {
+      id: "m2", num: "MANAGER 02", title: "새벽 단독 마감 & 동시 퇴근 (분기 · 합류)",
+      desc: "매니저 혼자 마감할 때는 GPS 40m 검증으로 NORMAL 퇴근까지 원자 처리하며, 미해결 보정 분기와 함께 STEP 2로 합류합니다. 확정 월은 409 잠금으로 차단됩니다.",
+      nodes: [
+        { gid: "m-end", pageId: "home", noteId: "home-open", subtitle: "영업 종료 · 마감 진입", tag: "시작", col: 1, row: "1 / 4" },
+        { gid: "m-solo", pageId: "operations-close", noteId: "close-solo", subtitle: "매니저 단독 동시 퇴근", tag: "STEP 1", col: 2, row: "1" },
+        { gid: "m-unres", pageId: "operations-close", noteId: "close-unresolved", subtitle: "미해결 보정 · 미근무", tag: "STEP 1", isEdge: true, col: 2, row: "2" },
+        { gid: "m-locked", pageId: "operations-close", noteId: "close-locked", subtitle: "확정 월 보정 잠금", tag: "409 잠금", isEdge: true, col: 2, row: "3" },
+        { gid: "m-step2", pageId: "operations-close", noteId: "close-step2", subtitle: "마감 매뉴얼·전달사항", tag: "STEP 2", col: 3, row: "1 / 3" },
+        { gid: "m-closed", pageId: "operations", noteId: "ops-closed", subtitle: "익일 01:15 단일 귀속", tag: "종결", col: 4, row: "1 / 3" }
+      ],
+      edges: [
+        { from: "m-end", to: "m-solo", label: "단독 마감 (GPS 통과)", type: "normal" },
+        { from: "m-end", to: "m-unres", label: "미해결 근태 존재", type: "edge" },
+        { from: "m-end", to: "m-locked", label: "급여 확정 완료 월", type: "edge" },
+        { from: "m-solo", to: "m-step2", label: "다음 단계", type: "normal" },
+        { from: "m-unres", to: "m-step2", label: "보정 해소 → 다음", type: "normal" },
+        { from: "m-step2", to: "m-closed", label: "일일 마감 + 퇴근 완료", type: "normal" }
+      ],
+      groups: [
+        { label: "종속 위저드 (useState: STEP 1 완료 후 STEP 2)", gids: ["m-solo", "m-unres", "m-locked", "m-step2"], isBranch: false }
+      ]
+    },
+    {
+      id: "m3", num: "MANAGER 03", title: "근무표 대타 결재 · 월급 조회 · 물품 처리 & 문의",
+      desc: "영업 중 대타 요청 승인/반려, 고정 월급제 명세 확인, 긴급 필요 물품 구매 처리 및 현장 이슈 제보 동선입니다.",
+      nodes: [
+        { gid: "m-hub", pageId: "home", noteId: "home-open", subtitle: "운영 홈 (5탭)", tag: "진입", col: 1, row: "1 / 4" },
+        { gid: "m-shifts", pageId: "shifts", noteId: "shifts-crud", subtitle: "근무 일정 · 대타 결재", tag: "결재", col: 2, row: "1" },
+        { gid: "m-pay", pageId: "payroll", noteId: "payroll-monthly", subtitle: "고정 월급제 (MONTHLY)", tag: "내 급여", col: 3, row: "1" },
+        { gid: "m-sup", pageId: "store-supplies", noteId: "supplies-urgent", subtitle: "긴급 확인 · 구매 완료", tag: "필요 물품", col: 2, row: "2" },
+        { gid: "m-inq", pageId: "support", noteId: "support-form", subtitle: "4유형 문의·진단 첨부", tag: "작성", col: 2, row: "3" },
+        { gid: "m-inqd", pageId: "support-detail", noteId: "support-detail", subtitle: "답변 · 처리 상태 확인", tag: "상세", col: 3, row: "3" }
+      ],
+      edges: [
+        { from: "m-hub", to: "m-shifts", label: "근무표 · 결재", type: "normal" },
+        { from: "m-shifts", to: "m-pay", label: "월말 급여 확인", type: "normal" },
+        { from: "m-hub", to: "m-sup", label: "물품 구매 처리", type: "normal" },
+        { from: "m-hub", to: "m-inq", label: "상단 [문의] 제보", type: "normal" },
+        { from: "m-inq", to: "m-inqd", label: "문의 상세", type: "normal" }
+      ],
+      groups: [
+        { label: "선행 묶음 · 문의 작성 → 상세", gids: ["m-inq", "m-inqd"], isBranch: false }
+      ]
+    }
+  ],
+  crew: [
+    {
+      id: "c1", num: "CREW 01", title: "첫 출근 온보딩 & 퇴사자 차단 분기",
+      desc: "카카오 로그인 후 6자리 초대 코드 검증 결과에 따라 운영 홈(4탭) 진입, 만료/중복 오류, 퇴사 계정 즉시 차단으로 분기됩니다.",
+      nodes: [
+        { gid: "c-auth", pageId: "auth", noteId: "auth-default", subtitle: "카카오 3초 로그인", tag: "시작", col: 1, row: "1 / 4" },
+        { gid: "c-home", pageId: "home", noteId: "home-crew-open", subtitle: "운영 홈 진입 (4탭)", tag: "완료", col: 2, row: "1" },
+        { gid: "c-err", pageId: "auth", noteId: "auth-invite-error", subtitle: "만료·중복 차단 (M1-B02)", tag: "예외", isEdge: true, col: 2, row: "2" },
+        { gid: "c-inact", pageId: "auth-inactive", noteId: "inactive-block", subtitle: "퇴사 계정 즉시 차단", tag: "차단", isEdge: true, col: 2, row: "3" }
+      ],
+      edges: [
+        { from: "c-auth", to: "c-home", label: "코드 연결 성공", type: "normal" },
+        { from: "c-auth", to: "c-err", label: "만료·중복 코드", type: "edge" },
+        { from: "c-auth", to: "c-inact", label: "퇴사 계정 차단", type: "edge" }
+      ],
+      groups: [
+        { label: "온보딩 예외 · 차단 분기", gids: ["c-err", "c-inact"], isBranch: true }
+      ]
+    },
+    {
+      id: "c2", num: "CREW 02", title: "오픈 담당 출근 체크 (GPS 예외) & 매장 오픈",
+      desc: "당일 오픈 담당(is_open_shift) 크루는 전일 전달사항과 필수 매뉴얼 체크리스트가 홈 최상단에 노출되며, GPS 출근 통과 후 매장을 엽니다.",
+      nodes: [
+        { gid: "c-pre", pageId: "home", noteId: "home-crew-open", subtitle: "오픈 담당 최상단 안내", tag: "오픈 전", col: 1, row: "1 / 5" },
+        { gid: "c-ops", pageId: "operations", noteId: "ops-before-open", subtitle: "필수 매뉴얼 체크", tag: "오픈 실행", col: 2, row: "1" },
+        { gid: "c-open", pageId: "home", noteId: "home-open", subtitle: "영업 중 상태 전환", tag: "영업 중", col: 3, row: "1" },
+        { gid: "c-gps-fail", pageId: "home", noteId: "home-gps-fail", subtitle: "반경 초과 (78m)", tag: "403", isEdge: true, col: 2, row: "2" },
+        { gid: "c-gps-acc", pageId: "home", noteId: "home-gps-acc", subtitle: "실내 정확도 (±65m)", tag: "재측정", isEdge: true, col: 2, row: "3" },
+        { gid: "c-prev", pageId: "home", noteId: "home-prev-unclosed", subtitle: "전일 미마감 출근 차단", tag: "409", isEdge: true, col: 2, row: "4" }
+      ],
+      edges: [
+        { from: "c-pre", to: "c-ops", label: "GPS 출근 통과", type: "normal" },
+        { from: "c-ops", to: "c-open", label: "필수 체크 · 오픈 완료", type: "normal" },
+        { from: "c-pre", to: "c-gps-fail", label: "반경 40m 초과", type: "edge" },
+        { from: "c-pre", to: "c-gps-acc", label: "정확도 > 50m", type: "edge" },
+        { from: "c-pre", to: "c-prev", label: "전일 미마감 차단", type: "edge" }
+      ],
+      groups: [
+        { label: "GPS · 근태 3대 예외 분기 (서버 검증)", gids: ["c-gps-fail", "c-gps-acc", "c-prev"], isBranch: true }
+      ]
+    },
+    {
+      id: "c3", num: "CREW 03", title: "[매장] 레시피 · 물품 3초 등록 · 대타 요청 · 내 시급",
+      desc: "근무 중 푸어링 레시피·매뉴얼 열람, 부족 물품 3초 등록, 대타·근무 변경 요청 및 실시간 예상 시급을 확인합니다.",
+      nodes: [
+        { gid: "c-hub", pageId: "home", noteId: "home-open", subtitle: "운영 홈 (4탭)", tag: "진입", col: 1, row: "1 / 5" },
+        { gid: "c-rec", pageId: "store-recipes", noteId: "recipes-grid", subtitle: "푸어링 4종·안주 검색", tag: "레시피", col: 2, row: "1" },
+        { gid: "c-recd", pageId: "store-recipe-detail", noteId: "recipe-detail", subtitle: "탭 확대 · 재료표", tag: "상세", col: 3, row: "1" },
+        { gid: "c-man", pageId: "store-manuals", noteId: "manuals-list", subtitle: "오픈·마감 절차 열람", tag: "매뉴얼", col: 2, row: "2" },
+        { gid: "c-sup", pageId: "store-supplies", noteId: "supplies-urgent", subtitle: "부족 물품 3초 등록", tag: "필요 물품", col: 2, row: "3" },
+        { gid: "c-shifts", pageId: "shifts", noteId: "shifts-crud", subtitle: "내 일정 · 대타 요청", tag: "근무표", col: 2, row: "4" },
+        { gid: "c-pay", pageId: "payroll", noteId: "payroll-hourly", subtitle: "시급제 실시간 예상", tag: "내 급여", col: 3, row: "4" }
+      ],
+      edges: [
+        { from: "c-hub", to: "c-rec", label: "레시피 조회", type: "normal" },
+        { from: "c-rec", to: "c-recd", label: "메뉴 선택", type: "normal" },
+        { from: "c-hub", to: "c-man", label: "매뉴얼 열람", type: "normal" },
+        { from: "c-hub", to: "c-sup", label: "물품 3초 등록", type: "normal" },
+        { from: "c-hub", to: "c-shifts", label: "대타·근무 변경", type: "normal" },
+        { from: "c-shifts", to: "c-pay", label: "예상 시급 확인", type: "normal" }
+      ],
+      groups: [
+        { label: "선행 묶음 · 레시피 목록 → 상세", gids: ["c-rec", "c-recd"], isBranch: false }
+      ]
+    }
+  ]
+};
 
 /* ==========================================================================
-   3. ALL PAGES LAYOUT — 선행-종속 묶음 4개 + 독립 페이지 6개 (하이라이팅 OFF)
+   3. ALL PAGES LAYOUT — 실제 Next.js 14개 라우트 인벤토리 (useState 하위 상태 상위 통합 · 하이라이팅 OFF)
    ========================================================================== */
 const ALL_PAGE_SECTIONS = [
   {
-    cat: "onboarding", title: "진입 · 온보딩", desc: "카카오 로그인 선행 후 초대 코드 또는 퇴사 차단으로 분기",
+    cat: "onboarding", title: "진입 · 온보딩 (2)", desc: "초대 코드 시트는 /auth 내부 상태(useState)로 통합 · 퇴사 차단은 별도 라우트",
     blocks: [
-      { type: "group", label: "선행 묶음 · 온보딩", pages: ["auth", "auth-inactive"] }
+      { type: "group", label: "선행 묶음 · /auth → /auth/inactive", pages: ["auth", "auth-inactive"] }
     ]
   },
   {
-    cat: "ops", title: "일일 운영 · 오픈 · 마감 위저드", desc: "일일 마감 STEP 2는 항상 STEP 1 선행 완료 후 진입",
+    cat: "ops", title: "일일 운영 · 오픈 · 마감 (3)", desc: "일일 마감 STEP 1↔STEP 2는 /operations/close 내부 useState로 상위 1장에 통합 (모달에서 전체 스크린샷 확인)",
     blocks: [
       { type: "single", pageId: "home" },
-      { type: "group", label: "선행 묶음 · 오픈·마감 → STEP 1 → STEP 2", pages: ["operations", "operations-close", "operations-close-step2"] }
+      { type: "group", label: "선행 묶음 · /operations → /operations/close", pages: ["operations", "operations-close"] }
     ]
   },
   {
-    cat: "store", title: "[매장] 허브 (레시피 · 매뉴얼 · 필요 물품)", desc: "레시피 상세는 레시피북 목록에서 진입",
+    cat: "store", title: "[매장] 허브 — 레시피 · 매뉴얼 · 필요 물품 (4)", desc: "레시피 상세(/store/recipes/[id])는 레시피북 목록에서 진입",
     blocks: [
-      { type: "group", label: "선행 묶음 · 레시피 목록 → 상세", pages: ["store-recipes", "store-recipe-detail"] },
+      { type: "group", label: "선행 묶음 · /store/recipes → /store/recipes/[id]", pages: ["store-recipes", "store-recipe-detail"] },
       { type: "single", pageId: "store-manuals" },
       { type: "single", pageId: "store-supplies" }
     ]
   },
   {
-    cat: "manage", title: "근무표 · 급여 · 매장 관리 · 개발자 문의", desc: "문의 상세는 문의 목록 또는 디스코드 알림에서 진입",
+    cat: "manage", title: "근무표 · 급여 · 매장 관리 · 개발자 문의 (5)", desc: "내부 탭/모달은 각 상위 페이지 1장으로 통합 · 문의 상세(/support/[id])만 별도 라우트 묶음",
     blocks: [
       { type: "single", pageId: "shifts" },
       { type: "single", pageId: "payroll" },
       { type: "single", pageId: "admin" },
-      { type: "group", label: "선행 묶음 · 문의 작성 → 상세", pages: ["support", "support-detail"] }
+      { type: "group", label: "선행 묶음 · /support → /support/[id]", pages: ["support", "support-detail"] }
     ]
   }
 ];
@@ -890,7 +1051,8 @@ const ALL_PAGE_SECTIONS = [
    ========================================================================== */
 const initSp = new URLSearchParams(location.search);
 let viewMode = initSp.get("view") === "all" ? "all" : "scenarios";
-let scenarioFilter = initSp.get("scenario") || "all";
+const initRoleParam = initSp.get("role");
+let activeRole = ROLE_PROFILES[initRoleParam] ? initRoleParam : "owner";
 let allCatFilter = "all";
 
 let modalState = {
@@ -906,11 +1068,12 @@ const filterBar = document.getElementById("filter-bar");
 const introTitle = document.getElementById("intro-title");
 const introDesc = document.getElementById("intro-desc");
 const wfLegend = document.getElementById("wf-legend");
+const topMockupBtn = document.getElementById("top-mockup-btn");
 const modal = document.getElementById("page-modal");
 
 function mockupHref(target) {
-  const from = viewMode === "all" ? "all" : (scenarioFilter !== "all" ? scenarioFilter : "");
-  return "mockup.html?target=" + encodeURIComponent(target) + (from ? "&from=" + encodeURIComponent(from) : "");
+  const from = viewMode === "all" ? "all" : activeRole;
+  return "mockup.html?target=" + encodeURIComponent(target) + "&from=" + encodeURIComponent(from);
 }
 
 function renderGraphNode(item, scenarioTitle) {
@@ -927,11 +1090,13 @@ function renderGraphNode(item, scenarioTitle) {
 
 function renderAllPageNode(pageId) {
   const page = PAGES[pageId];
+  const countLabel = page.notes.length > 1 ? "상태 · 특이사항 " + page.notes.length + "건" : "특이사항 1건";
   return '<button type="button" class="wf-node" data-open-page="' + pageId + '" data-note-id="" data-scenario="">' +
-    '<div class="node-top"><span class="node-code">' + page.code + '</span><span class="node-tag tag-count">특이사항 ' + page.notes.length + '건</span></div>' +
+    '<div class="node-top"><span class="node-code">' + page.code + '</span><span class="node-tag tag-count">' + countLabel + '</span></div>' +
     '<div class="node-thumb"><img src="' + page.defaultImg + '" alt="' + page.title + '" loading="lazy"></div>' +
-    '<div class="node-body"><strong>' + page.title + '</strong><span class="node-route">' + page.route + '</span><small>' + page.role + '</small></div>' +
-    '</button>';
+    '<div class="node-body"><strong>' + page.title + '</strong><span class="node-route">' + page.route + '</span><small>' + page.role + '</small>' +
+    (page.stateHint ? '<span class="node-states">' + page.stateHint + '</span>' : '') +
+    '</div></button>';
 }
 
 function renderArrow() {
@@ -1053,25 +1218,29 @@ function drawGraphConnectors(canvasEl, scenario) {
 
 function drawAllGraphs() {
   if (viewMode !== "scenarios") return;
+  const list = ROLE_SCENARIOS[activeRole] || [];
   document.querySelectorAll(".graph-canvas[data-scenario-id]").forEach(canvasEl => {
-    const sc = SCENARIOS.find(s => s.id === canvasEl.dataset.scenarioId);
+    const sc = list.find(s => s.id === canvasEl.dataset.scenarioId);
     if (sc) drawGraphConnectors(canvasEl, sc);
   });
 }
 
 function renderFilters() {
   if (viewMode === "scenarios") {
-    const chips = [["all", "전체 시나리오 (6)"], ...SCENARIOS.map(s => [s.id, s.num + ". " + s.title.split(" · ")[0].split(" & ")[0].split(" — ")[0]])];
-    filterBar.innerHTML = chips.map(([id, label]) =>
-      '<button type="button" class="fchip ' + (scenarioFilter === id ? "active" : "") + '" data-sfilter="' + id + '">' + label + '</button>'
-    ).join("");
+    filterBar.innerHTML = '<div class="role-switch" role="tablist" aria-label="역할별 와이어프레임 선택">' +
+      ["owner", "manager", "crew"].map(rid => {
+        const rp = ROLE_PROFILES[rid];
+        const active = activeRole === rid;
+        return '<button type="button" role="tab" aria-selected="' + active + '" class="role-btn ' + (active ? "active" : "") + '" data-rfilter="' + rid + '">' +
+          rp.label + '<small>' + rp.badge + '</small></button>';
+      }).join("") + '</div>';
   } else {
     const chips = [
-      ["all", "전체 영역"],
-      ["onboarding", "온보딩"],
-      ["ops", "운영 · 오픈/마감"],
-      ["store", "[매장] 허브"],
-      ["manage", "근무 · 급여 · 관리 · 문의"]
+      ["all", "전체 라우트 (14)"],
+      ["onboarding", "온보딩 (2)"],
+      ["ops", "운영 · 오픈/마감 (3)"],
+      ["store", "[매장] 허브 (4)"],
+      ["manage", "근무 · 급여 · 관리 · 문의 (5)"]
     ];
     filterBar.innerHTML = chips.map(([id, label]) =>
       '<button type="button" class="fchip ' + (allCatFilter === id ? "active" : "") + '" data-cfilter="' + id + '">' + label + '</button>'
@@ -1082,18 +1251,26 @@ function renderFilters() {
 function renderBoard() {
   document.querySelectorAll("#mode-tabs button").forEach(b => b.classList.toggle("active", b.dataset.mode === viewMode));
   wfLegend.style.display = viewMode === "scenarios" ? "flex" : "none";
+  topMockupBtn.href = mockupHref(ROLE_PROFILES[activeRole].defaultMockup);
   renderFilters();
 
   if (viewMode === "scenarios") {
-    introTitle.textContent = "M1 시나리오별 분기 와이어프레임";
-    introDesc.innerHTML = '각 화면이 조건·예외에 따라 어떻게 분기되고 합류되는지 그래프로 표현했습니다. <strong>특정 페이지를 클릭하면 페이지 특이사항 모달</strong>이 열리며, 호출한 시나리오의 핵심 특이사항이 최상단에 하이라이팅됩니다.';
-    const list = SCENARIOS.filter(s => scenarioFilter === "all" || s.id === scenarioFilter);
-    boardRoot.innerHTML = '<div class="scenario-list">' + list.map(s => {
-      const sLabel = "시나리오 " + s.num + " · " + s.title;
+    const rp = ROLE_PROFILES[activeRole];
+    const list = ROLE_SCENARIOS[activeRole] || [];
+    introTitle.textContent = "M1 역할별 시나리오 와이어프레임";
+    introDesc.innerHTML = '사장 · 매니저 · 크루 각 역할 입장에서 실제로 겪는 화면 분기와 합류를 그래프로 정리했습니다. <strong>특정 페이지를 클릭하면 호출한 시나리오의 특이사항이 모달 최상단에 하이라이팅</strong>됩니다.';
+
+    const bannerHtml = '<div class="role-banner">' +
+      '<div class="role-banner-left"><strong>' + rp.label + '</strong><span>' + rp.summary + '</span></div>' +
+      '<span class="role-ia-pill">하단 탭 · ' + rp.ia + '</span>' +
+    '</div>';
+
+    boardRoot.innerHTML = bannerHtml + '<div class="scenario-list">' + list.map(s => {
+      const sLabel = s.num + " · " + s.title;
       const nodesHtml = s.nodes.map(n => renderGraphNode(n, sLabel)).join("");
       return '<section class="scenario-card">' +
         '<div class="scenario-head"><div>' +
-          '<div class="scenario-title"><span class="s-num">SCENARIO ' + s.num + '</span><h2>' + s.title + '</h2></div>' +
+          '<div class="scenario-title"><span class="s-num">' + s.num + '</span><h2>' + s.title + '</h2></div>' +
           '<p class="scenario-desc">' + s.desc + '</p>' +
         '</div></div>' +
         '<div class="graph-scroll"><div class="graph-canvas" data-scenario-id="' + s.id + '">' +
@@ -1106,8 +1283,8 @@ function renderBoard() {
     }).join("") + '</div>';
     requestAnimationFrame(drawAllGraphs);
   } else {
-    introTitle.textContent = "M1 전체 페이지 (선행-종속 그룹 구성)";
-    introDesc.innerHTML = 'M1의 모든 고유 페이지를 한눈에 볼 수 있습니다. 선행 페이지가 필수인 하위 화면은 묶어서 배치했으며, <strong>페이지를 클릭하면 하이라이팅 없이 해당 페이지의 전체 특이사항</strong>을 확인할 수 있습니다.';
+    introTitle.textContent = "M1 전체 페이지 (실제 14개 라우트 기준)";
+    introDesc.innerHTML = '실제 개발 시 <code>useState</code>로 상태를 공유하는 하위 스텝·탭·시트(예: 일일 마감 STEP 1↔2)는 상위 페이지 1장으로 통합했습니다. <strong>페이지를 클릭하면 하이라이팅 없이 해당 페이지의 모든 하위 상태 스크린샷과 특이사항</strong>을 확인할 수 있습니다.';
     const secs = ALL_PAGE_SECTIONS.filter(sec => allCatFilter === "all" || sec.cat === allCatFilter);
     boardRoot.innerHTML = '<div class="all-pages-wrap">' + secs.map(sec => {
       const blocksHtml = sec.blocks.map(b => {
@@ -1176,12 +1353,12 @@ function renderModal() {
       '<div class="pm-sec-label hl-label">★ 호출한 시나리오의 핵심 특이사항</div>' +
       noteCardHtml(primary, true) +
       (others.length
-        ? '<div class="pm-sec-label">이 페이지의 다른 특이사항 (' + others.length + '건 · 클릭하여 미리보기 전환)</div>' +
+        ? '<div class="pm-sec-label">이 페이지의 다른 상태 · 특이사항 (' + others.length + '건 · 클릭하여 미리보기 전환)</div>' +
           others.map(n => noteCardHtml(n, false)).join("")
         : '');
   } else {
     notesBox.innerHTML =
-      '<div class="pm-sec-label">이 페이지의 전체 특이사항 (' + page.notes.length + '건' + (page.notes.length > 1 ? ' · 항목 클릭 시 미리보기 전환' : '') + ')</div>' +
+      '<div class="pm-sec-label">이 페이지의 전체 하위 상태 · 특이사항 (' + page.notes.length + '건' + (page.notes.length > 1 ? ' · 항목 클릭 시 좌측 스크린샷 전환' : '') + ')</div>' +
       page.notes.map(n => noteCardHtml(n, false)).join("");
   }
 }
@@ -1208,8 +1385,8 @@ document.getElementById("mode-tabs").addEventListener("click", ev => {
 });
 
 filterBar.addEventListener("click", ev => {
-  const sb = ev.target.closest("button[data-sfilter]");
-  if (sb) { scenarioFilter = sb.dataset.sfilter; return renderBoard(); }
+  const rb = ev.target.closest("button[data-rfilter]");
+  if (rb) { activeRole = rb.dataset.rfilter; return renderBoard(); }
   const cb = ev.target.closest("button[data-cfilter]");
   if (cb) { allCatFilter = cb.dataset.cfilter; return renderBoard(); }
 });
@@ -1233,7 +1410,7 @@ modal.addEventListener("click", ev => { if (ev.target === modal) modal.close(); 
 
 renderBoard();
 
-// Optional URL hook for quick modal preview (e.g. ?openPage=operations-close&note=close-solo&sc=시나리오+3)
+// Optional URL hook for quick modal preview (e.g. ?view=all&openPage=operations-close)
 if (initSp.get("openPage")) {
   openPageModal(initSp.get("openPage"), initSp.get("note") || "", initSp.get("sc") || "");
 }
