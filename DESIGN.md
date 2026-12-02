@@ -55,7 +55,7 @@
 
 - **Primary Sans-Serif — Pretendard / Inter:** 한글(`Pretendard`, fallback `"Apple SD Gothic Neo"`, `"Noto Sans KR"`, `"Malgun Gothic"`)과 숫자·영문(`Inter`) 조합. `word-break: keep-all`을 기본 적용해 한국어 줄바꿈 품질을 유지합니다.
 - **Tabular Figures:** 근무 시간대(`16:00 – 01:10`), 오픈 시각(`16:30 오픈`), 메트릭 카운트(`4명`), 급여 금액(`1,420,000원`), 6자리 초대 코드(`246810`, monospace `letter-spacing: 0.16em`)에 `font-variant-numeric: tabular-nums`를 적용합니다.
-- **Official Brand Wordmark:** 사이드바·모바일 상단 바·`/auth` 스플래시에서는 텍스트 폰트 대신 공식 벡터 자산(`frontend/public/brand/bulkuk-wordmark-en-white.svg`, `bulkuk-wordmark-ko-amber.svg`, `bulkuk-logo-stacked-duotone.svg`)을 사용합니다.
+- **Official Brand Wordmark & Icon:** 사이드바·모바일 상단 바·`/auth` 스플래시에서는 텍스트 폰트 대신 공식 벡터 자산(`frontend/public/brand/bulkuk-wordmark-en-white.svg`, `bulkuk-wordmark-ko-amber.svg`, `bulkuk-logo-stacked-duotone.svg`)을, 파비콘 및 앱 아이콘 베이스로는 맥주 거품 풀블리드 + 공식 `B` 모노그램(`frontend/public/brand/bulkuk-favicon.svg`)을 사용합니다.
 
 | 역할 (Role) | 크기 / 행간 | 굵기 (Weight) | 자간 (Tracking) | 주요 용도 |
 | :--- | :--- | :--- | :--- | :--- |
