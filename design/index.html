@@ -74,19 +74,59 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
 .wf-intro p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.55; max-width: 780px; }
 
 .role-banner {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 13px 18px; margin-bottom: 22px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 16px 20px 14px; margin-bottom: 16px; border-radius: 14px;
   background: linear-gradient(90deg, rgba(247, 186, 85, .09) 0%, rgba(32, 34, 31, .75) 55%);
   border: 1px solid #594b2d;
 }
-.role-banner-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.role-banner strong { font-size: 14.5px; font-weight: 800; color: #ffe3ab; }
-.role-banner span { font-size: 13px; color: #d1d4c7; }
-.role-ia-pill {
-  font-family: var(--font-mono); font-size: 11.5px; font-weight: 650;
-  color: #e6c687; background: #26231a; border: 1px solid #4e4229;
-  padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+.role-banner-left { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 240px; }
+.role-banner strong { font-size: 15px; font-weight: 800; color: #ffe3ab; }
+.role-banner span { font-size: 13px; color: #d1d4c7; line-height: 1.45; }
+
+/* Framed IA Box with Top-Left Container Type Badge */
+.role-ia-box {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 12px 12px 9px; margin-top: 6px;
+  border-radius: 12px; border: 1px solid #5c4e2e;
+  background: rgba(24, 25, 20, .86);
 }
+.role-ia-type {
+  position: absolute; top: -10px; left: 10px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: -.01em;
+  padding: 1px 8px; border-radius: 999px;
+  background: #2e281b; color: #f7c76d; border: 1px solid #6b5930;
+  white-space: nowrap;
+}
+.role-ia-chip {
+  font-size: 12px; font-weight: 650; color: #e5e8dc;
+  background: #292c25; border: 1px solid #3f443a;
+  padding: 3px 9px; border-radius: 7px; white-space: nowrap;
+}
+
+/* Scenario Category Tabs */
+.scenario-tabs {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.sc-tab {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 15px; border-radius: 11px;
+  font-size: 13.5px; font-weight: 700; color: var(--muted);
+  background: #1c1f1a; border: 1.5px solid var(--line);
+  transition: border-color .15s, background .15s, color .15s; white-space: nowrap;
+}
+.sc-tab:hover { color: var(--ink); border-color: #5b6052; }
+.sc-tab.active {
+  background: #2e2a1e; border-color: var(--amber); color: #ffe5b0;
+  box-shadow: 0 0 0 2px rgba(247, 186, 85, .13);
+}
+.sc-tab-num {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 800;
+  padding: 2px 6px; border-radius: 6px;
+  background: #292c26; color: #b8bcb0;
+}
+.sc-tab.active .sc-tab-num { background: #463a21; color: var(--amber); }
 
 /* Legend */
 .wf-legend {
@@ -100,14 +140,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
 .leg-box { width: 16px; height: 12px; border-radius: 4px; border: 1.5px dashed #6c5b36; background: rgba(247, 186, 85, .06); display: inline-block; }
 
 /* Scenario Flow Section */
-.scenario-list { display: flex; flex-direction: column; gap: 28px; }
 .scenario-card {
   background: rgba(32, 34, 31, .72);
   border: 1px solid var(--line); border-radius: 18px;
-  padding: 20px 22px 22px;
+  padding: 20px 22px 24px;
 }
 .scenario-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap;
   margin-bottom: 16px;
 }
 .scenario-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -117,26 +156,34 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
   padding: 3px 9px; border-radius: 7px;
 }
 .scenario-title h2 { margin: 0; font-size: 18px; font-weight: 750; letter-spacing: -.03em; }
-.scenario-desc { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.scenario-desc { margin: 5px 0 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+.sc-nav-btns { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.sc-nav-btn {
+  padding: 6px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 650;
+  border: 1px solid #3f443a; background: #22251f; color: var(--ink); white-space: nowrap;
+  transition: border-color .15s, color .15s;
+}
+.sc-nav-btn:hover:not(:disabled) { border-color: var(--amber); color: #ffe1a5; }
+.sc-nav-btn:disabled { opacity: .35; cursor: not-allowed; }
 
 /* Visual Branching DAG Graph Canvas */
 .graph-scroll {
   overflow-x: auto;
-  padding: 4px 2px 8px;
+  padding: 4px 2px 10px;
 }
 .graph-canvas {
   position: relative;
   width: max-content;
   min-width: 100%;
-  padding: 28px 18px 18px;
+  padding: 30px 18px 20px;
 }
 .graph-grid {
   position: relative;
   z-index: 2;
   display: grid;
-  grid-auto-columns: 168px;
-  column-gap: 156px;
-  row-gap: 44px;
+  grid-auto-columns: 238px;
+  column-gap: 140px;
+  row-gap: 48px;
   align-items: center;
   width: max-content;
 }
@@ -174,8 +221,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
 .edge-pill {
   position: absolute;
   transform: translate(-50%, -50%);
-  font-size: 10.5px; font-weight: 700; letter-spacing: -.01em;
-  padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: -.01em;
+  padding: 3px 9px; border-radius: 999px;
   white-space: nowrap;
   background: #1f221d; color: #e8cfa0; border: 1px solid #5a4c2d;
   box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
@@ -196,19 +243,20 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
   transform: translateY(-1px);
 }
 body.is-desktop .graph-grid {
-  grid-auto-columns: 236px;
+  grid-auto-columns: 380px;
   column-gap: 148px;
+  row-gap: 48px;
 }
-body.is-desktop .wf-node { width: 236px; }
+body.is-desktop .wf-node { width: 380px; padding: 10px; }
 body.is-desktop .node-thumb { aspect-ratio: 1280 / 800; }
-body.is-desktop dialog.page-modal { width: min(1140px, 95vw); }
-body.is-desktop .pm-body { grid-template-columns: 420px 1fr; }
-body.is-desktop .pm-phone { width: 380px; aspect-ratio: 1280 / 800; border-radius: 10px; }
+body.is-desktop dialog.page-modal { width: min(1260px, 96vw); }
+body.is-desktop .pm-body { grid-template-columns: 520px 1fr; }
+body.is-desktop .pm-phone { width: 480px; aspect-ratio: 1280 / 800; border-radius: 11px; }
 
 .dep-label {
-  position: absolute; top: -10px; left: 12px;
-  font-size: 11px; font-weight: 750; letter-spacing: -.01em;
-  padding: 2px 9px; border-radius: 999px;
+  position: absolute; top: -11px; left: 12px;
+  font-size: 11.5px; font-weight: 750; letter-spacing: -.01em;
+  padding: 2px 10px; border-radius: 999px;
   background: #2b271c; color: #ffd283; border: 1px solid #6c5b36;
   white-space: nowrap;
 }
@@ -216,29 +264,29 @@ body.is-desktop .pm-phone { width: 380px; aspect-ratio: 1280 / 800; border-radiu
   background: #2e1f1c; color: #f0b49f; border-color: #70433a;
 }
 
-/* Compact Wireframe Node Card */
+/* Enlarged Wireframe Node Card */
 .wf-node {
-  width: 168px; flex-shrink: 0; text-align: left;
-  background: #1b1d19; border: 1px solid #3a3e35; border-radius: 13px;
-  padding: 8px; display: flex; flex-direction: column; gap: 7px;
+  width: 238px; flex-shrink: 0; text-align: left;
+  background: #1b1d19; border: 1px solid #3a3e35; border-radius: 14px;
+  padding: 9px; display: flex; flex-direction: column; gap: 8px;
   transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
 }
 .wf-node:hover {
   transform: translateY(-3px);
   border-color: var(--amber);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .42);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .48);
 }
 .wf-node.is-edge { border-color: #624139; }
 .wf-node.is-edge:hover { border-color: #e89b82; }
 
-.node-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.node-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .node-code {
-  font-family: var(--font-mono); font-size: 10px; font-weight: 750;
-  color: #c8cbbd; background: #292c26; padding: 2px 6px; border-radius: 5px;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 750;
+  color: #c8cbbd; background: #292c26; padding: 2px 7px; border-radius: 6px;
   white-space: nowrap;
 }
 .node-tag {
-  font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; white-space: nowrap;
+  font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap;
 }
 .tag-core { background: #2d382e; color: #b4d9b5; }
 .tag-edge { background: #46332f; color: #efac96; }
@@ -246,25 +294,25 @@ body.is-desktop .pm-phone { width: 380px; aspect-ratio: 1280 / 800; border-radiu
 .tag-count { background: #2d3029; color: #c7cabd; }
 
 .node-thumb {
-  width: 100%; aspect-ratio: 390 / 430;
-  border-radius: 8px; overflow: hidden;
+  width: 100%; aspect-ratio: 390 / 620;
+  border-radius: 9px; overflow: hidden;
   border: 1px solid #353831; background: #141614;
 }
 .node-thumb img {
   width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block;
 }
 .node-body strong {
-  display: block; font-size: 12.5px; font-weight: 750; line-height: 1.3; color: var(--ink);
+  display: block; font-size: 13.5px; font-weight: 750; line-height: 1.3; color: var(--ink);
 }
 .node-body small {
-  display: block; font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35;
+  display: block; font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.35;
 }
 
 /* Page Notes Modal */
 dialog.page-modal {
   padding: 0; border: 1px solid #454a40; border-radius: 20px;
   background: #1b1d19; color: var(--ink);
-  width: min(980px, 95vw); max-width: 95vw; max-height: min(90vh, 840px);
+  width: min(1040px, 95vw); max-width: 95vw; max-height: min(92vh, 880px);
   box-shadow: 0 32px 100px rgba(0, 0, 0, .78);
   overflow: hidden;
 }
@@ -294,7 +342,7 @@ dialog.page-modal::backdrop { background: rgba(7, 9, 7, .78); backdrop-filter: b
 
 .pm-body {
   flex: 1; min-height: 0; overflow: hidden;
-  display: grid; grid-template-columns: 290px 1fr;
+  display: grid; grid-template-columns: 320px 1fr;
 }
 .pm-preview {
   padding: 18px; border-right: 1px solid var(--line); background: #171916;
@@ -302,7 +350,7 @@ dialog.page-modal::backdrop { background: rgba(7, 9, 7, .78); backdrop-filter: b
   overflow-y: auto;
 }
 .pm-phone {
-  width: 246px; aspect-ratio: 390 / 844;
+  width: 280px; aspect-ratio: 390 / 844;
   border-radius: 18px; overflow: hidden;
   border: 1.5px solid #40453c; background: #141614;
   box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
@@ -736,19 +784,19 @@ const PAGES = {
 const ROLE_PROFILES = {
   owner: {
     id: "owner", label: "사장 (OWNER)", badge: "5탭 · 전체 관리",
-    ia: "홈 · 오픈·마감 · 매장 · 근무표 · 관리",
+    iaItems: ["홈", "오픈·마감", "매장", "근무표", "관리"],
     summary: "매장 오픈·마감, 월말 급여 조정·스냅샷 확정, 직원·GPS 설정, 레시피·매뉴얼 편집 및 문의 답변을 총괄합니다.",
     defaultMockup: "pages/home.html?role=owner&state=open"
   },
   manager: {
     id: "manager", label: "매니저 (MANAGER)", badge: "5탭 · 월급제",
-    ia: "홈 · 오픈·마감 · 매장 · 근무표 · 내 급여",
+    iaItems: ["홈", "오픈·마감", "매장", "근무표", "내 급여"],
     summary: "출근 체크·매장 오픈, 새벽 단독 마감(동시 퇴근), 대타 결재, 필요 물품 구매 처리 및 본인 월급 명세를 관리합니다.",
     defaultMockup: "pages/home.html?role=manager&state=open"
   },
   crew: {
     id: "crew", label: "크루 (CREW)", badge: "4탭 · 시급제",
-    ia: "홈 · 매장 · 근무표 · 내 급여",
+    iaItems: ["홈", "매장", "근무표", "내 급여"],
     summary: "카카오 초대 온보딩, GPS 출퇴근 체크, 오픈 담당 시 매장 오픈, 레시피·물품 3초 등록, 대타 요청 및 예상 시급을 확인합니다.",
     defaultMockup: "pages/home.html?role=crew&state=before-open"
   }
@@ -757,7 +805,7 @@ const ROLE_PROFILES = {
 const ROLE_SCENARIOS = {
   owner: [
     {
-      id: "o1", num: "OWNER 01", title: "매장 오픈 & 현장 운영 예외 분기",
+      id: "o1", num: "OWNER 01", shortTitle: "오픈 · 현장 예외", title: "매장 오픈 & 현장 운영 예외 분기",
       desc: "오픈 전 홈에서 필수 매뉴얼을 확인해 매장을 열거나, 첫 영업일(Day-0)·전일 미마감·오프라인 예외를 감지해 차단합니다.",
       nodes: [
         { gid: "o-pre", pageId: "home", noteId: "home-crew-open", subtitle: "오픈 전 최상단 안내", tag: "오픈 전", col: 1, row: "1 / 5" },
@@ -779,7 +827,7 @@ const ROLE_SCENARIOS = {
       ]
     },
     {
-      id: "o2", num: "OWNER 02", title: "일일 마감 & 월말 급여 조정 · 스냅샷 확정",
+      id: "o2", num: "OWNER 02", shortTitle: "일일 마감 · 급여 확정", title: "일일 마감 & 월말 급여 조정 · 스냅샷 확정",
       desc: "미해결 근태를 보정해 STEP 2 마감까지 종결하며, 급여 확정 완료 월은 409 잠금으로 차단됩니다. 월말에는 매장 관리에서 직원 전원 급여를 조정·확정합니다.",
       nodes: [
         { gid: "o-end", pageId: "home", noteId: "home-open", subtitle: "영업 종료 · 정산 진입", tag: "시작", col: 1, row: "1 / 4" },
@@ -803,7 +851,7 @@ const ROLE_SCENARIOS = {
       ]
     },
     {
-      id: "o3", num: "OWNER 03", title: "[매장] 콘텐츠 편집 & 개발자 문의 답변",
+      id: "o3", num: "OWNER 03", shortTitle: "[매장] 편집 · 문의 답변", title: "[매장] 콘텐츠 편집 & 개발자 문의 답변",
       desc: "사장님 전용 권한으로 레시피·오픈/마감 매뉴얼을 편집하고, 긴급 필요 물품 구매 처리 및 현장 문의에 답변합니다.",
       nodes: [
         { gid: "o-hub", pageId: "home", noteId: "home-open", subtitle: "[매장] 탭 · 상단 문의", tag: "진입", col: 1, row: "1 / 5" },
@@ -830,7 +878,7 @@ const ROLE_SCENARIOS = {
   ],
   manager: [
     {
-      id: "m1", num: "MANAGER 01", title: "출근 체크 (GPS 3대 예외 분기) & 매장 오픈",
+      id: "m1", num: "MANAGER 01", shortTitle: "출근 체크 · GPS 예외", title: "출근 체크 (GPS 3대 예외 분기) & 매장 오픈",
       desc: "오픈 전 출근 체크 시 GPS 40m 반경·정확도·전일 미마감 서버 검증을 통과해야 필수 매뉴얼 체크 후 매장을 열 수 있습니다.",
       nodes: [
         { gid: "m-pre", pageId: "home", noteId: "home-crew-open", subtitle: "오픈 전 최상단 안내", tag: "오픈 전", col: 1, row: "1 / 5" },
@@ -852,7 +900,7 @@ const ROLE_SCENARIOS = {
       ]
     },
     {
-      id: "m2", num: "MANAGER 02", title: "새벽 단독 마감 & 동시 퇴근 (분기 · 합류)",
+      id: "m2", num: "MANAGER 02", shortTitle: "새벽 단독 마감 · 동시 퇴근", title: "새벽 단독 마감 & 동시 퇴근 (분기 · 합류)",
       desc: "매니저 혼자 마감할 때는 GPS 40m 검증으로 NORMAL 퇴근까지 원자 처리하며, 미해결 보정 분기와 함께 STEP 2로 합류합니다. 확정 월은 409 잠금으로 차단됩니다.",
       nodes: [
         { gid: "m-end", pageId: "home", noteId: "home-open", subtitle: "영업 종료 · 마감 진입", tag: "시작", col: 1, row: "1 / 4" },
@@ -875,7 +923,7 @@ const ROLE_SCENARIOS = {
       ]
     },
     {
-      id: "m3", num: "MANAGER 03", title: "근무표 대타 결재 · 월급 조회 · 물품 처리 & 문의",
+      id: "m3", num: "MANAGER 03", shortTitle: "대타 결재 · 월급 · 물품/문의", title: "근무표 대타 결재 · 월급 조회 · 물품 처리 & 문의",
       desc: "영업 중 대타 요청 승인/반려, 고정 월급제 명세 확인, 긴급 필요 물품 구매 처리 및 현장 이슈 제보 동선입니다.",
       nodes: [
         { gid: "m-hub", pageId: "home", noteId: "home-open", subtitle: "운영 홈 (5탭)", tag: "진입", col: 1, row: "1 / 4" },
@@ -899,7 +947,7 @@ const ROLE_SCENARIOS = {
   ],
   crew: [
     {
-      id: "c1", num: "CREW 01", title: "첫 출근 온보딩 & 퇴사자 차단 분기",
+      id: "c1", num: "CREW 01", shortTitle: "온보딩 · 퇴사 차단", title: "첫 출근 온보딩 & 퇴사자 차단 분기",
       desc: "카카오 로그인 후 6자리 초대 코드 검증 결과에 따라 운영 홈(4탭) 진입, 만료/중복 오류, 퇴사 계정 즉시 차단으로 분기됩니다.",
       nodes: [
         { gid: "c-auth", pageId: "auth", noteId: "auth-default", subtitle: "카카오 3초 로그인", tag: "시작", col: 1, row: "1 / 4" },
@@ -917,7 +965,7 @@ const ROLE_SCENARIOS = {
       ]
     },
     {
-      id: "c2", num: "CREW 02", title: "오픈 담당 출근 체크 (GPS 예외) & 매장 오픈",
+      id: "c2", num: "CREW 02", shortTitle: "오픈 담당 · GPS 예외", title: "오픈 담당 출근 체크 (GPS 예외) & 매장 오픈",
       desc: "당일 오픈 담당(is_open_shift) 크루는 전일 전달사항과 필수 매뉴얼 체크리스트가 홈 최상단에 노출되며, GPS 출근 통과 후 매장을 엽니다.",
       nodes: [
         { gid: "c-pre", pageId: "home", noteId: "home-crew-open", subtitle: "오픈 담당 최상단 안내", tag: "오픈 전", col: 1, row: "1 / 5" },
@@ -939,7 +987,7 @@ const ROLE_SCENARIOS = {
       ]
     },
     {
-      id: "c3", num: "CREW 03", title: "[매장] 레시피 · 물품 3초 등록 · 대타 요청 · 내 시급",
+      id: "c3", num: "CREW 03", shortTitle: "[매장] · 대타 · 내 시급", title: "[매장] 레시피 · 물품 3초 등록 · 대타 요청 · 내 시급",
       desc: "근무 중 푸어링 레시피·매뉴얼 열람, 부족 물품 3초 등록, 대타·근무 변경 요청 및 실시간 예상 시급을 확인합니다.",
       nodes: [
         { gid: "c-hub", pageId: "home", noteId: "home-open", subtitle: "운영 홈 (4탭)", tag: "진입", col: 1, row: "1 / 5" },
@@ -971,6 +1019,10 @@ const ROLE_SCENARIOS = {
 const initSp = new URLSearchParams(location.search);
 const initRoleParam = initSp.get("role");
 let activeRole = ROLE_PROFILES[initRoleParam] ? initRoleParam : "owner";
+const initScenarioParam = initSp.get("scenario");
+let activeScenarioId = ROLE_SCENARIOS[activeRole].some(s => s.id === initScenarioParam)
+  ? initScenarioParam
+  : ROLE_SCENARIOS[activeRole][0].id;
 let deviceMode = initSp.get("device") === "desktop" ? "desktop" : "mobile";
 
 const DEVICE_ICONS = {
@@ -1011,7 +1063,10 @@ function updateDeviceButton() {
 }
 
 function mockupHref(target) {
-  return "mockup.html?target=" + encodeURIComponent(target) + "&from=" + encodeURIComponent(activeRole) + "&view=" + encodeURIComponent(deviceMode);
+  return "mockup.html?target=" + encodeURIComponent(target) +
+    "&from=" + encodeURIComponent(activeRole) +
+    "&sc=" + encodeURIComponent(activeScenarioId) +
+    "&view=" + encodeURIComponent(deviceMode);
 }
 
 function renderGraphNode(item, scenarioTitle) {
@@ -1156,37 +1211,64 @@ function renderBoard(updateUrl = false) {
   });
   const rp = ROLE_PROFILES[activeRole];
   const list = ROLE_SCENARIOS[activeRole] || [];
+  let activeIdx = list.findIndex(s => s.id === activeScenarioId);
+  if (activeIdx < 0) {
+    activeIdx = 0;
+    activeScenarioId = list[0].id;
+  }
+  const s = list[activeIdx];
   topMockupBtn.href = mockupHref(rp.defaultMockup);
 
   if (updateUrl && location.protocol.startsWith("http")) {
     const next = new URLSearchParams(location.search);
     next.set("role", activeRole);
+    next.set("scenario", activeScenarioId);
     next.set("device", deviceMode);
     next.delete("view");
     history.replaceState(null, "", "?" + next.toString());
   }
 
+  const navTypeLabel = deviceMode === "desktop" ? "좌측 사이드바" : "하단 탭";
   const bannerHtml = '<div class="role-banner">' +
     '<div class="role-banner-left"><strong>' + rp.label + '</strong><span>' + rp.summary + '</span></div>' +
-    '<span class="role-ia-pill">' + (deviceMode === "desktop" ? "좌측 사이드바 · " : "하단 탭 · ") + rp.ia + '</span>' +
+    '<div class="role-ia-box" aria-label="' + navTypeLabel + ' 메뉴 구성">' +
+      '<span class="role-ia-type">' + navTypeLabel + '</span>' +
+      rp.iaItems.map(item => '<span class="role-ia-chip">' + item + '</span>').join("") +
+    '</div>' +
   '</div>';
 
-  boardRoot.innerHTML = bannerHtml + '<div class="scenario-list">' + list.map(s => {
-    const sLabel = s.num + " · " + s.title;
-    const nodesHtml = s.nodes.map(n => renderGraphNode(n, sLabel)).join("");
-    return '<section class="scenario-card">' +
-      '<div class="scenario-head"><div>' +
+  const tabsHtml = '<div class="scenario-tabs" role="tablist" aria-label="시나리오 카테고리">' +
+    list.map((sc, idx) => {
+      const isAct = sc.id === activeScenarioId;
+      return '<button type="button" role="tab" aria-selected="' + String(isAct) + '" class="sc-tab ' + (isAct ? "active" : "") + '" data-scfilter="' + sc.id + '">' +
+        '<span class="sc-tab-num">0' + (idx + 1) + '</span>' +
+        '<span>' + sc.shortTitle + '</span>' +
+      '</button>';
+    }).join("") +
+  '</div>';
+
+  const sLabel = s.num + " · " + s.title;
+  const nodesHtml = s.nodes.map(n => renderGraphNode(n, sLabel)).join("");
+  const scenarioHtml = '<section class="scenario-card">' +
+    '<div class="scenario-head">' +
+      '<div>' +
         '<div class="scenario-title"><span class="s-num">' + s.num + '</span><h2>' + s.title + '</h2></div>' +
         '<p class="scenario-desc">' + s.desc + '</p>' +
-      '</div></div>' +
-      '<div class="graph-scroll"><div class="graph-canvas" data-scenario-id="' + s.id + '">' +
-        '<div class="graph-overlay"></div>' +
-        '<svg class="graph-svg" aria-hidden="true"></svg>' +
-        '<div class="graph-grid">' + nodesHtml + '</div>' +
-        '<div class="graph-labels" aria-hidden="true"></div>' +
-      '</div></div>' +
-    '</section>';
-  }).join("") + '</div>';
+      '</div>' +
+      '<div class="sc-nav-btns">' +
+        '<button type="button" class="sc-nav-btn" data-scstep="prev"' + (activeIdx === 0 ? ' disabled' : '') + '>← 이전</button>' +
+        '<button type="button" class="sc-nav-btn" data-scstep="next"' + (activeIdx === list.length - 1 ? ' disabled' : '') + '>다음 →</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="graph-scroll"><div class="graph-canvas" data-scenario-id="' + s.id + '">' +
+      '<div class="graph-overlay"></div>' +
+      '<svg class="graph-svg" aria-hidden="true"></svg>' +
+      '<div class="graph-grid">' + nodesHtml + '</div>' +
+      '<div class="graph-labels" aria-hidden="true"></div>' +
+    '</div></div>' +
+  '</section>';
+
+  boardRoot.innerHTML = bannerHtml + tabsHtml + scenarioHtml;
   requestAnimationFrame(drawAllGraphs);
 }
 
@@ -1271,10 +1353,28 @@ roleTabsNav.addEventListener("click", ev => {
   const rb = ev.target.closest("button[data-rfilter]");
   if (!rb) return;
   activeRole = rb.dataset.rfilter;
+  activeScenarioId = ROLE_SCENARIOS[activeRole][0].id;
   renderBoard(true);
 });
 
 boardRoot.addEventListener("click", ev => {
+  const scTab = ev.target.closest("button[data-scfilter]");
+  if (scTab) {
+    activeScenarioId = scTab.dataset.scfilter;
+    renderBoard(true);
+    return;
+  }
+  const scStep = ev.target.closest("button[data-scstep]");
+  if (scStep && !scStep.disabled) {
+    const list = ROLE_SCENARIOS[activeRole] || [];
+    const idx = list.findIndex(s => s.id === activeScenarioId);
+    const nextIdx = scStep.dataset.scstep === "prev" ? idx - 1 : idx + 1;
+    if (nextIdx >= 0 && nextIdx < list.length) {
+      activeScenarioId = list[nextIdx].id;
+      renderBoard(true);
+    }
+    return;
+  }
   const node = ev.target.closest("[data-open-page]");
   if (!node) return;
   openPageModal(node.dataset.openPage, node.dataset.noteId, node.dataset.scenario);

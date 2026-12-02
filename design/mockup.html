@@ -171,6 +171,7 @@ body.is-ready .frame-box {
 const sp = new URLSearchParams(location.search);
 const rawTarget = sp.get("target") || "pages/home.html?role=manager&state=open";
 const fromTab = sp.get("from") || "";
+const fromSc = sp.get("sc") || "";
 let viewMode = sp.get("view") === "desktop" ? "desktop" : "mobile";
 
 // Sanitize target to stay strictly inside local pages/
@@ -190,6 +191,7 @@ const backEl = document.getElementById("back-wf");
 function updateBackHref() {
   const qs = new URLSearchParams();
   if (fromTab === "owner" || fromTab === "manager" || fromTab === "crew") qs.set("role", fromTab);
+  if (fromSc) qs.set("scenario", fromSc);
   qs.set("device", viewMode);
   backEl.href = "index.html?" + qs.toString();
 }
