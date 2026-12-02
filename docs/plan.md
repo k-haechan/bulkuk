@@ -11,7 +11,7 @@
 
 | 마일스톤 | 목표 | 핵심 포함 범위 | 제외 / 보류 범위 | 명세 문서 | 상태 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **M1** | 1차 선물 버전 (근태·오픈/마감·급여·매장 가이드) | 카카오 로그인 + 6자리 초대 코드(Day-0 `OWNER` 선물 부트스트랩 포함), GPS(30~50m) 출퇴근 체크, 일일 오픈·마감(출퇴근 필수 확인·보정·미근무 처리 + 매뉴얼 체크 + 인수인계), `business_date` 통합, 근무표·대타 결재·급여(시급제/월급제) 스냅샷, **매장 허브(`M1-F8` 레시피북 · `M1-F9` 오픈/마감 매뉴얼 · `M1-F10` 필요 물품)**, **디스코드 관리자 관제실 Layer 1 알림(`#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의`)**, **앱 내 개발자 문의하기(`support_inquiries`)**, 다크 PWA, 7일 휴면 방지 Cron | 동적 QR 보조 출근(보류), 퇴근 미체크 웹 푸시(제외 — 디스코드 알림으로 대체), Layer 2 상주 AI 봇 조회 인프라(M1.5 분리) | [BRD](milestones/m1/brd.md) · [PRD](milestones/m1/prd.md) · [TRD](milestones/m1/trd.md) | 🟡 진행 예정 |
+| **M1** | 1차 선물 버전 (근태·오픈/마감·급여·매장 가이드) | 카카오 로그인 + 6자리 초대 코드(Day-0 `OWNER` 선물 부트스트랩 포함), GPS(30~50m) 출퇴근 체크, 일일 오픈·마감(출퇴근 필수 확인·보정·미근무 처리 + 매뉴얼 체크 + 인수인계), `business_date` 통합, 근무표·대타 결재·급여(시급제/월급제) 스냅샷, **매장 허브(`M1-F8` 레시피북 · `M1-F9` 오픈/마감 매뉴얼 · `M1-F10` 필요 물품)**, **디스코드 관리자 관제실 Layer 1 알림(`#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의`)**, **앱 내 개발자 문의하기(`support_inquiries`)**, 다크 PWA, 7일 휴면 방지 Cron | 동적 QR 보조 출근(보류), 퇴근 미체크 웹 푸시(제외 — 디스코드 알림으로 대체), Layer 2 상주 AI 봇 조회 인프라(M1.5 분리) | [BRD](milestones/m1/brd.md) · [PRD](milestones/m1/prd.md) · [TRD](milestones/m1/trd.md) · [화면 정의서](milestones/m1/screen-spec.md) | 🟡 진행 예정 |
 | **M1.5** | Bot Add-on *(선택 확장)* | Orca Bot / OpenClaw 등 Layer 2 상주 AI 봇 연동용 경량 CQRS 읽기 API(`POST /api/bot-query`), 정규화 `v_bot_*` Read Views 5종, 봇별 `X-Bot-Query-Token` 격리 | 운영 DB 직접 접근·쓰기(Command) 0%, 세무 봇(M4 Google Sheets MCP) | [Bot Guide & Spec](bots/README.md) | ⚪ 대기 |
 | **M2** | 일일 마감 고도화 (매출·재고 실사) | M1 마감 흐름에 일일 매출 입력 및 생맥주 케그·안주·부자재 재고 실사 통합, `#오픈-마감` 마감 알림 및 `v_bot_daily_operations` 요약 확장 | 병·캔맥주 재고(미판매), 케그 자동 게이지(제외), 로스·서비스 별도 기록(제외) | [BRD](milestones/m2/brd.md) · [PRD](milestones/m2/prd.md) · [TRD](milestones/m2/trd.md) | ⚪ 대기 |
 | **M3** | 발주·매입 관리 | 안전재고 미달 반자동 발주 초안→사장 확정, 직전 매입가 대비 단가 변동 알림 배지, `#발주-매입` 발주봇 연동 | 카톡/문자 발주서 복사·거래처 전송 연동(선물 후 도매처 방식 확인 뒤 결정) | [BRD](milestones/m3/brd.md) · [PRD](milestones/m3/prd.md) · [TRD](milestones/m3/trd.md) | ⚪ 대기 |
@@ -21,7 +21,7 @@
 
 ## 2. M1 단계별 실행 계획 (Step-by-step Checklist)
 
-> 상세 요구사항은 [`milestones/m1/prd.md`](milestones/m1/prd.md), 스키마 및 서버 인터페이스는 [`milestones/m1/trd.md`](milestones/m1/trd.md)를 기준으로 구현한다.
+> 상세 요구사항은 [`milestones/m1/prd.md`](milestones/m1/prd.md), 스키마 및 서버 인터페이스는 [`milestones/m1/trd.md`](milestones/m1/trd.md), 화면별 상태·UI 기준은 [`milestones/m1/screen-spec.md`](milestones/m1/screen-spec.md) 및 [`DESIGN.md`](../DESIGN.md)를 기준으로 구현한다.
 
 ### Phase 0. 프로젝트 부트스트랩 & 2단계 환경(`dev` / `prod`) 세팅
 - [ ] `frontend/`에 Next.js (App Router, TypeScript) + Tailwind CSS + `@opennextjs/cloudflare` (`wrangler.jsonc` `nodejs_compat` 포함) 설정 및 [`DESIGN.md`](../DESIGN.md) 다크 테마 토큰(`#151715`, `#20221F`, `#F7BA55`) 구성

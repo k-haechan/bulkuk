@@ -15,6 +15,7 @@
    - [`docs/milestones/m1/brd.md`](docs/milestones/m1/brd.md) (비즈니스 범위·KPI)
    - [`docs/milestones/m1/prd.md`](docs/milestones/m1/prd.md) (기능·UX·예외·IA)
    - [`docs/milestones/m1/trd.md`](docs/milestones/m1/trd.md) (DB 스키마·RLS·서버 인터페이스·NFR)
+   - [`docs/milestones/m1/screen-spec.md`](docs/milestones/m1/screen-spec.md) · [`DESIGN.md`](DESIGN.md) (14개 화면 상태·입력 검증·디자인 토큰 SSOT 및 `design/pages/` 기준 UI)
 
 ---
 

@@ -86,6 +86,8 @@ bulkuk/
 ├── README.md
 ├── AGENTS.md                        # AI 코딩 에이전트 규칙 단일 원본
 ├── CLAUDE.md                        # AGENTS.md 참조 파일
+├── DESIGN.md                        # 송리단길 타치노미 올리브-차콜 다크 & 메뉴판 크림지 디자인 시스템 SSOT
+├── design/                          # M1 역할별 시나리오 와이어프레임(index.html)·인터랙티브 목업(mockup.html, pages/*.html)·캡처(31종)
 ├── docs/
 │   ├── intent.md                    # 프로젝트 의도, 매장 특성, 이해관계자, 비협상 원칙
 │   ├── context.md                   # 시스템 아키텍처, 스택, 환경, 공통 RBAC/RLS/보안/이관 Runbook
@@ -93,7 +95,7 @@ bulkuk/
 │   ├── backlog.md                   # 마일스톤 외 신규 아이디어 및 조건부 보류 백로그
 │   ├── bots/                        # 디스코드 채널별 독립 AI 봇 페르소나, M1.5 /api/bot-query 명세 & System Prompt
 │   └── milestones/
-│       ├── m1/                      # brd.md, prd.md, trd.md (1차 선물 버전)
+│       ├── m1/                      # brd.md, prd.md, trd.md, screen-spec.md (1차 선물 버전)
 │       ├── m2/                      # brd.md, prd.md, trd.md (매출·재고 실사)
 │       ├── m3/                      # brd.md, prd.md, trd.md (발주·매입 관리)
 │       └── m4/                      # brd.md, prd.md, trd.md (경영 대시보드·세무 자동화)
@@ -115,9 +117,10 @@ bulkuk/
 │   │       └── discord/notify.ts    # 서버 전용 내부 디스코드 발송 모듈 (Non-Blocking)
 │   ├── public/                      # PWA 정적 자산 (Next.js 규약 경로)
 │   │   ├── brand/                   # 벌컥(Bulkuk) 원본 및 다크 모드용 SVG 로고 자산
-│   │   ├── manifest.json            # PWA 매니페스트
-│   │   ├── icon.png                 # 벌컥 브랜드 아이콘
-│   │   └── splash.png               # 다크 스플래시 이미지
+│   │   ├── images/                  # 송리단길 매장 외관·생맥주 푸어·메뉴판 맥주잔 WebP 실사 자산
+│   │   ├── manifest.json            # PWA 매니페스트 (Phase 0 생성)
+│   │   ├── icon.png                 # 벌컥 브랜드 아이콘 (Phase 0 생성)
+│   │   └── splash.png               # 다크 스플래시 이미지 (Phase 0 생성)
 │   ├── package.json
 │   ├── next.config.ts
 │   └── wrangler.jsonc               # @opennextjs/cloudflare 배포 설정 (nodejs_compat 필수)

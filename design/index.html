@@ -1486,8 +1486,7 @@ function renderModal() {
         others.map(n => noteCardHtml(n, false)).join("")
       : '') +
     '<div class="pm-ssot-box">' +
-      '<p><strong>상세 명세 SSOT:</strong> 전체 상태(Default·Empty·Loading·Error), 입력 검증, 서버 액션·API 매핑은 M1 화면 정의서에서 단일 관리됩니다.</p>' +
-      '<a class="pm-spec-link" href="' + specUrl + '" target="_blank" rel="noopener noreferrer">screen-spec.md (' + page.code + ') 열기 ↗</a>' +
+      '<p><strong>상세 명세 SSOT:</strong> 전체 상태(Default·Empty·Loading·Error), 입력 검증, 서버 액션·API 매핑은 우측 상단 <strong>화면 정의서 상세 (' + page.code + ')</strong>에서 단일 관리됩니다.</p>' +
     '</div>';
 }
 

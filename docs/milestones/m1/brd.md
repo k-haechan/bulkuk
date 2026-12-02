@@ -2,7 +2,7 @@
 
 * **마일스톤:** M1 (Milestone 1)
 * **상태:** 설계 완료 / 구현 착수 준비
-* **공통 참조:** [`intent.md`](../../intent.md) · [`context.md`](../../context.md) · [`plan.md`](../../plan.md)
+* **연관 문서:** [M1 PRD](prd.md) · [M1 TRD](trd.md) · [M1 화면 정의서](screen-spec.md) · [`intent.md`](../../intent.md) · [`context.md`](../../context.md) · [`plan.md`](../../plan.md)
 
 ---
 

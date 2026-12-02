@@ -1,7 +1,7 @@
 # M1 화면 정의서 (Screen Specification)
 
 * **마일스톤:** M1 (1차 선물 버전)
-* **연관 문서:** [M1 PRD](prd.md) · [M1 TRD](trd.md) · [`DESIGN.md`](../../../DESIGN.md) · [`design/README.md`](../../../design/README.md)
+* **연관 문서:** [M1 BRD](brd.md) · [M1 PRD](prd.md) · [M1 TRD](trd.md) · [`DESIGN.md`](../../../DESIGN.md) · [`design/README.md`](../../../design/README.md)
 * **목적:** `frontend/src/app/` Next.js App Router 구현 시 사람과 AI 코딩 에이전트가 모호함 없이 개발할 수 있도록 **화면별 상태(Default/Empty/Loading/Error/Disabled), 입력 검증, 서버 액션·API 매핑, 모바일 PWA 엣지 케이스**를 단일 원본으로 정의한다.
 
 > **표준 용어 원칙 ([`AGENTS.md`](../../../AGENTS.md)):** 모든 UI 문구·토스트·안내는 `출퇴근 체크`(`출근 체크`/`퇴근 체크`/`퇴근 미체크`), `근무표`, `근무 일정`, `오픈 담당`, `근무 예정자`, `대타·근무 변경`을 사용한다. (`타각`, `시프트`, `퇴근 누락` 금지)

@@ -1,7 +1,7 @@
 # M1 PRD — 1차 선물 버전 상세 제품 요구사항
 
 * **마일스톤:** M1 (Milestone 1)
-* **연관 문서:** [M1 BRD](brd.md) · [M1 TRD](trd.md) · [`intent.md`](../../intent.md) · [`context.md`](../../context.md)
+* **연관 문서:** [M1 BRD](brd.md) · [M1 TRD](trd.md) · [M1 화면 정의서](screen-spec.md) · [`intent.md`](../../intent.md) · [`context.md`](../../context.md)
 
 ---
 
