@@ -521,6 +521,25 @@ window.BKShell = (() => {
     function render() {
       document.title = "벌컥 · " + (config.title || TITLES[config.route] || "운영 홈");
       root.innerHTML = shellHtml();
+      const me = ctx.me();
+      if (config.requireRoles && me && !config.requireRoles.includes(me.role)) {
+        const isOwnerPayroll = config.route === "/payroll" && me.role === "OWNER";
+        const msg = isOwnerPayroll
+          ? "사장님(OWNER) 계정의 급여 정산은 [매장 관리 → 월말 급여 확정] 탭에서 직원 전원 내역으로 관리합니다."
+          : "현재 역할(" + BK.roles[me.role] + ")은 이 화면(" + (config.title || config.route) + ")에 접근할 수 없습니다. (RBAC 라우트 가드)";
+        const cta = isOwnerPayroll
+          ? btn("매장 관리 · 월말 급여 정산으로 이동", "nav:/admin", "btn amber", "admin")
+          : btn("운영 홈으로 돌아가기", "nav:/", "btn amber", "home");
+        root.querySelector("main").innerHTML =
+          heading("접근 권한 안내", BK.roles[me.role] + " 권한 제한 · RBAC 가드") +
+          '<div class="formwrap">' +
+          panel("접근 권한이 없습니다",
+            '<div class="warning danger-box">' + ic("lock", 20) + '<div><strong>' + (isOwnerPayroll ? "사장님 급여 관리 화면 안내" : "허용되지 않은 역할 접근 차단") + '</strong><p>' + e(msg) + '</p></div></div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' + cta + btn("역할·시나리오 전환", "role", "btn secondary", "switch") + '</div>',
+            pill("403 · RBAC", "rose")) +
+          '</div>';
+        return;
+      }
       root.querySelector("main").innerHTML = config.renderMain(ctx);
     }
 
@@ -528,7 +547,7 @@ window.BKShell = (() => {
       const t = ev.target.closest("[data-act]");
       if (!t || t.disabled) return;
       const parts = t.dataset.act.split(":");
-      const act = parts[0], id = parts[1], extra = parts[2];
+      const act = parts[0], id = parts[1], extra = parts.slice(2).join(":");
 
       if (act === "nav") return ctx.go(parts.slice(1).join(":"));
       if (act === "role") return roleSheet();
@@ -745,7 +764,9 @@ window.BKShell = (() => {
       geo = { ok: false, bad: true, until: 0, title: "브라우저 위치 권한 거부", message: "설정 → 사이트 권한 → 위치 접근을 '허용'으로 변경한 뒤 다시 측정해 주세요." };
       attendanceSheet(false);
     }
-    if (config.onReady) config.onReady(ctx);
+    const meNow = ctx.me();
+    const roleAllowed = !config.requireRoles || (meNow && config.requireRoles.includes(meNow.role));
+    if (roleAllowed && config.onReady) config.onReady(ctx);
 
     return ctx;
   }

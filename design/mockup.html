@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#151715">
 <meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23151715%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%23f7ba55%27/%3E%3C/svg%3E">
 <title>벌컥 (Bulkuk) · M1 목업</title>
 <link rel="stylesheet" href="shared/tokens.css">
 <style>
@@ -181,12 +182,20 @@ function safeTarget(t) {
   return "pages/home.html?role=manager&state=open";
 }
 
-const targetSrc = safeTarget(rawTarget);
+let currentTarget = safeTarget(rawTarget);
 const stageEl = document.getElementById("stage");
 const frameEl = document.getElementById("mockup-frame");
 const titleEl = document.getElementById("mockup-title");
 const soloEl = document.getElementById("solo-link");
 const backEl = document.getElementById("back-wf");
+
+function syncUrl() {
+  if (!location.protocol.startsWith("http")) return;
+  const next = new URLSearchParams(location.search);
+  next.set("target", currentTarget);
+  next.set("view", viewMode);
+  history.replaceState(null, "", "?" + next.toString());
+}
 
 function updateBackHref() {
   const qs = new URLSearchParams();
@@ -205,12 +214,7 @@ function applyView(mode, updateUrl = true) {
     btn.setAttribute("aria-pressed", String(active));
   });
   updateBackHref();
-  if (updateUrl && location.protocol.startsWith("http")) {
-    const next = new URLSearchParams(location.search);
-    next.set("target", targetSrc);
-    next.set("view", viewMode);
-    history.replaceState(null, "", "?" + next.toString());
-  }
+  if (updateUrl) syncUrl();
 }
 
 document.getElementById("vp-toggle").addEventListener("click", ev => {
@@ -231,15 +235,17 @@ frameEl.addEventListener("load", () => {
       const m = loc.pathname.match(/pages\/[a-z0-9-]+(?:\.html)?/i);
       if (m) {
         const path = m[0].endsWith(".html") ? m[0] : m[0] + ".html";
-        soloEl.href = path + (loc.search || "");
+        currentTarget = path + (loc.search || "");
+        soloEl.href = currentTarget;
+        syncUrl();
       }
     }
   } catch {}
 });
 
 applyView(viewMode, false);
-soloEl.href = targetSrc;
-frameEl.src = targetSrc;
+soloEl.href = currentTarget;
+frameEl.src = currentTarget;
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("is-ready")));
 </script>
 </body>

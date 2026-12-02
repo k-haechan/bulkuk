@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#151715">
 <meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23151715%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%23f7ba55%27/%3E%3C/svg%3E">
 <title>벌컥 · 개발자 문의 (/support)</title>
 <link rel="stylesheet" href="../shared/tokens.css">
 <link rel="stylesheet" href="../shared/base.css">
@@ -50,7 +51,7 @@ BKShell.mount({
       inputText("제목", "title", 'required maxlength="80" placeholder="예: 새벽 마감 버튼이 안 눌려요"') +
       '<label class="field">상세 내용<textarea name="description" required rows="4" maxlength="1000" placeholder="어떤 화면에서 어떤 상황이었는지 편하게 적어 주세요."></textarea></label>' +
       '<label class="field">스크린샷 첨부 (선택 · 최대 5MB 자동 리사이즈)<input type="file" accept="image/*" data-change="shot"></label>' +
-      (shotPreview ? '<div class="upload-thumb"><img src="' + shotPreview + '" alt="첨부 미리보기"><div><strong>스크린샷 첨부됨</strong><small class="muted">업로드 시 1280px 리사이즈 후 비공개 버킷에 저장됩니다.</small></div></div>' : '') +
+      '<div id="shot-preview-box">' + (shotPreview ? '<div class="upload-thumb"><img src="' + shotPreview + '" alt="첨부 미리보기"><div><strong>스크린샷 첨부됨</strong><small class="muted">업로드 시 1280px 리사이즈 후 비공개 버킷에 저장됩니다.</small></div></div>' : '') + '</div>' +
       '<div class="diag-box"><div><strong>자동 첨부 진단 정보 (비식별)</strong>화면 경로: /support</div><div><strong>앱 · 기기 환경</strong>PWA Standalone · vM1.0</div></div>' +
       '<button class="btn amber wide" type="submit" ' + (ctx.st.offline ? "disabled" : "") + '>문의 접수하기</button></form>');
 
@@ -84,10 +85,16 @@ BKShell.mount({
     }
     if (act === "inq-resolve") return resolveInqSheet(ctx, id);
   },
-  onChange(t, ctx) {
+  onChange(t) {
     if (t.dataset.change === "shot" && t.files?.[0]) {
       const rd = new FileReader();
-      rd.onload = () => { shotPreview = rd.result; ctx.render(); };
+      rd.onload = () => {
+        shotPreview = rd.result;
+        const box = document.getElementById("shot-preview-box");
+        if (box) {
+          box.innerHTML = '<div class="upload-thumb"><img src="' + shotPreview + '" alt="첨부 미리보기"><div><strong>스크린샷 첨부됨</strong><small class="muted">업로드 시 1280px 리사이즈 후 비공개 버킷에 저장됩니다.</small></div></div>';
+        }
+      };
       rd.readAsDataURL(t.files[0]);
     }
   },

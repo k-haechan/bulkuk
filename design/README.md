@@ -49,7 +49,7 @@ python3 -m http.server 8080
 ```
 
 ### 방법 C: Cloudflare Pages 배포 페이지
-- 역할별 와이어프레임 보드: https://bulkuk.pages.dev/design/ (`?role=owner|manager|crew`)
+- 역할별 와이어프레임 보드: https://bulkuk.pages.dev/design/ (`?role=owner|manager|crew&scenario=...&device=mobile|desktop`)
 - 목업 페이지 직접 열기: `https://bulkuk.pages.dev/design/mockup.html?target=pages%2Foperations-close.html%3Frole%3Dmanager%26state%3Dmanager-solo-close%26modal%3Dsolo-gps-ok`
 
 ---
@@ -58,16 +58,17 @@ python3 -m http.server 8080
 
 ```text
 design/
-├── index.html                    # 역할별(사장·매니저·크루) 시나리오 분기 와이어프레임 + 호출 시점 하이라이팅 모달
+├── index.html                    # 역할별(사장·매니저·크루) 시나리오 카테고리 와이어프레임 + 모바일/데스크톱 아이콘 토글 + 확대 모달/라이트박스
 ├── mockup.html                   # 인터랙티브 목업 셸 (상단 [← 와이어프레임] · [모바일 | 데스크톱] 반응형 뷰포트 토글)
 ├── README.md                     # 이 문서
-├── captures/                     # 25개 주요 분기·엣지 케이스 2x 고해상도 PNG (STEP 2·문의 작성 포함, screen-spec.md 공용)
+├── captures/                     # 29개 주요 분기·역할·엣지 케이스 2x 모바일 PNG (screen-spec.md 공용)
+├── captures-desktop/             # 29개 동일 분기 1.5x 데스크톱 WebP (1920×1200)
 ├── previews/                     # README 문서용 정적 화면 캡처 (home-desktop.png, home-mobile.png)
 ├── shared/
 │   ├── tokens.css                # DESIGN.md v2 CSS 토큰 (올리브-차콜 다크, 앰버 #F7BA55, 메뉴판 크림지 #E8DFC5)
 │   ├── base.css                  # 공용 반응형 셸, 5탭 하단 바, 히어로, [매장] 허브, 바텀시트, 9:16 온보딩 스타일
 │   ├── data.js                   # M1 v3 샘플 데이터 (레시피/매뉴얼/필요 물품/월급제·시급제/예외 시나리오)
-│   └── shell.js                  # 공용 사이드바/하단 4·5탭, 공식 SVG 로고 참조, 역할별 시나리오 전환 시트
+│   └── shell.js                  # 공용 사이드바/하단 4·5탭, RBAC 라우트 가드, 공식 SVG 로고 참조, 역할별 시나리오 전환 시트
 └── pages/                        # Next.js frontend/src/app/ 라우트와 1:1 매핑되는 독립 HTML 페이지 (14종)
     ├── auth.html                 # /auth
     ├── auth-inactive.html        # /auth/inactive
@@ -103,7 +104,7 @@ design/
 | `M1-S07` | `/payroll` | [`pages/payroll.html`](pages/payroll.html) | 크루 · 매니저 | `?role=crew\|manager` |
 | `M1-S08` | `/admin` | [`pages/admin.html`](pages/admin.html) | 사장 전용 (`OWNER`) | `?tab=pay\|staff\|settings&modal=employee\|adjust` |
 | `M1-S09` | `/support` | [`pages/support.html`](pages/support.html) | 전 직원 | `?role=...&tab=new\|list&offline=1` |
-| `M1-S10` | `/support/[id]` | [`pages/support-detail.html`](pages/support-detail.html) | 작성자 본인 · 사장 | `?id=inq-1&role=owner\|crew` |
+| `M1-S10` | `/support/[id]` | [`pages/support-detail.html`](pages/support-detail.html) | 작성자 본인 · 사장 | `?id=inq-1\|inq-2&role=owner\|manager\|crew` |
 | `M1-S11` | `/store/recipes` | [`pages/store-recipes.html`](pages/store-recipes.html) | 전 직원 (`OWNER` 편집) | `?role=crew\|owner&modal=new-recipe` |
 | `M1-S12` | `/store/recipes/[id]` | [`pages/store-recipe-detail.html`](pages/store-recipe-detail.html) | 전 직원 (`OWNER` 편집) | `?id=rec-perfect&role=crew\|owner` |
 | `M1-S13` | `/store/manuals` | [`pages/store-manuals.html`](pages/store-manuals.html) | 전 직원 (`OWNER` 편집) | `?tab=open\|close&role=crew\|owner&modal=new-manual` |
@@ -113,8 +114,8 @@ design/
 
 ## 4. 와이어프레임 보드 & 목업 페이지 특징
 
-1. **역할별 시나리오 분기 와이어프레임 (`index.html`):** 상단 헤더의 `사장 (OWNER)` · `매니저 (MANAGER)` · `크루 (CREW)` 탭으로 각 역할이 실제로 겪는 화면 분기·합류를 유향 그래프(SVG 베지어 곡선 · 정상 실선 / 예외 점선)로 보여줍니다.
-2. **호출 시점 특이사항 하이라이팅 모달:** 그래프에서 특정 페이지를 클릭하면 호출한 시나리오의 특이사항이 모달 최상단(`★ 현재 시나리오 특이사항`)에 하이라이팅되어 배치되고, 같은 페이지의 나머지 하위 상태·특이사항은 하단에 이어서 표시됩니다.
-3. **목업 페이지 내부 모바일/데스크톱 전환 (`mockup.html`):** 모든 `목업 페이지 바로가기` 버튼은 `mockup.html`로 연결되며, 상단 컨트롤 바의 **`[모바일 | 데스크톱]`** 토글로 실제 반응형 뷰포트(`390px` PWA 하단 탭 ↔ 데스크톱 좌측 사이드바)를 즉시 전환할 수 있습니다.
-4. **목업 내부 역할별 시나리오 전환 (`shell.js`):** 목업 안에서 프로필(또는 `역할·시나리오`)을 누르면 3개 역할 탭 아래에 해당 역할이 실제로 겪는 시나리오가 정리되어 있어 클릭 즉시 해당 화면·상태로 이동합니다.
+1. **역할별 시나리오 카테고리 와이어프레임 (`index.html`):** 상단 헤더의 `사장 (OWNER)` · `매니저 (MANAGER)` · `크루 (CREW)` 탭 아래 3개 시나리오 카테고리 탭(`01`·`02`·`03` + `이전/다음`)으로 한 번에 1개 흐름을 가로 균등 배치(2·3·4열 반응형)로 한눈에 확인합니다.
+2. **모바일 ↔ 데스크톱 원클릭 아이콘 토글:** 상단 기기 아이콘(`모바일` ↔ `데스크톱`)을 누르면 29종 썸네일·모달 미리보기와 역할 배너 좌상단 내비게이션 배지(`하단 탭` ↔ `좌측 사이드바`)가 즉시 전환되고 `mockup.html`과 양방향 동기화됩니다.
+3. **확대 모달 & 클릭 원본 라이트박스:** 그래프 노드를 클릭하면 호출한 시나리오의 특이사항이 최상단(`★ 현재 시나리오 특이사항`)에 하이라이팅되고, 대형 미리보기 이미지(클릭 시 전체화면 원본 라이트박스)와 현재 역할이 유지되는 **`목업 페이지 바로가기`** 버튼을 제공합니다.
+4. **목업 페이지 내부 전환 & RBAC 가드 (`mockup.html`, `shell.js`):** 목업 상단 `[모바일 | 데스크톱]` 토글과 내부 `[역할·시나리오]` 시트로 모든 흐름을 실체험할 수 있으며, 권한 초과 경로 접근 시 실제 M1 RBAC 가드 안내가 동작합니다.
 5. **Stitch Canvas & 디자인 시스템 동기화:** 디자인 시스템 기준 문서([`DESIGN.md`](../DESIGN.md)) 및 업로드 매니페스트([`.stitch/manifest.json`](../.stitch/manifest.json))와 동기화되어 관리됩니다.

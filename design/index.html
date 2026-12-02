@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#151715">
 <meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23151715%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%23f7ba55%27/%3E%3C/svg%3E">
 <title>벌컥 (Bulkuk) · M1 와이어프레임</title>
 <link rel="stylesheet" href="shared/tokens.css">
 <style>
@@ -247,12 +248,12 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
   transform: translateY(-1px);
 }
 body.is-desktop .graph-grid {
-  grid-auto-columns: 224px;
-  column-gap: 106px;
+  grid-auto-columns: clamp(192px, 15.2vw, 224px);
+  column-gap: 118px;
   row-gap: 30px;
 }
-body.is-desktop .graph-grid[data-cols="3"] { max-width: 1240px; grid-auto-columns: 256px; }
-body.is-desktop .graph-grid[data-cols="2"] { max-width: 880px; grid-auto-columns: 272px; }
+body.is-desktop .graph-grid[data-cols="3"] { max-width: 1240px; grid-auto-columns: clamp(220px, 18vw, 256px); }
+body.is-desktop .graph-grid[data-cols="2"] { max-width: 880px; grid-auto-columns: clamp(240px, 20vw, 272px); }
 body.is-desktop .wf-node { width: 100%; padding: 6px; }
 body.is-desktop .node-thumb { aspect-ratio: 1280 / 740; }
 body.is-desktop dialog.page-modal { width: min(1420px, 96vw); }
@@ -778,7 +779,7 @@ const PAGES = {
       },
       {
         id: "payroll-hourly", label: "크루 시급제 (HOURLY) · 실시간 예상 급여 & 불변 스냅샷", kind: "core",
-        img: "captures/20_payroll_monthly_manager.png", target: "pages/payroll.html?role=crew",
+        img: "captures/20b_payroll_hourly_crew.png", target: "pages/payroll.html?role=crew",
         trigger: "이서윤 크루(시급제) 실시간 예상 급여 및 확정 스냅샷 조회",
         why: "CLOSED 마감 확정 근무 + 잔여 예정 근무 합산 예상액과 적용 시급·보정 건수를 투명하게 제공",
         guard: "확정 완료 월은 payroll_snapshots 불변 스냅샷으로 고정 · RLS 본인 행 격리"
@@ -800,7 +801,7 @@ const PAGES = {
       },
       {
         id: "admin-staff-gps", label: "직원 월급/시급 전환 · 초대 재발급 · OWNER 자폭 차단 · GPS 30~50m", kind: "core",
-        img: "captures/21_admin_payroll_adjust.png", target: "pages/admin.html?role=owner&tab=staff",
+        img: "captures/21b_admin_staff.png", target: "pages/admin.html?role=owner&tab=staff",
         trigger: "매장 관리 → 직원·초대 코드 또는 매장 GPS 설정 탭 진입",
         why: "사장 본인 실수 퇴사 차단, 초대 코드 재발급 시 구 코드 만료, 송리단길 30~50m 정밀 반경 설정",
         guard: "OWNER 본인 비활성화 차단 · PII(연락처/계좌) 별도 테이블 격리 및 디스코드 미전송"
@@ -903,7 +904,7 @@ const ROLE_SCENARIOS = {
         { from: "o-unres", to: "o-step2", label: "보정 해소 → 다음", type: "normal" },
         { from: "o-step2", to: "o-closed", label: "마감 완료", type: "normal" },
         { from: "o-end", to: "o-locked", label: "급여 확정 완료 월", type: "edge" },
-        { from: "o-end", to: "o-shifts", label: "주간 근무 · 월말 정산", type: "normal" },
+        { from: "o-end", to: "o-shifts", label: "근무표 · 정산", type: "normal" },
         { from: "o-shifts", to: "o-admin", label: "LEFT JOIN · ±조정", type: "normal" }
       ],
       groups: [
@@ -971,12 +972,12 @@ const ROLE_SCENARIOS = {
         { gid: "m-closed", pageId: "operations", noteId: "ops-closed", subtitle: "익일 01:15 단일 귀속", tag: "종결", col: 4, row: "1 / 3" }
       ],
       edges: [
-        { from: "m-end", to: "m-solo", label: "단독 마감 (GPS 통과)", type: "normal" },
+        { from: "m-end", to: "m-solo", label: "단독 마감 (GPS)", type: "normal" },
         { from: "m-end", to: "m-unres", label: "미해결 근태 존재", type: "edge" },
         { from: "m-end", to: "m-locked", label: "급여 확정 완료 월", type: "edge" },
         { from: "m-solo", to: "m-step2", label: "다음 단계", type: "normal" },
         { from: "m-unres", to: "m-step2", label: "보정 해소 → 다음", type: "normal" },
-        { from: "m-step2", to: "m-closed", label: "일일 마감 + 퇴근 완료", type: "normal" }
+        { from: "m-step2", to: "m-closed", label: "마감 + 동시 퇴근", type: "normal" }
       ],
       groups: [
         { label: "종속 위저드 (useState: STEP 1 완료 후 STEP 2)", gids: ["m-solo", "m-unres", "m-locked", "m-step2"], isBranch: false }
@@ -1104,6 +1105,15 @@ const deviceToggleBtn = document.getElementById("device-toggle");
 const topMockupBtn = document.getElementById("top-mockup-btn");
 const modal = document.getElementById("page-modal");
 
+function imgForNote(note) {
+  let baseImg = note.img;
+  if (note.id === "home-open") {
+    if (activeRole === "owner") baseImg = "captures/04b_home_owner_open.png";
+    else if (activeRole === "crew") baseImg = "captures/04c_home_crew_open.png";
+  }
+  return imgForDevice(baseImg);
+}
+
 function imgForDevice(mobileImg) {
   if (deviceMode === "desktop") {
     return mobileImg.replace(/^captures\//, "captures-desktop/").replace(/\.png$/, ".webp");
@@ -1122,8 +1132,41 @@ function updateDeviceButton() {
   deviceToggleBtn.setAttribute("aria-label", label);
 }
 
+function targetForActiveRole(target) {
+  const [path, qsStr = ""] = String(target || "").split("?");
+  if (path === "pages/auth.html" || path === "pages/auth-inactive.html" || path === "pages/admin.html") {
+    return target;
+  }
+  const sp = new URLSearchParams(qsStr);
+  if (path === "pages/operations-close.html" && activeRole === "owner" && sp.get("state") === "manager-solo-close") {
+    sp.set("role", "owner");
+    sp.set("state", "open");
+    sp.delete("modal");
+    return path + "?" + sp.toString();
+  }
+  if (path === "pages/support-detail.html" && activeRole === "manager") {
+    sp.set("id", "inq-2");
+    sp.set("role", "manager");
+    return path + "?" + sp.toString();
+  }
+  if (path === "pages/payroll.html" && activeRole === "owner") {
+    return target;
+  }
+  if (sp.has("role") || [
+    "pages/home.html", "pages/operations.html", "pages/operations-close.html",
+    "pages/shifts.html", "pages/store-recipes.html", "pages/store-recipe-detail.html",
+    "pages/store-manuals.html", "pages/store-supplies.html", "pages/support.html",
+    "pages/support-detail.html"
+  ].includes(path)) {
+    sp.set("role", activeRole);
+    return path + "?" + sp.toString();
+  }
+  return target;
+}
+
 function mockupHref(target) {
-  return "mockup.html?target=" + encodeURIComponent(target) +
+  const resolved = targetForActiveRole(target);
+  return "mockup.html?target=" + encodeURIComponent(resolved) +
     "&from=" + encodeURIComponent(activeRole) +
     "&sc=" + encodeURIComponent(activeScenarioId) +
     "&view=" + encodeURIComponent(deviceMode);
@@ -1136,7 +1179,7 @@ function renderGraphNode(item, scenarioTitle) {
   const gridStyle = "grid-column:" + item.col + ";grid-row:" + item.row + ";";
   return '<button type="button" class="wf-node ' + (item.isEdge ? "is-edge" : "") + '" style="' + gridStyle + '" data-gid="' + item.gid + '" data-open-page="' + item.pageId + '" data-note-id="' + note.id + '" data-scenario="' + scenarioTitle + '">' +
     '<div class="node-top"><span class="node-code">' + page.code + '</span><span class="node-tag ' + tagCls + '">' + item.tag + '</span></div>' +
-    '<div class="node-thumb"><img src="' + imgForDevice(note.img) + '" alt="' + page.title + '" loading="lazy"></div>' +
+    '<div class="node-thumb"><img src="' + imgForNote(note) + '" alt="' + page.title + '" loading="lazy"></div>' +
     '<div class="node-body"><strong>' + page.title + '</strong><small>' + item.subtitle + '</small></div>' +
     '</button>';
 }
@@ -1356,7 +1399,7 @@ function renderModal() {
     spPill.style.display = "none";
   }
 
-  document.getElementById("pm-img").src = imgForDevice(selectedNote.img);
+  document.getElementById("pm-img").src = imgForNote(selectedNote);
   document.getElementById("pm-img").alt = page.title + " - " + selectedNote.label;
   document.getElementById("pm-go-mockup").href = mockupHref(selectedNote.target);
   document.getElementById("pm-cap").textContent = "선택된 상태: " + selectedNote.label + " (" + (deviceMode === "desktop" ? "데스크톱" : "모바일") + ") · 목업 페이지에서 전환 가능";

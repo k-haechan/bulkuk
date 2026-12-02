@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#151715">
 <meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23151715%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%23f7ba55%27/%3E%3C/svg%3E">
 <title>벌컥 · 일일 마감 (/operations/close)</title>
 <link rel="stylesheet" href="../shared/tokens.css">
 <link rel="stylesheet" href="../shared/base.css">
@@ -48,8 +49,11 @@ function fixSheet(ctx, id) {
     '<label class="checkline"><input name="overnight" type="checkbox" ' + ((r.cout ?? r.end) >= 1440 ? 'checked' : '') + '> 자정 경과 (익일 새벽 퇴근)</label>' +
     '<label class="field">보정 사유 (감사 로그 기록)</label>' +
     '<div class="chips">' + ["퇴근 체크 미완료", "실내 GPS 오차", "조기 퇴근", "직접 입력"].map((v, i) =>
-      '<label><input type="radio" name="why" value="' + v + '" ' + (i === 0 ? 'checked' : '') + '><span>' + v + '</span></label>'
+      '<label><input type="radio" name="why" value="' + v + '" data-change="fix-why" ' + (i === 0 ? 'checked' : '') + '><span>' + v + '</span></label>'
     ).join("") + '</div>' +
+    '<div id="fix-custom-wrap" style="display:none;margin-top:8px">' +
+    inputText("직접 입력 사유", "customWhy", 'maxlength="120" placeholder="보정 사유를 구체적으로 입력해 주세요."') +
+    '</div>' +
     '<button class="btn amber wide" type="submit">보정 저장 (ADJUSTED)</button></form>');
 }
 
@@ -118,7 +122,7 @@ BKShell.mount({
       ? '<div class="warning" style="background:rgba(217,154,43,.09);border-color:rgba(217,154,43,.34);color:var(--ink);margin-bottom:14px">' +
         ic("gps", 20) +
         '<div style="flex:1"><strong>매니저 본인 단독 마감 · 동시 퇴근 지원 (close_store RPC)</strong>' +
-        '<p style="color:var(--ink-2)">본인이 퇴근하지 않은 상태라도 강제 보정(ADJUSTED) 대신 마감 완료와 동시에 정상(NORMAL) 퇴근 체크를 원자적으로 기록할 수 있습니다.</p>' +
+        '<p style="color:var(--muted)">본인이 퇴근하지 않은 상태라도 강제 보정(ADJUSTED) 대신 마감 완료와 동시에 정상(NORMAL) 퇴근 체크를 원자적으로 기록할 수 있습니다.</p>' +
         '<label class="checkline" style="margin-top:8px"><input type="checkbox" data-change="selfClose" ' + (selfCloseClockOut ? "checked" : "") + '> 마감 완료 시 내 퇴근 동시 체크 (GPS ' + ctx.st.config.radius + 'm 검증 · NORMAL)</label>' +
         (selfCloseClockOut
           ? '<div class="locbox ' + (selfGeo && !selfGeo.ok ? "bad" : "") + '" style="margin-top:10px">' + ic("gps", 18) +
@@ -242,6 +246,17 @@ BKShell.mount({
       checked = true;
       if (new URLSearchParams(location.search).get("step") === "2") step = 2;
       ctx.render();
+    } else if (new URLSearchParams(location.search).get("step") === "2") {
+      rows.forEach(r => {
+        if (!r.absent) {
+          if (r.cin == null) r.cin = r.start;
+          if (r.cout == null) r.cout = r.end;
+          r.flag = false;
+        }
+      });
+      checked = true;
+      step = 2;
+      ctx.render();
     }
   },
   onAction(act, id, _extra, ctx) {
@@ -309,6 +324,15 @@ BKShell.mount({
     if (t.dataset.change === "checked") { checked = t.checked; ctx.render(); }
     else if (t.dataset.change === "noNote") { noNote = t.checked; ctx.render(); }
     else if (t.dataset.change === "selfClose") { selfCloseClockOut = t.checked; checked = false; ctx.render(); }
+    else if (t.dataset.change === "fix-why") {
+      const wrap = document.getElementById("fix-custom-wrap");
+      if (wrap) {
+        const isCustom = t.value === "직접 입력";
+        wrap.style.display = isCustom ? "block" : "none";
+        const inp = wrap.querySelector('input[name="customWhy"]');
+        if (inp) { inp.required = isCustom; if (isCustom) inp.focus(); }
+      }
+    }
     else if (t.dataset.change?.startsWith("close-check:")) {
       const mid = t.dataset.change.slice("close-check:".length);
       closeChecks[mid] = t.checked;
@@ -331,7 +355,10 @@ BKShell.mount({
       const sM = BK.mins(fd.get("cin"));
       const eM = BK.mins(fd.get("cout")) + (fd.has("overnight") ? 1440 : 0);
       if (eM <= sM) return ctx.notify("퇴근 시각이 출근 시각보다 늦어야 해요.");
-      r.fixes.push({ by: ctx.me().id, why: fd.get("why"), at: new Date().toISOString() });
+      const rawWhy = String(fd.get("why") || "");
+      const customWhy = String(fd.get("customWhy") || "").trim();
+      const finalWhy = rawWhy === "직접 입력" ? (customWhy || "직접 입력") : rawWhy;
+      r.fixes.push({ by: ctx.me().id, why: finalWhy, at: new Date().toISOString() });
       r.cin = sM;
       r.cout = eM;
       r.flag = false;

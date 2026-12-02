@@ -53,10 +53,10 @@ supabase --workdir backend db push                         # 미적용 마이그
 - 디스코드 알림 발송은 반드시 서버 전용 내부 모듈(`frontend/src/lib/discord/notify.ts`의 `notifyDiscord`)을 경유하며, 공개 HTTP 엔드포인트로 노출하지 않고 DB 커밋 완료 후 Next.js `after()`(Cloudflare `ctx.waitUntil`)로 **비동기(Non-Blocking / Best-Effort)** 호출합니다.
 
 ### UI/UX 규칙
-- **다크 모드 퍼스트:** 어두운 타치노미 매장 환경을 고려해 아래 기본 팔레트를 유지합니다.
-  - Background: `#0F1115`
-  - Card / Surface: `#1A1D24`
-  - Primary Accent (맥주 앰버): `#F59E0B`
+- **다크 모드 퍼스트:** 송리단길 타치노미 매장 환경을 고려해 [`DESIGN.md`](DESIGN.md) 단일 원본 팔레트를 유지합니다.
+  - Background: `#151715`
+  - Card / Surface: `#20221F`
+  - Primary Accent (맥주 앰버): `#F7BA55`
 - 모바일 세로 화면(PWA)을 우선 설계하고, 바쁜 오픈·마감 동선에서 탭 횟수와 입력 부담을 최소화합니다.
 - 역할(`OWNER` / `MANAGER` / `CREW`)에 따라 노출 가능한 화면과 액션을 엄격히 분기하며, UI 분기 외에 DB RLS로 2차 강제합니다.
 - **도메인 표준 용어(Ubiquitous Language):** UI 문구·문서·디스코드 채널·봇 프롬프트에서는 한국 매장 현장에 자연스러운 표준 표현을 일관되게 사용합니다.

@@ -305,8 +305,21 @@ window.BK = (() => {
     st.scenario = opState;
     if (opState === "before-open") {
       delete st.records[st.day];
+      st.shifts.filter(r => r.day === st.day).forEach(r => {
+        r.cin = null;
+        r.cout = null;
+        r.flag = false;
+        r.absent = false;
+      });
     } else if (opState === "open") {
-      st.records[st.day] = { day: st.day, openBy: "d", opened: 990, closed: null, ack: true };
+      st.records[st.day] = {
+        day: st.day,
+        openBy: "d",
+        opened: 990,
+        closed: null,
+        openChecklist: st.manuals.filter(m => m.phase === "OPEN").map(m => ({ manual_id: m.id, title: m.title, is_required: m.required, checked: true })),
+        ack: true
+      };
     } else if (opState === "closed") {
       st.records[st.day] = {
         day: st.day,
@@ -322,7 +335,14 @@ window.BK = (() => {
     } else if (opState === "manager-solo-close") {
       // 매니저 본인이 아직 퇴근하지 않은 상태로 단독 일일 마감에 진입하는 실전 시나리오
       st.active = "d";
-      st.records[st.day] = { day: st.day, openBy: "d", opened: 990, closed: null, ack: true };
+      st.records[st.day] = {
+        day: st.day,
+        openBy: "d",
+        opened: 990,
+        closed: null,
+        openChecklist: st.manuals.filter(m => m.phase === "OPEN").map(m => ({ manual_id: m.id, title: m.title, is_required: m.required, checked: true })),
+        ack: true
+      };
       const rows = shifts(st, st.day);
       for (const r of rows) {
         if (r.emp === "d") { r.cin = r.start; r.cout = null; r.flag = false; r.absent = false; }

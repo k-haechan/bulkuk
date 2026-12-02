@@ -263,9 +263,15 @@
 
 <table>
   <tr>
-    <td align="center" valign="top">
+    <td align="center" width="50%" valign="top">
       <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fpayroll.html%3Frole%3Dmanager"><img src="../../../design/captures/20_payroll_monthly_manager.png" width="190" alt="월급제 매니저 급여" /></a><br/>
-      <b>월급제 · 시급제 급여 명세</b> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fpayroll.html%3Frole%3Dmanager">▶ 매니저(월급제) 목업 ↗</a> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fpayroll.html%3Frole%3Dcrew">▶ 크루(시급제) 목업 ↗</a>
+      <b>매니저 · 고정 월급제 (<code>MONTHLY</code>)</b><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fpayroll.html%3Frole%3Dmanager">▶ 매니저(월급제) 목업 ↗</a>
+    </td>
+    <td align="center" width="50%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fpayroll.html%3Frole%3Dcrew"><img src="../../../design/captures/20b_payroll_hourly_crew.png" width="190" alt="시급제 크루 급여" /></a><br/>
+      <b>크루 · 시급제 실시간 예상 (<code>HOURLY</code>)</b><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fpayroll.html%3Frole%3Dcrew">▶ 크루(시급제) 목업 ↗</a>
     </td>
   </tr>
 </table>
@@ -290,9 +296,15 @@
 
 <table>
   <tr>
-    <td align="center" valign="top">
+    <td align="center" width="50%" valign="top">
       <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dpay%26modal%3Dadjust"><img src="../../../design/captures/21_admin_payroll_adjust.png" width="190" alt="사장 월말 급여 조정" /></a><br/>
-      <b>월말 급여 조정 시트 (<code>M1-B11</code>)</b> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dpay%26modal%3Dadjust">▶ 조정 시트 목업 ↗</a> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dstaff">▶ 직원·초대 목업 ↗</a> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dsettings">▶ GPS 설정 목업 ↗</a>
+      <b>월말 급여 조정 시트 (<code>M1-B11</code>)</b><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dpay%26modal%3Dadjust">▶ 조정 시트 목업 ↗</a> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dsettings">▶ GPS 설정 목업 ↗</a>
+    </td>
+    <td align="center" width="50%" valign="top">
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dstaff"><img src="../../../design/captures/21b_admin_staff.png" width="190" alt="사장 직원 및 초대 코드 관리" /></a><br/>
+      <b>직원 · 초대 코드 관리 (<code>M1-B07</code>)</b><br/>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dstaff">▶ 직원·초대 목업 ↗</a>
     </td>
   </tr>
 </table>
