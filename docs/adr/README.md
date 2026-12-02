@@ -23,4 +23,5 @@
 | [ADR-0005](0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md) | 디스코드 2계층(Layer 1 무서버 / Layer 2 M1.5 상주 봇) 및 경량 CQRS 읽기 격리 | Accepted | 2026-12-01 | [`bots/README.md`](../bots/README.md) · [`context.md`](../context.md) |
 | [ADR-0006](0006-클라이언트-직통-storage-업로드-및-고유-uuid-경로.md) | 클라이언트 리사이즈·Storage 직통 업로드 및 고유 파일 UUID 경로 규칙 | Accepted | 2026-12-01 | [`m1/trd.md`](../milestones/m1/trd.md) |
 | [ADR-0007](0007-모바일-5탭-상한-및-매장-허브-통합-ia.md) | 모바일 하단 5탭 상한 유지 및 `[매장]` 허브 통합 IA | Accepted | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) |
-| [ADR-0008](0008-시급제-월급제-혼합-정산-및-불변-급여-스냅샷.md) | 시급제(`HOURLY`)·월급제(`MONTHLY`) 혼합 정산 및 불변 급여 스냅샷 | Accepted | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
+| [ADR-0008](0008-시급제-월급제-혼합-정산-및-불변-급여-스냅샷.md) | 시급제(`HOURLY`)·월급제(`MONTHLY`) 혼합 정산 및 불변 급여 스냅샷 | Accepted *(수당 범위 [ADR-0009](0009-주휴-야간수당-자동-계산-제외-및-단순-시급제-정산.md) 정교화)* | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
+| [ADR-0009](0009-주휴-야간수당-자동-계산-제외-및-단순-시급제-정산.md) | 주휴·야간수당 자동 계산 제외 및 단순 시급제 정산 | Accepted | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) · [`m1/trd.md`](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |

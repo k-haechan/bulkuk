@@ -3,7 +3,7 @@
 * **마일스톤:** M1 (Milestone 1)
 * **연관 문서:** [M1 BRD](brd.md) · [M1 PRD](prd.md) · [M1 화면 정의서](screen-spec.md) · [`context.md`](../../context.md) · [`ADR 인덱스`](../../adr/README.md)
 
-> 공통 시스템 아키텍처, 기술 스택, 2단계 환경 분리(`dev`/`prod`), 시크릿 격리 및 소유권 이관 절차는 [`context.md`](../../context.md)를, 각 설계 결정의 배경·기각 대안·트레이드오프는 [`docs/adr/`](../../adr/README.md)([ADR-0001](../../adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md)~[ADR-0008](../../adr/0008-시급제-월급제-혼합-정산-및-불변-급여-스냅샷.md))을 따른다. 이 문서는 **M1 구현에 필요한 상세 DB 스키마, RLS 정책, Next.js 서버 인터페이스(Route Handlers · Server Actions · 내부 모듈), PWA 설정, 배치 및 NFR**을 정의한다. (Layer 2 상주 AI 봇용 `/api/bot-query` 및 정규화 `v_bot_*` Read Views는 M1.5 Bot Add-on 단계로 분리하여 [`docs/bots/README.md`](../../bots/README.md)에 정의한다.)
+> 공통 시스템 아키텍처, 기술 스택, 2단계 환경 분리(`dev`/`prod`), 시크릿 격리 및 소유권 이관 절차는 [`context.md`](../../context.md)를, 각 설계 결정의 배경·기각 대안·트레이드오프는 [`docs/adr/`](../../adr/README.md)([ADR-0001](../../adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md)~[ADR-0009](../../adr/0009-주휴-야간수당-자동-계산-제외-및-단순-시급제-정산.md))을 따른다. 이 문서는 **M1 구현에 필요한 상세 DB 스키마, RLS 정책, Next.js 서버 인터페이스(Route Handlers · Server Actions · 내부 모듈), PWA 설정, 배치 및 NFR**을 정의한다. (Layer 2 상주 AI 봇용 `/api/bot-query` 및 정규화 `v_bot_*` Read Views는 M1.5 Bot Add-on 단계로 분리하여 [`docs/bots/README.md`](../../bots/README.md)에 정의한다.)
 
 ---
 
@@ -58,20 +58,19 @@
 | `profile_id` | `uuid` | PK, NOT NULL | 대상 프로필 ID |
 | `store_id` | `uuid` | NOT NULL | 소속 매장 (`(profile_id, store_id)` 복합 FK → `profiles(id, store_id) ON DELETE CASCADE`) |
 | `pay_type` | `pay_type` | NOT NULL, DEFAULT `'HOURLY'` | 급여 형태 (`'HOURLY'` 시급제 / `'MONTHLY'` 월급제) |
-| `hourly_wage` | `integer` | NOT NULL, DEFAULT `0`, CHECK (`hourly_wage >= 0`) | 시급 (원, `HOURLY` 시 사용) |
+| `hourly_wage` | `integer` | NOT NULL, DEFAULT `0`, CHECK (`hourly_wage >= 0`) | 시급 (원, `HOURLY` 시 사용 — 주휴 포함 단가 운영) |
 | `monthly_salary` | `integer` | NOT NULL, DEFAULT `0`, CHECK (`monthly_salary >= 0`) | 고정 월급 (원, `MONTHLY` 시 사용) |
-| `pay_rules` | `jsonb` | NOT NULL, DEFAULT `'{"break_policy":"STATUTORY","night_allowance_enabled":false,"weekly_holiday_pay_enabled":true,"rounding_unit":10}'::jsonb` | 시급제 급여 규칙 (`MONTHLY` 시 미적용, 아래 JSON 계약 준수) |
+| `pay_rules` | `jsonb` | NOT NULL, DEFAULT `'{"break_policy":"STATUTORY","rounding_unit":10}'::jsonb` | 시급제 급여 규칙 (`MONTHLY` 시 미적용, 아래 JSON 계약 준수) |
 | `phone` | `text` | NULLABLE | 연락처 (PII — 디스코드·집계 View 제외 대상) |
 | `bank_account` | `text` | NULLABLE | 급여 계좌번호 (PII — 디스코드·집계 View 제외 대상) |
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
 
-* **`pay_rules` JSON 계약 (`HOURLY` 시급제 전용, 5인 미만 소규모 매장 현실 반영):**
+* **`pay_rules` JSON 계약 (`HOURLY` 시급제 전용 — [ADR-0009](../../adr/0009-주휴-야간수당-자동-계산-제외-및-단순-시급제-정산.md)):**
   ```ts
   export interface EmployeePayRules {
-    break_policy: "STATUTORY" | "NONE";       // STATUTORY: 4시간 이상 30분 / 8시간 이상 60분 공제
-    night_allowance_enabled: boolean;          // 기본 false (상시 5인 미만 사업장 선택 옵션, 활성 시 22:00~06:00 KST 0.5배 가산)
-    weekly_holiday_pay_enabled: boolean;       // 기본 true (주 15시간 이상 개근 시 월~일 주차 종료일 기준 귀속)
-    rounding_unit: 1 | 10;                     // 기본 10 (원 단위 절사 기준)
+    break_policy: "STATUTORY" | "NONE"; // STATUTORY: 4시간 이상 30분 / 8시간 이상 60분 공제
+    rounding_unit: 1 | 10;              // 기본 10 (원 단위 절사 기준)
+    // 주휴·야간수당 자동 계산은 M1 제외 (상시 5인 미만 + 주휴 시급 포함 운영; 추후 필요 시 jsonb 확장)
   }
   ```
 
@@ -171,10 +170,10 @@
 | `hourly_wage_snapshot` | `integer` | NOT NULL, DEFAULT `0` | 확정 시점 시급 (`HOURLY` 시 사용) |
 | `monthly_salary_snapshot` | `integer` | NOT NULL, DEFAULT `0` | 확정 시점 월급 (`MONTHLY` 시 사용) |
 | `base_pay` | `integer` | NOT NULL | 기본급 (`HOURLY`: 근무시간×시급 / `MONTHLY`: 고정 월급) |
-| `allowances_json` | `jsonb` | NOT NULL, DEFAULT `'{}'::jsonb` | 시급제 야간·주휴수당 및 휴게 공제 상세 |
+| `allowances_json` | `jsonb` | NOT NULL, DEFAULT `'{}'::jsonb` | 휴게 공제 상세 기록 (주휴·야간수당은 M1 제외, 추후 확장 호환용 — [ADR-0009](../../adr/0009-주휴-야간수당-자동-계산-제외-및-단순-시급제-정산.md)) |
 | `adjustment_amount` | `integer` | NOT NULL, DEFAULT `0` | 월말 확정 시 사장 선택 조정 금액 (양수 보너스 / 음수 결근·공제 차감) |
 | `adjustment_note` | `text` | NULLABLE | 선택 조정 금액 사유 메모 |
-| `total_pay` | `integer` | NOT NULL, CHECK (`total_pay >= 0`) | 총 지급액 (`base_pay + allowances + adjustment_amount`, 하한 0원) |
+| `total_pay` | `integer` | NOT NULL, CHECK (`total_pay >= 0`) | 총 지급액 (`GREATEST(0, base_pay + adjustment_amount)`) |
 | `adjusted_count` | `integer` | NOT NULL, DEFAULT `0` | 해당 월 근태 보정 건수 |
 | `confirmed_by` | `uuid` | FK → `profiles(id)`, NOT NULL | 확정자 (`OWNER`) |
 | `confirmed_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 확정 시각 |
@@ -364,9 +363,9 @@
 | `updateStoreSettings` | `OWNER` | 소속 `stores` 좌표(`latitude`/`longitude`) 및 `allowed_radius_m`(30~50m 범위 검증) 갱신 | *(없음)* |
 | `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 담당 `CREW` | 미출근 `OWNER`인 경우 `lib/gps/verify.ts`로 서버 GPS 반경 직접 검증(단일 왕복) → `open_store` RPC: 전일 미마감 차단 + 오픈 필수 매뉴얼(`phase = 'OPEN' AND is_required = true`) 체크 완료 서버 2차 검증 → `daily_operations` 생성(`OPENED`, `opened_at`, `prev_handover_confirmed_at`, `open_checklist_snapshot`) → 동일 `business_date`의 미연결 `attendance_logs.operation_id` 자동 backfill | `STORE_OPENED` (`#오픈-마감`) |
 | `adjustAttendance` | `OWNER`, `MANAGER` | 대상 `business_date` 연월의 `payroll_snapshots` 기확정 여부 검증(확정 시 `409 PAYROLL_LOCKED` 차단) → `attendance_logs` 보정(`status = 'ADJUSTED'`, `adjusted_by`, `adjusted_at = now()`, `adjustment_reason`) | `ATTENDANCE_ADJUSTED` (`#출퇴근-근무표`) |
-| `markShiftAbsent` | `OWNER`, `MANAGER` | 당일 미출근 근무 예정자 `shifts.is_absent = true`, `absent_note` 기록 (급여 미반영, 마감 데드락 방지) | *(없음)* |
+| `markShiftAbsent` | `OWNER`, `MANAGER` | 대상 `business_date` 연월의 `payroll_snapshots` 기확정 여부 검증(확정 시 `409 PAYROLL_LOCKED` 차단) → 당일 미출근 근무 예정자 `shifts.is_absent = true`, `absent_note` 기록 (급여 미반영, 마감 데드락 방지) | *(없음)* |
 | `closeStore` | `OWNER`, `MANAGER` | `MANAGER` 본인 미퇴근 & 동시 퇴근 옵션 선택 시 `lib/gps/verify.ts` 검증 후 → `close_store` RPC(단일 원자 트랜잭션): 본인 `attendance_logs.clock_out_at = now()`(`NORMAL`) 동시 기록 + 타 근무자 퇴근 미체크 0건 & 미해소 근무 예정자(`OWNER`·`is_absent` 제외) 0건 & 마감 필수 매뉴얼(`phase = 'CLOSE' AND is_required = true`) 체크 완료 서버 2차 검증 → `daily_operations` `attendance_confirmed_at`·`close_checklist_snapshot`·`closing_handover_memo`·`closed_by`·`closed_at = now()` 저장 및 `CLOSED` 종결 (미처리 `supply_requests` 건수 요약 집계 포함) | `STORE_CLOSED` (`#오픈-마감`) *(동시 퇴근 시 `CLOCK_OUT` `#출퇴근-근무표` 병행)* |
-| `createShift` / `updateShift` / `deleteShift` | `OWNER`, `MANAGER` | 소속 `store_id`의 재직자 대상 `shifts` 등록·수정·삭제 (`scheduled_start_at < scheduled_end_at`, 이미 `CLOSED`된 영업일 수정 차단) | *(없음)* |
+| `createShift` / `updateShift` / `deleteShift` | `OWNER`, `MANAGER` | 소속 `store_id`의 재직자 대상 `shifts` 등록·수정·삭제 (`scheduled_start_at < scheduled_end_at`, 이미 `CLOSED`된 영업일 변경 차단, 이미 출근 기록(`attendance_logs`)이 존재하는 일정 삭제 차단) | *(없음)* |
 | `requestShiftChange` | 본인 `CREW` / `MANAGER` | `request_shift_change` RPC(`SECURITY DEFINER`): 본인 소유·미래/미마감 영업일·`request_status !== 'PENDING'`·자기 자신 대타 금지·동일 매장 재직자(`is_active = true`, `OWNER` 제외) 대타 검증·`requested_start_at < requested_end_at` 검증 후 허용 컬럼만 제한 수정 | `SHIFT_REQUESTED` (`#출퇴근-근무표`) |
 | `reviewShift` | `OWNER`, `MANAGER` | `review_shift` RPC: `request_status`(`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 + `APPROVED` 시 대타(`original_profile_id` 보존 후 `profile_id` 갱신) 및 변경 시각(`scheduled_start_at`/`scheduled_end_at`) 원자 반영 | `SHIFT_REVIEWED` (`#출퇴근-근무표`) |
 | `confirmPayroll` | `OWNER` | `confirm_payroll` RPC: `daily_operations.business_date` 기준 해당 `year_month` `CLOSED` 확정 근태 + `employee_pay_profiles`(`HOURLY`/`MONTHLY`) + 선택 `adjustment_amount`/`adjustment_note` 기준 불변 `payroll_snapshots` 일괄 INSERT (`confirmed_at = now()`) | *(급여 PII 보호 — 디스코드 미발송)* |

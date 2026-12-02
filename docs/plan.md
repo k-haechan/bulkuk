@@ -61,7 +61,7 @@
 ### Phase 5. 근무표·대타 결재 & 맞춤형 급여 정산 (`M1-F5`, `M1-F6`)
 - [ ] 근무표 캘린더/리스트 조회·관리(`createShift`/`updateShift`/`deleteShift`, `is_open_shift` 오픈 담당 표시) 및 크루 대타·근무 시간 변경 요청(`requestShiftChange` Server Action + 자기 자신·퇴사자·과거/마감일 가드, `#출퇴근-근무표` `SHIFT_REQUESTED` 비동기 알림 연동)
 - [ ] 사장·매니저 원터치 대타·변경 결재(`reviewShift` Server Action + `review_shift` RPC로 대타 담당자·변경 시각 원자 반영, `#출퇴근-근무표` `SHIFT_REVIEWED` 비동기 알림 연동)
-- [ ] 마감 확정(`CLOSED`) 출퇴근 기록(`daily_operations.business_date` 월 귀속) + `employee_pay_profiles` 기반 실시간 예상 급여 계산기 구현 (시급제: 휴게·5인 미만 야간 선택·주휴·절사 / 월급제: 고정 월급 산출)
+- [ ] 마감 확정(`CLOSED`) 출퇴근 기록(`daily_operations.business_date` 월 귀속) + `employee_pay_profiles` 기반 실시간 예상 급여 계산기 구현 (시급제: 휴게 공제·원 단위 절사 / 월급제: 고정 월급 산출 — 주휴·야간수당 M1 제외, [ADR-0009](adr/0009-주휴-야간수당-자동-계산-제외-및-단순-시급제-정산.md))
 - [ ] 사장님 [이번 달 급여 확정] `confirmPayroll` Server Action(선택 조정 금액·메모 포함 불변 `payroll_snapshots` 생성 + 확정 월 근태 보정 잠금) 및 크루·매니저 확정 명세 조회 구현
 
 ### Phase 6. 매장 허브(`M1-F8`~`M1-F10`), 개발자 문의(`M1-F7`), 관리 탭(`/admin`), Keep-Alive & 현장 검증

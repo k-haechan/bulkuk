@@ -46,7 +46,8 @@
 - **Alert / Missing Terracotta (`#e9a78e` on `#46332f`)**: `퇴근 미체크`, `근태 확인 필요`, `미근무 처리`, `반려`, `BUG` 문의.
 - **Pending / Open Duty Gold (`#f0c47d` on `#473b25`)**: `오픈 담당`, `미출근 예정자`, `보정 완료`, `결재 대기`, `예상 급여`, `FEATURE` 문의.
 - **Review / Closed Violet (`#bab0df` on `#383542`)**: 결재 대기 메트릭 아이콘, `마감 완료`, `급여 확정`, `URGENT`(긴급 장애) 문의.
-- **Neutral Ash (`#c0c3b7` on `#33362f`)**: `출근 예정`, `퇴근 완료`, `일반 근무`, `HOWTO` 문의.
+- **Monthly Salary / Info Ice Blue (`#b7d2e0` on `#273742`)**: `--blue` 고정 월급제(`MONTHLY`) 배지 및 안내 강조.
+- **Neutral Ash (`#c0c3b7` on `#33362f`)**: `출근 예정`, `퇴근 완료`, `일반 근무`, `시급제 · HOURLY`, `HOWTO` 문의.
 - **Staff Avatars (4 Warm Tones):** Ochre(`#514431`/`#e8cea0`), Sage(`#3a4837`/`#c7d7b9`), Slate Blue(`#36454c`/`#c4d3dd`), Plum(`#493b4a`/`#d8c4dc`).
 
 ---

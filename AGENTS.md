@@ -47,7 +47,7 @@ supabase --workdir backend db push                         # 미적용 마이그
 - 모든 서버 비즈니스 로직·외부 API 호출(GPS 검증, 디스코드 발송, 봇 조회 API, M4 AI/구글 시트 연동)은 **Next.js App Router 서버(Server Actions / `/api/*` Route Handlers)** 단일 런타임으로 통합하며, 별도 Deno Edge Function을 추가하지 않습니다.
 - 모든 시간 기록(출근·퇴근·오픈·마감·보정)은 클라이언트 시계가 아닌 **서버 타임스탬프(PostgreSQL `now()` / Next.js 서버 시각)**를 기준으로 저장합니다.
 - 자정을 넘긴 새벽 마감도 전날 오픈한 영업일(`daily_operations.business_date`) 1건에 귀속되도록 처리합니다. 날짜 문자열로 임의 분리하지 마세요.
-- GPS 거리 계산(Haversine)과 출퇴근 허용 반경(30~50m, 기본 40m) 검증은 반드시 Next.js 서버(`/api/attendance/verify-gps`)에서 수행합니다.
+- GPS 거리 계산(Haversine)과 허용 반경(30~50m, 기본 40m) 검증은 반드시 Next.js 서버(`/api/attendance/verify-gps` 및 공용 헬퍼 `lib/gps/verify.ts`)에서 수행합니다.
 - 직원 신원(`profiles`)과 민감 급여·연락처·계좌(`employee_pay_profiles`)는 별도 테이블로 분리 유지하며, `profiles`에 PII를 추가하지 않습니다.
 - RLS 헬퍼 함수(`current_profile_id()`, `current_store_id()`, `current_user_role()`)는 무한 재귀(`42P17`) 방지와 퇴사자 차단을 위해 반드시 `SECURITY DEFINER STABLE SET search_path = public` 및 `is_active = true` 조건으로 작성합니다.
 - 급여 확정 데이터(`payroll_snapshots`)는 생성 후 수정하지 않는 **불변 스냅샷**으로 취급합니다.
