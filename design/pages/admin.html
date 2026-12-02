@@ -34,7 +34,7 @@ function employeeSheet(ctx, id) {
       '<p class="hint">사장 본인 계정 비활성화(자폭)로 인한 매장 잠금 사고를 막기 위해 OWNER 계정의 퇴사 처리는 서버에서 영구 차단됩니다.</p>' +
       btn("퇴사 처리 불가 (사장 본인 보호)", "noop", "btn danger wide", "lock", true));
   }
-  const pr = p?.payRules || { breakPolicy: "STATUTORY", nightAllowance: false, weeklyHolidayPay: true, roundingUnit: 10 };
+  const pr = p?.payRules || { breakPolicy: "STATUTORY", roundingUnit: 10 };
   const payType = p?.payType || "HOURLY";
   const inv = Object.entries(ctx.st.invites).find(([, v]) => v.emp === id && !v.demo);
   ctx.show(p ? "직원 정보 · 급여 형태 · 초대 · 퇴사" : "신규 직원 사전 등록",
@@ -49,15 +49,14 @@ function employeeSheet(ctx, id) {
     '<p class="hint">월급제 직원은 출근 0건이어도 월말 급여 정산에 고정 월급으로 자동 포함(LEFT JOIN)됩니다.</p>' +
     '</div>' +
     '<div id="hourly-fields" style="display:' + (payType === "HOURLY" ? "block" : "none") + '">' +
-    inputText("기본 시급 (원)", "rate", 'type="number" min="0" max="1000000" value="' + (p?.rate || 12000) + '"') +
+    inputText("기본 시급 (원 · 주휴 포함)", "rate", 'type="number" min="0" max="1000000" value="' + (p?.rate || 12000) + '"') +
     '<div class="divider"></div>' +
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px"><strong style="font-size:14px">시급 급여 규칙 (pay_rules)</strong>' + pill("스냅샷 불변 보장", "violet") + '</div>' +
     '<div class="twocol">' +
     '<label class="field">휴게시간 공제<select name="breakPolicy"><option value="STATUTORY" ' + (pr.breakPolicy === "STATUTORY" ? "selected" : "") + '>법정 휴게 (4h/30분·8h/60분)</option><option value="NONE" ' + (pr.breakPolicy === "NONE" ? "selected" : "") + '>공제 없음</option></select></label>' +
     '<label class="field">원 단위 절사<select name="roundingUnit"><option value="10" ' + ((pr.roundingUnit || 10) === 10 ? "selected" : "") + '>10원 단위 절사</option><option value="1" ' + (pr.roundingUnit === 1 ? "selected" : "") + '>1원 단위</option></select></label>' +
     '</div>' +
-    '<label class="checkline"><input type="checkbox" name="weeklyHolidayPay" ' + (pr.weeklyHolidayPay ? "checked" : "") + '> 주휴수당 적용 (주 15시간 이상 개근)</label>' +
-    '<label class="checkline"><input type="checkbox" name="nightAllowance" ' + (pr.nightAllowance ? "checked" : "") + '> 야간수당 0.5배 가산 (22:00~06:00 · 5인 미만 선택)</label>' +
+    '<p class="hint">주휴수당은 시급에 포함해 정산하며, 5인 미만 매장 기준으로 야간수당 자동 계산은 제외합니다.</p>' +
     '</div>' +
     '<div class="divider"></div>' +
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><strong style="font-size:14px">연락처 · 계좌 (선택)</strong>' + pill("PII 격리 · 디스코드 미전송", "neutral") + '</div>' +
@@ -251,8 +250,6 @@ BKShell.mount({
       const payType = fd.get("payType") || "HOURLY";
       const payRules = {
         breakPolicy: fd.get("breakPolicy") || "STATUTORY",
-        nightAllowance: fd.has("nightAllowance"),
-        weeklyHolidayPay: fd.has("weeklyHolidayPay"),
         roundingUnit: Number(fd.get("roundingUnit") || 10)
       };
       Object.assign(p, {

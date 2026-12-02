@@ -66,8 +66,6 @@ window.BK = (() => {
     if (!pr) return "기본 시급 적용";
     const parts = [];
     parts.push(pr.breakPolicy === "STATUTORY" ? "법정 휴게(4h/30분·8h/60분)" : "휴게 공제 없음");
-    if (pr.weeklyHolidayPay) parts.push("주휴수당");
-    if (pr.nightAllowance) parts.push("야간수당 0.5배");
     parts.push((pr.roundingUnit || 10) + "원 절사");
     return parts.join(" · ");
   }
@@ -77,12 +75,12 @@ window.BK = (() => {
     const prev = offset(day, -1);
 
     const people = [
-      { id: "d", name: "김도윤", role: "MANAGER", payType: "MONTHLY", rate: 0, monthlySalary: 2800000, tone: "ochre", active: true, payRules: { breakPolicy: "NONE", nightAllowance: false, weeklyHolidayPay: false, roundingUnit: 10 }, phone: "010-****-1234", bankAccount: "카카오뱅크 3333-**-******" },
-      { id: "s", name: "이서윤", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "sage", active: true, payRules: { breakPolicy: "STATUTORY", nightAllowance: false, weeklyHolidayPay: true, roundingUnit: 10 }, phone: "010-****-2345", bankAccount: "토스뱅크 1000-**-******" },
-      { id: "j", name: "박지후", role: "CREW", payType: "HOURLY", rate: 12500, monthlySalary: 0, tone: "slate", active: true, payRules: { breakPolicy: "STATUTORY", nightAllowance: true, weeklyHolidayPay: true, roundingUnit: 10 }, phone: "010-****-3456", bankAccount: "국민은행 123-**-******" },
-      { id: "h", name: "정하늘", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "plum", active: true, payRules: { breakPolicy: "NONE", nightAllowance: false, weeklyHolidayPay: false, roundingUnit: 10 }, phone: "010-****-4567", bankAccount: "신한은행 110-**-******" },
-      { id: "o", name: "한유진", role: "OWNER", payType: "MONTHLY", rate: 0, monthlySalary: 0, tone: "ochre", active: true, payRules: { breakPolicy: "NONE", nightAllowance: false, weeklyHolidayPay: false, roundingUnit: 10 }, phone: "", bankAccount: "" },
-      { id: "y", name: "최유나", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "slate", active: true, payRules: { breakPolicy: "STATUTORY", nightAllowance: false, weeklyHolidayPay: true, roundingUnit: 10 }, phone: "010-****-5678", bankAccount: "우리은행 1002-**-******" }
+      { id: "d", name: "김도윤", role: "MANAGER", payType: "MONTHLY", rate: 0, monthlySalary: 2800000, tone: "ochre", active: true, payRules: { breakPolicy: "NONE", roundingUnit: 10 }, phone: "010-****-1234", bankAccount: "카카오뱅크 3333-**-******" },
+      { id: "s", name: "이서윤", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "sage", active: true, payRules: { breakPolicy: "STATUTORY", roundingUnit: 10 }, phone: "010-****-2345", bankAccount: "토스뱅크 1000-**-******" },
+      { id: "j", name: "박지후", role: "CREW", payType: "HOURLY", rate: 12500, monthlySalary: 0, tone: "slate", active: true, payRules: { breakPolicy: "STATUTORY", roundingUnit: 10 }, phone: "010-****-3456", bankAccount: "국민은행 123-**-******" },
+      { id: "h", name: "정하늘", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "plum", active: true, payRules: { breakPolicy: "NONE", roundingUnit: 10 }, phone: "010-****-4567", bankAccount: "신한은행 110-**-******" },
+      { id: "o", name: "한유진", role: "OWNER", payType: "MONTHLY", rate: 0, monthlySalary: 0, tone: "ochre", active: true, payRules: { breakPolicy: "NONE", roundingUnit: 10 }, phone: "", bankAccount: "" },
+      { id: "y", name: "최유나", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "slate", active: true, payRules: { breakPolicy: "STATUTORY", roundingUnit: 10 }, phone: "010-****-5678", bankAccount: "우리은행 1002-**-******" }
     ].map(p => ({
       ...p,
       extra: formatPayRules(p.payRules, p.payType),

@@ -166,7 +166,7 @@ bulkuk/
 ```text
 stores (매장 기준 좌표·허용 반경)
  ├── profiles (M1: 공용 신원 — auth.users 매핑, 이름·역할·재직여부, PII 0%)
- │    ├── employee_pay_profiles (M1: 1:1 격리 — 급여 형태(시급/월급)·시급·월급·수당규칙·연락처·계좌번호 PII)
+ │    ├── employee_pay_profiles (M1: 1:1 격리 — 급여 형태(시급/월급)·시급·월급·급여 규칙·연락처·계좌번호 PII)
  │    ├── invite_codes (M1: 6자리 1회용 초대 코드 — Day-0 OWNER 부트스트랩 포함)
  │    ├── shifts (M1: 근무표, is_open_shift, 대타·시간 변경 결재, 미근무/결근 기록)
  │    ├── payroll_snapshots (M1: 월별 확정 급여 불변 스냅샷 — 시급/월급·선택 조정 금액 포함)
@@ -237,7 +237,7 @@ stores (매장 기준 좌표·허용 반경)
   * 모든 헬퍼 함수는 `WHERE auth_user_id = auth.uid() AND is_active = true`를 강제한다. 퇴사 처리(`is_active = false`)된 직원은 과거 급여 명세를 포함해 앱 전체 접근이 즉시 차단되며(Next.js 세션 가드에서 안내 화면 리다이렉트), 필요 시 사장이 급여 내역을 별도 전달한다.
 * **신원(`profiles`)과 급여·PII(`employee_pay_profiles`) 테이블 분리:**
   * `profiles`는 이름·역할·재직 여부만 담아 PII가 0%이므로 소속 매장 재직자 전원(`OWNER`/`MANAGER`/`CREW`)의 `SELECT`를 안전하게 허용한다(별도 공용 View 우회 불필요).
-  * `employee_pay_profiles`는 급여 형태(`pay_type`)·시급·월급·수당 규칙·연락처·계좌번호를 격리해 **`OWNER`와 본인 행만 `SELECT`** 허용(쓰기는 `OWNER` 전용)함으로써 타인 PII 접근을 DB 레벨에서 원천 차단한다.
+  * `employee_pay_profiles`는 급여 형태(`pay_type`)·시급·월급·급여 규칙·연락처·계좌번호를 격리해 **`OWNER`와 본인 행만 `SELECT`** 허용(쓰기는 `OWNER` 전용)함으로써 타인 PII 접근을 DB 레벨에서 원천 차단한다.
 * **`CREW`:** 본인 `employee_pay_profiles`, `attendance_logs`, `shifts`(변경 요청은 전용 `request_shift_change` RPC만 허용), `payroll_snapshots`, `support_inquiries` 조회 및 제한적 쓰기 허용. 매장 공용 `recipes`·`operation_manuals` 조회 전용, `supply_requests` 조회·등록 및 본인 미완료(`NEEDED`) 건만 제한 수정(`status = 'NEEDED'` 불변 `WITH CHECK`)·삭제 허용. 당일 `shifts.is_open_shift = true`인 경우에만 직전 마감 전달사항 조회 및 서버 경유 오픈 허용.
 * **`MANAGER`:** 매장 전체 `daily_operations`, `attendance_logs`, `shifts`, `recipes`·`operation_manuals`(조회 전용), `supply_requests`(조회·등록·구매 완료/재오픈·본인 미완료 수정/삭제), 재고(M2), 발주 초안(M3) 접근 허용. `support_inquiries`는 본인 작성 행 조회·작성. 타인 `employee_pay_profiles`·`payroll_snapshots` 및 경영 손익 대시보드·고정비 조회(M4) 차단.
 * **`OWNER`:** 소속 매장(`store_id`) 전체 데이터(`support_inquiries` 상태 갱신 포함) 및 집계 View 접근 허용.
