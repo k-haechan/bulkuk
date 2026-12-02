@@ -374,14 +374,14 @@ window.BKShell = (() => {
           '<header class="top">' +
           '<a href="' + homeHref + '" class="topbrand" style="display:flex" aria-label="벌컥 홈"><img class="brand-ko" src="' + ASSETS.wordmarkKo + '" alt="벌컥"><img class="brand-en" src="' + ASSETS.wordmarkEn + '" alt="BULKUK"></a>' +
           '<div class="topright">' +
-          btn("역할·화면 체험", "role", "btn secondary small", "switch") +
+          btn("역할·시나리오", "role", "btn secondary small", "switch") +
           '</div></header><main id="main" tabindex="-1" style="padding-bottom:36px"></main></div>';
       }
       return '<aside class="sidebar">' +
         '<a href="' + homeHref + '" class="brand"><img class="brand-wordmark" src="' + ASSETS.wordmarkEn + '" alt="BULKUK"><span class="brand-sub"><img src="' + ASSETS.wordmarkKo + '" alt="벌컥"><span>송리단길 매장 운영</span></span></a>' +
         '<div class="side-rule"></div>' +
         '<nav aria-label="주 메뉴">' + navHtml(false) + "</nav>" +
-        '<div class="sidefoot"><span class="demo-dot"></span> M1 목업 SSOT' + btn("역할·예외", "role", "switch-btn", "switch") + "</div>" +
+        '<div class="sidefoot"><span class="demo-dot"></span> M1 목업 SSOT' + btn("역할·시나리오", "role", "switch-btn", "switch") + "</div>" +
         "</aside>" +
         '<div class="content">' + offlineBarHtml() + '<header class="top">' +
         '<a href="' + homeHref + '" class="topbrand" aria-label="벌컥 홈"><img class="brand-ko" src="' + ASSETS.wordmarkKo + '" alt="벌컥"><img class="brand-en" src="' + ASSETS.wordmarkEn + '" alt="BULKUK"></a>' +
@@ -390,35 +390,70 @@ window.BKShell = (() => {
         '<button type="button" class="iconbtn ' + (config.route.startsWith("/support") ? "active-ico" : "") + '" data-act="nav:/support" aria-label="개발자 문의">' + ic("support", 18) + '<span class="ico-label">문의</span></button>' +
         '<button type="button" class="iconbtn bell" data-act="notifications" aria-label="알림">' + ic("bell", 18) + (ctx.waiting().length && ctx.isLead() ? "<i></i>" : "") + "</button>" +
         '<span class="vline"></span>' +
-        '<button type="button" class="person" data-act="role" aria-label="역할 전환">' + avatar(p) + "<span>" + e(p.name) + " <small>" + BK.roles[p.role] + "</small></span>" + ic("down", 14) + "</button>" +
+        '<button type="button" class="person" data-act="role" aria-label="역할 및 시나리오 전환">' + avatar(p) + "<span>" + e(p.name) + " <small>" + BK.roles[p.role] + "</small></span>" + ic("down", 14) + "</button>" +
         '</div></header><main id="main" tabindex="-1"></main></div>' +
         '<nav class="bottom" aria-label="하단 메뉴">' + navHtml(true) + "</nav>";
     }
 
-    function roleSheet() {
-      ctx.show("역할 전환 & 엣지 케이스 체험",
-        '<p class="hint">역할을 바꾸면 하단 4/5탭·권한·노출 화면이 M1 RBAC 그대로 전환됩니다.</p>' +
-        ["d", "s", "o"].map(id => {
-          const p = BK.member(st, id);
-          return '<button type="button" class="pick" data-act="switch:' + id + '">' + avatar(p) +
-            "<span><strong>" + e(p.name) + "</strong><small>" + BK.roles[p.role] + (p.payType === "MONTHLY" && p.role !== "OWNER" ? " · 월급제" : p.role !== "OWNER" ? " · 시급제" : "") + (id === "s" ? " · 오늘 오픈 담당" : "") + "</small></span>" +
-            (ctx.me().id === id ? ic("check") : ic("chevron", 16)) + "</button>";
-        }).join("") +
-        '<div class="divider"></div>' +
-        '<strong style="font-size:13.5px;color:#d6d9cc">엣지 케이스 시나리오 테스트</strong>' +
-        '<div class="scenario-grid">' +
-        btn("정상 영업 중", "scenario:open", "btn secondary small") +
-        btn("오픈 전 (매뉴얼·전달사항)", "scenario:before-open", "btn secondary small") +
-        btn("매니저 단독 마감 (동시 퇴근)", "scenario:manager-solo-close", "btn secondary small") +
-        btn("급여 확정 월 보정 잠금", "scenario:payroll-locked", "btn danger small") +
-        btn("전일 18h 미마감 차단", "scenario:prev-unclosed", "btn danger small") +
-        btn("Day-0 첫 영업일 (빈 상태)", "scenario:day0-empty", "btn secondary small") +
-        '</div>' +
-        btn(st.offline ? "오프라인 모드 해제 (온라인 복구)" : "오프라인 네트워크 단절 체험", "toggle-offline", "btn " + (st.offline ? "amber" : "secondary") + " small wide") +
-        '<div class="divider"></div>' +
-        btn("카카오 · 6자리 초대 코드 온보딩 (/auth)", "nav:/auth", "btn secondary wide", "login") +
-        btn("퇴사자 접근 차단 화면 (/auth/inactive)", "nav:/auth/inactive", "btn secondary wide", "ban") +
-        btn("데모 데이터 초기화", "reset-demo", "textbtn center"));
+    const ROLE_SCENARIOS = {
+      o: [
+        { id: "owner-open", title: "영업 중 운영 홈", desc: "매장 현황 · 필요 물품 · 근무자를 한눈에 확인", route: "/", state: "open", badge: "기본", tone: "green" },
+        { id: "owner-before", title: "오픈 전 (매뉴얼 · 전달사항)", desc: "전일 전달사항 확인 및 오픈 필수 매뉴얼 체크", route: "/", state: "before-open", badge: "오픈", tone: "gold" },
+        { id: "owner-pay", title: "월말 급여 조정 · 스냅샷 확정", desc: "월급·시급 직원 전원 보너스/공제 조정 후 확정", route: "/admin", qs: "tab=pay&modal=adjust", state: "open", badge: "정산", tone: "gold" },
+        { id: "owner-locked", title: "급여 확정 월 근태 잠금", desc: "정산이 끝난 달의 과거 근태 수정 차단 (409)", route: "/operations/close", state: "payroll-locked", badge: "예외", tone: "rose", edge: true },
+        { id: "owner-unclosed", title: "어제 마감 미완료 경고", desc: "전날 마감을 안 끝내 새 영업일 오픈이 막힌 상태", route: "/", state: "prev-unclosed", badge: "예외", tone: "rose", edge: true },
+        { id: "owner-day0", title: "첫 영업일 (빈 화면)", desc: "매장 개시 초기 데이터 0건 안내 상태", route: "/", state: "day0-empty", badge: "예외", tone: "neutral", edge: true }
+      ],
+      d: [
+        { id: "mgr-open", title: "영업 중 운영 홈 (5탭)", desc: "실시간 출퇴근 · 필요 물품 3초 등록 · 전달사항", route: "/", state: "open", badge: "기본", tone: "green" },
+        { id: "mgr-before", title: "오픈 전 (필수 매뉴얼 체크)", desc: "출근 체크 및 오픈 필수 매뉴얼 완료 후 매장 오픈", route: "/", state: "before-open", badge: "오픈", tone: "gold" },
+        { id: "mgr-solo", title: "새벽 단독 마감 · 동시 퇴근", desc: "혼자 마감할 때 GPS 검증으로 내 퇴근까지 한 번에 완료", route: "/operations/close", qs: "modal=solo-gps-ok", state: "manager-solo-close", badge: "마감", tone: "gold" },
+        { id: "mgr-unres", title: "미해결 근태 보정 · 일일 마감", desc: "퇴근 미체크·미출근자를 보정해야 STEP 2 진행", route: "/operations/close", state: "open", badge: "예외", tone: "rose", edge: true },
+        { id: "mgr-unclosed", title: "어제 마감 미완료 경고", desc: "전날 마감이 남아 새 오픈·출근이 차단된 상태", route: "/", state: "prev-unclosed", badge: "예외", tone: "rose", edge: true },
+        { id: "mgr-locked", title: "급여 확정 월 근태 잠금", desc: "정산이 끝난 달의 과거 근태 수정 차단 (409)", route: "/operations/close", state: "payroll-locked", badge: "예외", tone: "rose", edge: true }
+      ],
+      s: [
+        { id: "crew-before", title: "오픈 담당 · 오픈 전 홈 (4탭)", desc: "오픈 담당 크루에게 전달사항·체크리스트 최상단 노출", route: "/", state: "before-open", badge: "오픈", tone: "gold" },
+        { id: "crew-open", title: "영업 중 운영 홈 (4탭)", desc: "크루 4탭(홈·매장·근무표·내 급여) 기본 화면", route: "/", state: "open", badge: "기본", tone: "green" },
+        { id: "crew-unclosed", title: "어제 미마감으로 출근 차단", desc: "전날 마감이 안 끝나 새 출근 체크가 막힌 상태 (409)", route: "/", qs: "sheet=attendance", state: "prev-unclosed", badge: "예외", tone: "rose", edge: true },
+        { id: "crew-auth", title: "신규 입사 · 초대 코드 온보딩", desc: "첫 출근 시 카카오 로그인 + 6자리 코드 계정 연결", route: "/auth", badge: "진입", tone: "neutral" },
+        { id: "crew-inactive", title: "퇴사 처리 · 접근 즉시 차단", desc: "퇴사 처리 직후 모든 매장 데이터 열람 차단", route: "/auth/inactive", badge: "차단", tone: "rose", edge: true }
+      ]
+    };
+
+    let pickedRoleId = st.active;
+
+    function roleSheet(focusRoleId) {
+      pickedRoleId = ROLE_SCENARIOS[focusRoleId] ? focusRoleId : (ROLE_SCENARIOS[st.active] ? st.active : "d");
+      const activeMember = BK.member(st, pickedRoleId);
+      const list = ROLE_SCENARIOS[pickedRoleId] || [];
+
+      const roleTabsHtml = '<div class="role-tabs" role="tablist" aria-label="역할 선택">' +
+        ["o", "d", "s"].map(id => {
+          const m = BK.member(st, id);
+          const roleSub = id === "o" ? "5탭 · 관리" : id === "d" ? "5탭 · 월급제" : "4탭 · 시급제";
+          const isSel = pickedRoleId === id;
+          return '<button type="button" role="tab" aria-selected="' + isSel + '" class="role-tab ' + (isSel ? "active" : "") + '" data-act="pick-role:' + id + '">' +
+            avatar(m) +
+            '<strong>' + BK.roles[m.role] + '</strong>' +
+            '<small>' + e(m.name) + ' · ' + roleSub + '</small>' +
+          '</button>';
+        }).join("") + '</div>';
+
+      const scListHtml = '<div class="sc-head"><span>' + BK.roles[activeMember.role] + ' 시나리오 (' + list.length + ')</span><small>클릭 시 해당 화면으로 바로 이동</small></div>' +
+        '<div class="sc-list">' + list.map(sc =>
+          '<button type="button" class="sc-item ' + (sc.edge ? "is-edge" : "") + '" data-act="run-scenario:' + pickedRoleId + ':' + sc.id + '">' +
+            '<span class="sc-item-text"><strong>' + e(sc.title) + '</strong><small>' + e(sc.desc) + '</small></span>' +
+            pill(sc.badge, sc.tone) +
+          '</button>'
+        ).join("") + '</div>';
+
+      const utilHtml = '<div class="sheet-util-row">' +
+        btn(st.offline ? "오프라인 해제" : "오프라인 전환", "toggle-offline", "btn " + (st.offline ? "amber" : "secondary") + " small") +
+        btn("데이터 초기화", "reset-demo", "btn secondary small") +
+        '</div>';
+
+      ctx.show("역할별 시나리오 전환", roleTabsHtml + scListHtml + utilHtml);
     }
 
     function quickSupplySheet() {
@@ -652,11 +687,18 @@ window.BKShell = (() => {
     dialog.addEventListener("click", ev => {
       if (ev.target === dialog) ctx.closeSheet();
     });
+    dialog.addEventListener("close", () => {
+      const me = ctx.me();
+      if (config.requireRoles && me && !config.requireRoles.includes(me.role)) {
+        ctx.go("/", isolated ? "role=" + me.role.toLowerCase() : "");
+      }
+    });
 
     render();
 
     if (q.sheet === "attendance") attendanceSheet(true);
     else if (q.sheet === "quick-supply") quickSupplySheet();
+    else if (q.sheet === "role") roleSheet();
     else if (q.sheet === "gps-ok") {
       geo = { ok: true, demo: true, until: Date.now() + 60000, title: "매장 반경 이내 · 14m", message: "현재 위치 14m (정확도 ±9m) · 허용 반경 " + st.config.radius + "m · 서버 검증 통과" };
       attendanceSheet(false);
