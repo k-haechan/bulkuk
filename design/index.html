@@ -184,22 +184,27 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
   background: #271c1a; color: #f1b39e; border-color: #6f4239;
 }
 
-/* Horizontal Arrow (used in All Pages View) */
-.flow-arrow {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  flex-shrink: 0; color: #8c9182; min-width: 34px;
+.head-right { display: flex; align-items: center; gap: 10px; }
+.device-icon-btn {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: inline-grid; place-items: center;
+  background: #28261d; border: 1.5px solid #6b5930; color: var(--amber);
+  transition: background .15s, border-color .15s, transform .15s;
 }
-.flow-arrow .arw { font-size: 20px; line-height: 1; color: #b89858; font-weight: 700; }
+.device-icon-btn:hover {
+  background: #383322; border-color: var(--amber); color: #ffe5b0;
+  transform: translateY(-1px);
+}
+body.is-desktop .graph-grid {
+  grid-auto-columns: 236px;
+  column-gap: 148px;
+}
+body.is-desktop .wf-node { width: 236px; }
+body.is-desktop .node-thumb { aspect-ratio: 1280 / 800; }
+body.is-desktop dialog.page-modal { width: min(1140px, 95vw); }
+body.is-desktop .pm-body { grid-template-columns: 420px 1fr; }
+body.is-desktop .pm-phone { width: 380px; aspect-ratio: 1280 / 800; border-radius: 10px; }
 
-/* Prerequisite-Dependent Group Container (All Pages View) */
-.dep-group {
-  position: relative; flex-shrink: 0;
-  border: 1.5px dashed #6c5b36;
-  background: rgba(247, 186, 85, .04);
-  border-radius: 16px;
-  padding: 24px 12px 12px;
-  display: flex; align-items: center; gap: 10px;
-}
 .dep-label {
   position: absolute; top: -10px; left: 12px;
   font-size: 11px; font-weight: 750; letter-spacing: -.01em;
@@ -245,9 +250,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
   border-radius: 8px; overflow: hidden;
   border: 1px solid #353831; background: #141614;
 }
-.all-pages-wrap .node-thumb {
-  aspect-ratio: 390 / 640;
-}
 .node-thumb img {
   width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block;
 }
@@ -256,23 +258,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--amber); outline
 }
 .node-body small {
   display: block; font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35;
-}
-.node-route {
-  font-family: var(--font-mono); font-size: 10.5px; color: #d8b56c;
-  margin-top: 2px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-
-/* All Pages View Layout */
-.all-pages-wrap {
-  display: flex; flex-direction: column; gap: 26px;
-}
-.all-section-title {
-  display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px;
-}
-.all-section-title h2 { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.03em; }
-.all-section-title span { font-size: 12.5px; color: var(--muted); }
-.all-flow-wrap {
-  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px;
 }
 
 /* Page Notes Modal */
@@ -372,11 +357,11 @@ dialog.page-modal::backdrop { background: rgba(7, 9, 7, .78); backdrop-filter: b
 .note-grid .guard-dd { color: #f5ce80; font-weight: 500; }
 
 @media (max-width: 780px) {
-  .pm-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .pm-body, body.is-desktop .pm-body { grid-template-columns: 1fr; overflow-y: auto; }
   .pm-preview { border-right: 0; border-bottom: 1px solid var(--line); }
   .pm-phone { width: 180px; }
+  body.is-desktop .pm-phone { width: 100%; max-width: 340px; }
   .pm-notes { overflow-y: visible; }
-  .dep-group { flex-wrap: wrap; }
 }
 </style>
 </head>
@@ -394,9 +379,12 @@ dialog.page-modal::backdrop { background: rgba(7, 9, 7, .78); backdrop-filter: b
       <button type="button" role="tab" data-rfilter="crew" aria-selected="false">크루 (CREW)<small>4탭 · 시급제</small></button>
     </nav>
   </div>
-  <a class="mockup-btn" id="top-mockup-btn" href="mockup.html?target=pages%2Fhome.html%3Frole%3Downer%26state%3Dopen&from=owner">
-    목업 페이지 바로가기 →
-  </a>
+  <div class="head-right">
+    <button type="button" class="device-icon-btn" id="device-toggle" title="현재: 모바일 · 클릭하여 데스크톱으로 전환" aria-label="현재 모바일 보기 · 클릭하여 데스크톱 보기로 전환"></button>
+    <a class="mockup-btn" id="top-mockup-btn" href="mockup.html?target=pages%2Fhome.html%3Frole%3Downer%26state%3Dopen&from=owner&view=mobile">
+      목업 페이지 바로가기 →
+    </a>
+  </div>
 </header>
 
 <main class="wf-main">
@@ -983,6 +971,12 @@ const ROLE_SCENARIOS = {
 const initSp = new URLSearchParams(location.search);
 const initRoleParam = initSp.get("role");
 let activeRole = ROLE_PROFILES[initRoleParam] ? initRoleParam : "owner";
+let deviceMode = initSp.get("device") === "desktop" ? "desktop" : "mobile";
+
+const DEVICE_ICONS = {
+  mobile: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
+  desktop: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>'
+};
 
 let modalState = {
   pageId: null,
@@ -994,11 +988,30 @@ let modalState = {
 
 const boardRoot = document.getElementById("board-root");
 const roleTabsNav = document.getElementById("role-tabs-nav");
+const deviceToggleBtn = document.getElementById("device-toggle");
 const topMockupBtn = document.getElementById("top-mockup-btn");
 const modal = document.getElementById("page-modal");
 
+function imgForDevice(mobileImg) {
+  if (deviceMode === "desktop") {
+    return mobileImg.replace(/^captures\//, "captures-desktop/").replace(/\.png$/, ".webp");
+  }
+  return mobileImg;
+}
+
+function updateDeviceButton() {
+  const isDesk = deviceMode === "desktop";
+  document.body.classList.toggle("is-desktop", isDesk);
+  deviceToggleBtn.innerHTML = isDesk ? DEVICE_ICONS.desktop : DEVICE_ICONS.mobile;
+  const label = isDesk
+    ? "현재: 데스크톱 · 클릭하여 모바일로 전환"
+    : "현재: 모바일 · 클릭하여 데스크톱으로 전환";
+  deviceToggleBtn.title = label;
+  deviceToggleBtn.setAttribute("aria-label", label);
+}
+
 function mockupHref(target) {
-  return "mockup.html?target=" + encodeURIComponent(target) + "&from=" + encodeURIComponent(activeRole);
+  return "mockup.html?target=" + encodeURIComponent(target) + "&from=" + encodeURIComponent(activeRole) + "&view=" + encodeURIComponent(deviceMode);
 }
 
 function renderGraphNode(item, scenarioTitle) {
@@ -1008,7 +1021,7 @@ function renderGraphNode(item, scenarioTitle) {
   const gridStyle = "grid-column:" + item.col + ";grid-row:" + item.row + ";";
   return '<button type="button" class="wf-node ' + (item.isEdge ? "is-edge" : "") + '" style="' + gridStyle + '" data-gid="' + item.gid + '" data-open-page="' + item.pageId + '" data-note-id="' + note.id + '" data-scenario="' + scenarioTitle + '">' +
     '<div class="node-top"><span class="node-code">' + page.code + '</span><span class="node-tag ' + tagCls + '">' + item.tag + '</span></div>' +
-    '<div class="node-thumb"><img src="' + note.img + '" alt="' + page.title + '" loading="lazy"></div>' +
+    '<div class="node-thumb"><img src="' + imgForDevice(note.img) + '" alt="' + page.title + '" loading="lazy"></div>' +
     '<div class="node-body"><strong>' + page.title + '</strong><small>' + item.subtitle + '</small></div>' +
     '</button>';
 }
@@ -1135,6 +1148,7 @@ function drawAllGraphs() {
 }
 
 function renderBoard(updateUrl = false) {
+  updateDeviceButton();
   roleTabsNav.querySelectorAll("button[data-rfilter]").forEach(b => {
     const isAct = b.dataset.rfilter === activeRole;
     b.classList.toggle("active", isAct);
@@ -1147,13 +1161,14 @@ function renderBoard(updateUrl = false) {
   if (updateUrl && location.protocol.startsWith("http")) {
     const next = new URLSearchParams(location.search);
     next.set("role", activeRole);
+    next.set("device", deviceMode);
     next.delete("view");
     history.replaceState(null, "", "?" + next.toString());
   }
 
   const bannerHtml = '<div class="role-banner">' +
     '<div class="role-banner-left"><strong>' + rp.label + '</strong><span>' + rp.summary + '</span></div>' +
-    '<span class="role-ia-pill">하단 탭 · ' + rp.ia + '</span>' +
+    '<span class="role-ia-pill">' + (deviceMode === "desktop" ? "좌측 사이드바 · " : "하단 탭 · ") + rp.ia + '</span>' +
   '</div>';
 
   boardRoot.innerHTML = bannerHtml + '<div class="scenario-list">' + list.map(s => {
@@ -1198,10 +1213,10 @@ function renderModal() {
     spPill.style.display = "none";
   }
 
-  document.getElementById("pm-img").src = selectedNote.img;
+  document.getElementById("pm-img").src = imgForDevice(selectedNote.img);
   document.getElementById("pm-img").alt = page.title + " - " + selectedNote.label;
   document.getElementById("pm-go-mockup").href = mockupHref(selectedNote.target);
-  document.getElementById("pm-cap").textContent = "선택된 상태: " + selectedNote.label + " · 목업 페이지에서 모바일/데스크톱 토글 가능";
+  document.getElementById("pm-cap").textContent = "선택된 상태: " + selectedNote.label + " (" + (deviceMode === "desktop" ? "데스크톱" : "모바일") + ") · 목업 페이지에서 전환 가능";
 
   function noteCardHtml(n, highlighted) {
     const isSel = modalState.userPickedNote && n.id === selectedNote.id;
@@ -1245,6 +1260,12 @@ function openPageModal(pageId, highlightNoteId = "", scenarioTitle = "") {
   renderModal();
   if (!modal.open) modal.showModal();
 }
+
+deviceToggleBtn.addEventListener("click", () => {
+  deviceMode = deviceMode === "mobile" ? "desktop" : "mobile";
+  renderBoard(true);
+  if (modal.open) renderModal();
+});
 
 roleTabsNav.addEventListener("click", ev => {
   const rb = ev.target.closest("button[data-rfilter]");

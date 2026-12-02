@@ -187,10 +187,11 @@ const titleEl = document.getElementById("mockup-title");
 const soloEl = document.getElementById("solo-link");
 const backEl = document.getElementById("back-wf");
 
-if (fromTab === "owner" || fromTab === "manager" || fromTab === "crew") {
-  backEl.href = "index.html?role=" + encodeURIComponent(fromTab);
-} else {
-  backEl.href = "index.html";
+function updateBackHref() {
+  const qs = new URLSearchParams();
+  if (fromTab === "owner" || fromTab === "manager" || fromTab === "crew") qs.set("role", fromTab);
+  qs.set("device", viewMode);
+  backEl.href = "index.html?" + qs.toString();
 }
 
 function applyView(mode, updateUrl = true) {
@@ -201,6 +202,7 @@ function applyView(mode, updateUrl = true) {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-pressed", String(active));
   });
+  updateBackHref();
   if (updateUrl && location.protocol.startsWith("http")) {
     const next = new URLSearchParams(location.search);
     next.set("target", targetSrc);
