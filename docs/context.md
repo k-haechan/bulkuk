@@ -22,13 +22,13 @@
 [Database & BaaS Layer — Supabase (backend/supabase/, Edge Functions 0개)]
   ├─ PostgreSQL Core Tables (All RLS Enabled)
   │   ├─ M1: stores, profiles (공용 신원·PII 0%), employee_pay_profiles (급여·PII 격리),
-  │   │       invite_codes, shifts, daily_operations, attendance_logs, payroll_snapshots,
+  │   │       employee_pay_terms, invite_codes, shifts, daily_operations, attendance_logs, payroll_runs, payroll_snapshots,
   │   │       support_inquiries, recipes, operation_manuals, supply_requests
   │   ├─ M2: inventory_items, daily_sales_logs, daily_inventory_counts
   │   ├─ M3: purchase_orders, purchase_order_items, purchase_price_history
   │   └─ M4: fixed_cost_templates, monthly_fixed_costs, expense_receipts
   ├─ PostgreSQL Atomic RPCs (최소한의 다중 테이블 원자 트랜잭션)
-  │   └─ M1: create_staff_profile, redeem_invite_code, open_store, close_store, request_shift_change, review_shift, confirm_payroll
+  │   └─ M1: create_staff_profile, redeem_invite_code, record_attendance, open_store, close_store, adjust_attendance, request_shift_change, review_shift, confirm_payroll
   ├─ PostgreSQL Read Models (Lightweight CQRS, PII Excluded)
   │   ├─ M1.5 (Bot Add-on): v_bot_attendance_logs, v_bot_shifts, v_bot_daily_operations,
   │   │                     v_bot_support_inquiries, v_bot_store_diagnostics
@@ -161,12 +161,13 @@ bulkuk/
 
 ## 5. 전체 도메인 데이터 모델 맵
 
-모든 매장 데이터는 `stores.id` (`store_id`) 기준으로 격리되며, 일일 운영 데이터는 영업일 마스터인 `daily_operations.id` (`operation_id`)에 종속된다.
+모든 매장 데이터는 `stores.id` (`store_id`) 기준으로 격리한다. 신규 출근·오픈의 영업일 경계는 한국시간 오전 6시다. 퇴근·마감은 처음 기록된 영업일을 따른다. 오픈 전 근태와 관리자가 확인한 미오픈 근태는 `operation_id`가 비어 있을 수 있다. [M1 영업일·정산 명세](milestones/m1/trd.md#1-m1-데이터베이스-스키마-backendsupabasemigrations)
 
 ```text
 stores (매장 기준 좌표·허용 반경)
  ├── profiles (M1: 공용 신원 — auth.users 매핑, 이름·역할·재직여부, PII 0%)
- │    ├── employee_pay_profiles (M1: 1:1 격리 — 급여 형태(시급/월급)·시급·월급·급여 규칙·연락처·계좌번호 PII)
+ │    ├── employee_pay_profiles (M1: 입·퇴사일, 연락처, 계좌번호)
+ │    ├── employee_pay_terms (M1: 영업일 적용일별 시급·월급·절사 단위)
  │    ├── invite_codes (M1: 6자리 1회용 초대 코드 — Day-0 OWNER 부트스트랩 포함)
  │    ├── shifts (M1: 근무표, is_open_shift, 대타·시간 변경 결재, 미근무/결근 기록)
  │    ├── payroll_snapshots (M1: 월별 확정 급여 불변 스냅샷 — 시급/월급·선택 조정 금액 포함)
@@ -174,6 +175,7 @@ stores (매장 기준 좌표·허용 반경)
  ├── recipes (M1: 주류/음식 레시피북 — 생맥주 푸어링 4종·사케·안주, 이미지·정형 재료·설명)
  ├── operation_manuals (M1: 오픈·마감 매뉴얼 — 필수/선택 체크리스트, 참고 사진, 순서)
  ├── supply_requests (M1: 현장 필요 물품 보드 — 보통/긴급, 필요함/구매 완료)
+ ├── payroll_runs (M1: 매장·정산월 확정 및 잠금)
  ├── daily_operations (M1: business_date Unique, OPENED/CLOSED, 인수인계, 체크리스트 스냅샷)
  │    ├── attendance_logs (M1: GPS 출퇴근 및 보정 감사 로그)
  │    ├── daily_sales_logs (M2: 일일 매출 마감)
@@ -237,10 +239,11 @@ stores (매장 기준 좌표·허용 반경)
   * 모든 헬퍼 함수는 `WHERE auth_user_id = auth.uid() AND is_active = true`를 강제한다. 퇴사 처리(`is_active = false`)된 직원은 과거 급여 명세를 포함해 앱 전체 접근이 즉시 차단되며(Next.js 세션 가드에서 안내 화면 리다이렉트), 필요 시 사장이 급여 내역을 별도 전달한다.
 * **신원(`profiles`)과 급여·PII(`employee_pay_profiles`) 테이블 분리:**
   * `profiles`는 이름·역할·재직 여부만 담아 PII가 0%이므로 소속 매장 재직자 전원(`OWNER`/`MANAGER`/`CREW`)의 `SELECT`를 안전하게 허용한다(별도 공용 View 우회 불필요).
-  * `employee_pay_profiles`는 급여 형태(`pay_type`)·시급·월급·급여 규칙·연락처·계좌번호를 격리해 **`OWNER`와 본인 행만 `SELECT`** 허용(쓰기는 `OWNER` 전용)함으로써 타인 PII 접근을 DB 레벨에서 원천 차단한다.
-* **`CREW`:** 본인 `employee_pay_profiles`, `attendance_logs`, `shifts`(변경 요청은 전용 `request_shift_change` RPC만 허용), `payroll_snapshots`, `support_inquiries` 조회 및 제한적 쓰기 허용. 매장 공용 `recipes`·`operation_manuals` 조회 전용, `supply_requests` 조회·등록 및 본인 미완료(`NEEDED`) 건만 제한 수정(`status = 'NEEDED'` 불변 `WITH CHECK`)·삭제 허용. 당일 `shifts.is_open_shift = true`인 경우에만 직전 마감 전달사항 조회 및 서버 경유 오픈 허용.
+  * `employee_pay_profiles`와 `employee_pay_terms`는 급여 정보와 민감정보를 격리한다. 사장과 본인만 조회하며 급여 변경은 사장 권한 검증을 거치는 서버 경로에서 수행한다.
+* **`CREW`:** 본인 급여 조건·근태·근무 일정·급여 스냅샷·문의 조회 및 문의 작성 허용. 본인 근무 변경 신청은 `request_shift_change` RPC를 사용한다. 매장 공용 `recipes`·`operation_manuals` 조회 전용, `supply_requests` 조회·등록 및 본인 미완료(`NEEDED`) 건만 제한 수정(`status = 'NEEDED'` 불변 `WITH CHECK`)·삭제 허용. 당일 `shifts.is_open_shift = true`인 경우에만 직전 마감 전달사항 조회 및 서버 경유 오픈 허용.
 * **`MANAGER`:** 매장 전체 `daily_operations`, `attendance_logs`, `shifts`, `recipes`·`operation_manuals`(조회 전용), `supply_requests`(조회·등록·구매 완료/재오픈·본인 미완료 수정/삭제), 재고(M2), 발주 초안(M3) 접근 허용. `support_inquiries`는 본인 작성 행 조회·작성. 타인 `employee_pay_profiles`·`payroll_snapshots` 및 경영 손익 대시보드·고정비 조회(M4) 차단.
-* **`OWNER`:** 소속 매장(`store_id`) 전체 데이터(`support_inquiries` 상태 갱신 포함) 및 집계 View 접근 허용.
+* **`OWNER`:** 소속 매장(`store_id`)의 전체 데이터 및 집계 View 조회와 기능별 관리자 작업을 허용한다.
+* **핵심 쓰기.** 영업일·근태·급여 확정·근무 일정·직원 프로필·초대 코드·급여 조건 데이터는 사장을 포함한 직원 세션에 읽기 권한만 부여한다. 쓰기는 Next.js가 인증과 역할을 검증해 호출하는 서버 전용(`service_role`) RPC에서 처리한다(세션 기반 RPC는 `redeem_invite_code`, `request_shift_change`만 허용). [M1 쓰기 권한](milestones/m1/trd.md#21-rls-헬퍼-함수-및-security-definer-가드)
 
 ### 시크릿 격리 및 외부 AI 에이전트 경량 CQRS 보안 경계
 * **시크릿 단일화 관리:** `SUPABASE_SERVICE_ROLE_KEY`, `KAKAO_CLIENT_SECRET`, `CRON_SECRET`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, `DISCORD_DEVELOPER_USER_ID`, (M1.5) `BOT_QUERY_TOKEN_ATTENDANCE`, `BOT_QUERY_TOKEN_OPERATIONS`, `BOT_QUERY_TOKEN_SUPPORT`, (M3~M4) `DISCORD_WEBHOOK_ORDERS`, `DISCORD_WEBHOOK_TAX`, `BOT_QUERY_TOKEN_ORDERS`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON` 등은 Git 커밋을 금지(`.gitignore`)하고 **Cloudflare Workers/Pages 환경 변수(Secrets, `dev`/`prod` 분리)**에 일원화하여 저장한다. CI/CD용 `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `CRON_SECRET`은 GitHub Actions Secrets에 보관한다.
