@@ -24,23 +24,23 @@
 > 상세 요구사항은 [`milestones/m1/prd.md`](milestones/m1/prd.md), 스키마 및 서버 인터페이스는 [`milestones/m1/trd.md`](milestones/m1/trd.md), 화면별 상태·UI 기준은 [`milestones/m1/screen-spec.md`](milestones/m1/screen-spec.md) 및 [`DESIGN.md`](../DESIGN.md)를 기준으로 구현한다.
 
 ### Phase 0. 프로젝트 부트스트랩 & 2단계 환경(`dev` / `prod`) 세팅
-- [ ] `frontend/`에 Next.js (App Router, TypeScript) + Tailwind CSS + `@opennextjs/cloudflare` (`wrangler.jsonc` `nodejs_compat` 포함) 설정 및 [`DESIGN.md`](../DESIGN.md) 다크 테마 토큰(`#151715`, `#20221F`, `#F7BA55`) 구성
-- [ ] 벌컥(Bulkuk) 전용 PWA 설정 (`frontend/public/manifest.json`, `frontend/public/brand/` SVG 로고, 아이콘, 다크 스플래시, 메타 태그)
-- [ ] `backend/`에 Supabase CLI 초기화 (`backend/supabase/config.toml`, `backend/supabase/seed.sql`) 및 `dev` 프로젝트 연결(`supabase --workdir backend link`)
+- [x] `frontend/`에 Next.js (App Router, TypeScript) + Tailwind CSS + `@opennextjs/cloudflare` (`wrangler.jsonc` `nodejs_compat` 포함) 설정 및 [`DESIGN.md`](../DESIGN.md) 다크 테마 토큰(`#151715`, `#20221F`, `#F7BA55`) 구성
+- [x] 벌컥(Bulkuk) 전용 PWA 설정 (`frontend/public/manifest.json`, `frontend/public/brand/` SVG 로고, `frontend/public/icons/` PNG 아이콘, 다크 메타 태그)
+- [x] `backend/`에 Supabase CLI 구조 초기화 (`backend/supabase/config.toml`, `backend/supabase/seed.sql`)
 - [x] Supabase 클라우드 `dev`(개발자 개인 조직) 및 `prod`(‘벌컥’ 전용 무료 조직) 프로젝트 생성 + Storage 비공개 버킷 3종(`inquiry-screenshots`, `recipe-images`, `manual-images`) 생성
 - [x] 카카오 디벨로퍼스 앱 생성 → 개인 개발자 비즈 앱 전환(이메일 필수 동의) 및 `dev`·`prod` Supabase Auth Kakao OAuth 제공자 연결 (`dev` 로컬·Cloudflare `dev`/`prod` Redirect URL 및 `prod` Site URL 등록 완료)
 - [x] 기존 벌컥 디스코드 서버에 관리자 관제실 채널 3개와 `DEV 테스트` 채널 3개 구성 및 채널별 Webhook 발급
 - [x] Cloudflare Workers `bulkuk-dev` / `bulkuk-prod` 무료 플랜 생성 및 환경별 런타임 변수·Secrets 8종(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `DISCORD_WEBHOOK_*` 3종, `DISCORD_DEVELOPER_USER_ID`) 등록
-- [ ] Cloudflare Workers `bulkuk-dev` / `bulkuk-prod` GitHub(`dev`/`main` 브랜치) 자동 배포 연결 (Root directory: `frontend`, `@opennextjs/cloudflare` — `frontend/` 스캐폴딩 및 `dev` 브랜치 생성 후 연결)
+- [ ] Cloudflare Workers `bulkuk-dev` / `bulkuk-prod` GitHub(`dev`/`main` 브랜치) 자동 배포 연결 (Root directory: `frontend`, `@opennextjs/cloudflare` — PR 머지 및 `dev` 브랜치 생성 후 연결)
 - [x] GitHub Actions 저장소 Secrets 7개 등록 (`SUPABASE_ACCESS_TOKEN`, 환경별 프로젝트 ID·DB 비밀번호, `CRON_SECRET`, `PROD_APP_URL`)
-- [ ] GitHub Actions 워크플로우 구성 (`deploy-dev.yml`, `deploy-prod.yml` DB `db push` + `daily-maintenance-sync.yml` 06:00 KST `/api/cron/daily-sync` Keep-Alive 호출)
+- [x] GitHub Actions 워크플로우 구성 (`ci.yml`, `deploy-dev.yml`, `deploy-prod.yml` DB `db push` + `daily-maintenance-sync.yml` 06:00 KST `/api/cron/daily-sync` Keep-Alive 호출 및 엔드포인트 구현)
 
 ### Phase 1. M1 데이터베이스 스키마 & RLS (`backend/supabase/migrations/`)
-- [ ] 초기 마이그레이션 작성: `stores`, `profiles`(공용 신원·PII 0%), `employee_pay_profiles`(입·퇴사일·연락처·계좌), `employee_pay_terms`(적용일별 급여 조건·`default_break_minutes` 기본 0분, `OWNER` 미생성), `invite_codes`(`created_by` NULLABLE — Day-0 `OWNER` 부트스트랩 지원), `shifts`(근무표·대타/시간 변경 요청·미근무 기록), `daily_operations`(체크리스트 스냅샷 포함), `attendance_logs`(영업일·실제 휴게·미오픈 확인 결과), `payroll_runs`(확정 월 잠금), `payroll_snapshots`(시급/월급 스냅샷·선택 조정 금액 포함), `support_inquiries`, `recipes`, `operation_manuals`, `supply_requests` + 공용 `set_updated_at()` 트리거
-- [ ] 제약 조건 및 인덱스 검증 (`profiles(id, store_id)` Unique + `employee_pay_profiles` 복합 FK, `daily_operations`의 `(store_id, business_date)` Unique 및 단일 `OPENED` 부분 유니크 인덱스, `attendance_logs`의 `(store_id, business_date, profile_id)` Unique, `recipes` / `operation_manuals` / `supply_requests` 복합 인덱스, `stores.allowed_radius_m` 30~50m 범위, `profiles` 소프트 비활성화 전제 `ON DELETE RESTRICT` 등)
-- [ ] `SECURITY DEFINER STABLE SET search_path = public` 헬퍼 함수(`is_active = true` 퇴사자 차단 포함), 전 테이블 RLS(`supply_requests` `CREW` `WITH CHECK` 상태 불변 강제 포함), 원자적 RPC(`create_staff_profile`, `redeem_invite_code`, `record_attendance`, `open_store`, `close_store`, `adjust_attendance`, `request_shift_change`, `review_shift`, `confirm_payroll`) 및 Storage RLS 정책(`inquiry-screenshots`, `recipe-images`, `manual-images` 고유 UUID 경로) 작성
-- [ ] 영업일·근태·정산·근무 일정·직원·초대 코드 데이터에 직원 세션 직접 쓰기 및 서버 전용 RPC 직접 실행 권한 회수. 서버 경유 쓰기는 매장 단위 트랜잭션 잠금과 역할·상태 검증 적용
-- [ ] `dev` 테스트용 시드 데이터(`backend/supabase/seed.sql`) 작성 및 `supabase --workdir backend db push` 반영·검증
+- [x] 초기 마이그레이션 작성(`20261203000100_m1_core_schema.sql`): `stores`, `profiles`(공용 신원·PII 0%), `employee_pay_profiles`(입·퇴사일·연락처·계좌), `employee_pay_terms`(적용일별 급여 조건·`default_break_minutes` 기본 0분, `OWNER` 미생성), `invite_codes`(`created_by` NULLABLE — Day-0 `OWNER` 부트스트랩 지원), `shifts`(근무표·대타/시간 변경 요청·미근무 기록), `daily_operations`(체크리스트 스냅샷 포함), `attendance_logs`(영업일·실제 휴게·미오픈 확인 결과), `payroll_runs`(확정 월 잠금), `payroll_snapshots`(시급/월급 스냅샷·선택 조정 금액 포함), `support_inquiries`, `recipes`, `operation_manuals`, `supply_requests` + 공용 `set_updated_at()` 트리거
+- [x] 제약 조건 및 인덱스 검증 (`profiles(id, store_id)` Unique + `employee_pay_profiles` 복합 FK, `daily_operations`의 `(store_id, business_date)` Unique 및 단일 `OPENED` 부분 유니크 인덱스, `attendance_logs`의 `(store_id, business_date, profile_id)` Unique, `recipes` / `operation_manuals` / `supply_requests` 복합 인덱스, `stores.allowed_radius_m` 30~50m 범위, `profiles` 소프트 비활성화 전제 `ON DELETE RESTRICT` 등 — PostgreSQL 17 실엔진 검증 통과)
+- [x] `SECURITY DEFINER STABLE SET search_path = public` 헬퍼 함수(`is_active = true` 퇴사자 차단 포함), 전 테이블 RLS(`supply_requests` `CREW` `WITH CHECK` 상태 불변 강제 포함), 원자적 RPC(`create_staff_profile`, `redeem_invite_code`, `record_attendance`, `open_store`, `close_store`, `adjust_attendance`, `request_shift_change`, `review_shift`, `confirm_payroll` 등) 및 Storage RLS 정책(`inquiry-screenshots`, `recipe-images`, `manual-images` 고유 UUID 경로) 작성 (`20261203000200`, `20261203000300`)
+- [x] 영업일·근태·정산·근무 일정·직원·초대 코드 데이터에 직원 세션 직접 쓰기 및 서버 전용 RPC 직접 실행 권한 회수. 서버 경유 쓰기는 매장 단위 트랜잭션 잠금과 역할·상태 검증 적용 (PostgreSQL 17 인수 시나리오 8종 검증 통과)
+- [ ] `dev` 테스트용 시드 데이터(`backend/supabase/seed.sql`) 작성 완료 — `dev` 클라우드 `db push` 반영·검증 (`dev` 브랜치 푸시 시 `deploy-dev.yml` 자동 반영 확인)
 
 ### Phase 2. 인증 & 6자리 초대 코드 온보딩 (`M1-F1`)
 - [ ] 진입/온보딩 화면(`/auth`) 및 퇴사자 차단 화면(`/auth/inactive`) 구현: 다크 스플래시 → [카카오로 3초 시작하기]
