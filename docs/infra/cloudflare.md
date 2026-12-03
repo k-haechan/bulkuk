@@ -1,0 +1,150 @@
+# Cloudflare Workers 설정·배포 가이드
+
+**‘벌컥(Bulkuk)’**의 Next.js App Router 풀스택 앱(`frontend/`)은 상업 매장 운영이 무료 플랜 약관상 허용되는 **Cloudflare Workers + `@opennextjs/cloudflare`**로 호스팅합니다([ADR-0001](../adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md)).
+
+---
+
+## 1. Workers 구성 및 설정 파일
+
+### 1.1 환경별 Worker 매핑
+
+| 환경 | Worker 이름 | 연결 Git 브랜치 | `wrangler.jsonc` 환경 | PR Preview Builds |
+| :--- | :--- | :--- | :--- | :--- |
+| **운영 (`prod`)** | `bulkuk-prod` | `main` | 기본(Top-level) | **비활성화** (PR 체크 중복·혼선 방지) |
+| **개발 (`dev`)** | `bulkuk-dev` | `dev` | `env.dev` | 필요 시 `dev` 측만 사용 |
+
+### 1.2 핵심 설정 파일 해설
+
+#### [`frontend/wrangler.jsonc`](../../frontend/wrangler.jsonc)
+```jsonc
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "bulkuk-prod",
+  "keep_vars": true,
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "bulkuk-prod"
+    }
+  ],
+  "env": {
+    "dev": {
+      "name": "bulkuk-dev",
+      "services": [
+        {
+          "binding": "WORKER_SELF_REFERENCE",
+          "service": "bulkuk-dev"
+        }
+      ]
+    }
+  }
+}
+```
+
+- **`main` / `assets`:** `@opennextjs/cloudflare`가 생성하는 `.open-next/worker.js`와 정적 자산 `.open-next/assets`를 Workers에 바인딩합니다.
+- **`keep_vars: true` (필수):** Cloudflare 대시보드에 등록해 둔 Plaintext 변수와 Secrets가 Wrangler 재배포 시 삭제·덮어쓰기되지 않도록 보존합니다.
+- **`compatibility_flags`:**
+  - `nodejs_compat`: Next.js 서버 코드 및 `@supabase/ssr` 실행에 필수.
+  - `global_fetch_strictly_public`: Cloudflare OpenNext 권장 보안 플래그.
+- **`WORKER_SELF_REFERENCE`:** OpenNext 내부 라우팅·ISR/재검증 자기 호출에 필요하며, `prod`(`bulkuk-prod`)와 `env.dev`(`bulkuk-dev`) 각각 **자기 Worker 이름과 일치**해야 합니다.
+
+#### [`frontend/open-next.config.ts`](../../frontend/open-next.config.ts) & [`frontend/next.config.ts`](../../frontend/next.config.ts)
+- `open-next.config.ts`: `defineCloudflareConfig()` 기본 어댑터를 사용합니다.
+- `next.config.ts`:
+  - 개발 모드(`NODE_ENV === "development"`)에서 `initOpenNextCloudflareForDev()`를 호출해 로컬 개발과 Workers 런타임 차이를 줄입니다.
+  - `images: { unoptimized: true }`: Cloudflare 무료 티어에서 Next.js 기본 이미지 최적화 서버 의존성을 제거합니다(클라이언트 리사이즈 후 Supabase Storage 직통 업로드 정책과 일관성 유지, [ADR-0006](../adr/0006-클라이언트-직통-storage-업로드-및-고유-uuid-경로.md)).
+
+---
+
+## 2. Cloudflare 대시보드 & GitHub 자동 배포 설정
+
+Cloudflare Dashboard → **Workers & Pages**에서 `bulkuk-prod`, `bulkuk-dev` 2개 Worker를 각각 GitHub `bulkuk` 레포지토리에 연결합니다.
+
+### 2.1 `bulkuk-prod` (`main` 브랜치)
+- **Root directory:** `frontend`
+- **Production branch:** `main`
+- **Build command:** `npm run cf:build` *(또는 CI/빌드 단계 포함 `npm ci` 자동 실행 후 OpenNext 빌드)*
+- **Deploy command:** `npx opennextjs-cloudflare deploy` *(또는 `npm run cf:deploy`)*
+- **Non-production / Preview builds:** **Off (비활성화)** — 피처 브랜치 PR마다 `bulkuk-prod`가 불필요하게 프리뷰 빌드를 트리거해 PR 체크가 중복되거나 실패하는 현상을 방지합니다(커밋 `f2fe419`).
+
+### 2.2 `bulkuk-dev` (`dev` 브랜치)
+- **Root directory:** `frontend`
+- **Production branch (이 Worker 기준):** `dev`
+- **Build command:** `npm run cf:build`
+- **Deploy command:** `npx opennextjs-cloudflare deploy --env dev` *(또는 `npm run cf:deploy:dev`)*
+
+> [!NOTE]
+> `wrangler.jsonc`의 `env.dev` 블록을 사용하므로 `bulkuk-dev` 배포 시 반드시 **`--env dev`** 플래그가 포함되어야 `bulkuk-prod`에 덮어쓰기되지 않습니다.
+
+### 2.3 런타임 환경 변수 및 Secrets 등록
+
+각 Worker → **Settings → Variables and Secrets**에서 [`README.md` 4.1절](README.md#41-cloudflare-workers-런타임-변수--secrets-m1-기준-8종)의 8종을 환경별로 등록합니다.
+
+- **Plaintext 변수:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `DISCORD_DEVELOPER_USER_ID`
+- **Encrypted Secrets:** `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`
+
+CLI로 시크릿을 갱신해야 할 경우:
+```bash
+# dev Worker 시크릿 등록
+npx --prefix frontend wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env dev
+
+# prod Worker 시크릿 등록
+npx --prefix frontend wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+```
+
+> **주의 (`NEXT_PUBLIC_*` 빌드 시점 인라인):** Next.js의 `NEXT_PUBLIC_*` 변수는 클라이언트 번들에 빌드 타임에 인라인됩니다. Cloudflare Workers **Build variables**에도 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`를 동일하게 설정해 두어야 클라이언트 번들이 올바른 환경의 Supabase URL/Anon Key를 참조합니다.
+
+---
+
+## 3. 로컬 검증 및 수동 CLI 배포 명령어
+
+[`frontend/package.json`](../../frontend/package.json)에 표준 스크립트가 정의되어 있습니다.
+
+```bash
+# 1. Next.js 기본 개발 서버 (Supabase dev 연결)
+npm --prefix frontend run dev
+
+# 2. 정적 검사 및 단위 테스트 (PR CI와 동일)
+npm --prefix frontend run typecheck
+npm --prefix frontend run lint
+npm --prefix frontend run test
+npm --prefix frontend run build
+
+# 3. OpenNext Cloudflare 번들 빌드 검증 (업그레이드·의존성 변경 시 필수)
+npm --prefix frontend run cf:build
+
+# 4. 로컬 Cloudflare Workers 런타임(workerd) 프리뷰
+npm --prefix frontend run cf:preview
+
+# 5. 수동 CLI 배포 (긴급 복구 시에만 사용, 평상시는 Git 자동 배포 사용)
+npm --prefix frontend run cf:deploy:dev   # -> bulkuk-dev
+npm --prefix frontend run cf:deploy       # -> bulkuk-prod
+```
+
+---
+
+## 4. 무료 티어 제약 및 실전 트러블슈팅
+
+### 4.1 `next@16.4.6` 버전 고정 (`@opennextjs/cloudflare` 호환성)
+- **현상:** `next@16.5.0` 적용 시 `@opennextjs/cloudflare` (`^1.20.19`) 빌드/런타임 호환성 문제가 발생하여 `next`와 `eslint-config-next`를 **`16.4.6`**으로 정확히 고정했습니다(커밋 `b9ec30c`).
+- **원칙:** `next` 또는 `@opennextjs/cloudflare` 버전을 올릴 때는 반드시 `npm --prefix frontend run cf:build`와 `bulkuk-dev` 실배포를 먼저 통과한 뒤 `main`에 머지합니다.
+
+### 4.2 `keep_vars: true` 누락 시 대시보드 환경 변수 소실
+- **현상:** `wrangler.jsonc`에 `keep_vars: true`가 없고 `vars` 블록도 비어 있으면, Wrangler 배포가 대시보드에 수동 등록한 Plaintext 변수를 지울 수 있습니다(커밋 `b9ec30c`에서 보강).
+- **원칙:** `wrangler.jsonc` 최상단의 `"keep_vars": true` 설정을 절대 제거하지 않으며, 민감 키는 모두 Cloudflare **Secret**으로 저장합니다.
+
+### 4.3 `bulkuk-prod` PR Preview Builds 비활성화
+- **현상:** `bulkuk-prod`에 Non-production preview builds가 켜져 있으면 피처 브랜치 PR 생성 시마다 운영 Worker 설정으로 프리뷰 빌드가 중복 실행되어 GitHub PR 체크에 혼선이 발생합니다(커밋 `f2fe419`).
+- **원칙:** `bulkuk-prod`는 `main` 브랜치 전용 프로덕션 빌드만 활성화하고, 피처/개발 검증은 `dev` 브랜치 및 `bulkuk-dev`를 사용합니다.
+
+### 4.4 Workers 무료 티어 3MB 압축 번들 제한 및 런타임 제약
+- Cloudflare Workers 무료 티어는 **일 10만 요청**, **압축 번들 크기 3MB** 제한이 있습니다.
+- Node 전용 네이티브 바이너리나 무거운 SDK(예: M4 구글 시트 연동 시 `googleapis`) 도입을 금지하고, Web Standard `fetch()` + Web Crypto(`crypto.subtle`)를 우선 사용합니다([ADR-0001](../adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md)).
+- Next.js `after()`를 사용하는 디스코드 비동기 알림(`lib/discord/notify.ts`)은 Cloudflare `ctx.waitUntil`로 매핑되어 실행되므로, Phase 3 구현 후 `bulkuk-dev` 실배포 환경에서 3초 타임아웃 및 장애 비차단 동작을 반드시 실검증합니다.
