@@ -1,0 +1,176 @@
+import type { PayType, UserRole } from "@/types/auth";
+
+export interface CreateStaffFormInput {
+  name: string;
+  role: UserRole;
+  payType: PayType;
+  hourlyWage?: number | null;
+  monthlySalary?: number | null;
+  employmentStartedOn: string;
+  roundingUnit?: number;
+  defaultBreakMinutes?: number;
+  phone?: string | null;
+  bankAccount?: string | null;
+  inviteExpiresHours?: number;
+}
+
+export interface ValidatedCreateStaffPayload {
+  p_name: string;
+  p_role: "MANAGER" | "CREW";
+  p_pay_type: PayType;
+  p_hourly_wage: number | null;
+  p_monthly_salary: number | null;
+  p_employment_started_on: string;
+  p_rounding_unit: 1 | 10;
+  p_default_break_minutes: number;
+  p_phone: string | null;
+  p_bank_account: string | null;
+  p_invite_expires_hours: number;
+}
+
+export type StaffValidationResult =
+  | { ok: true; data: ValidatedCreateStaffPayload }
+  | { ok: false; message: string };
+
+const DATE_ISO_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+export function getKstBusinessDate(now: Date = new Date()): string {
+  // KST (+09:00) minus 6-hour business-day boundary = UTC +03:00
+  const shifted = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+  return shifted.toISOString().slice(0, 10);
+}
+
+export function validateCreateStaffInput(
+  input: CreateStaffFormInput,
+): StaffValidationResult {
+  const name = input.name.trim();
+  if (name.length < 1 || name.length > 20) {
+    return { ok: false, message: "직원 이름은 1~20자로 입력해 주세요." };
+  }
+
+  if (input.role !== "CREW" && input.role !== "MANAGER") {
+    return {
+      ok: false,
+      message: "직원 등록은 크루(CREW) 또는 매니저(MANAGER) 직급만 가능합니다.",
+    };
+  }
+
+  if (input.payType !== "HOURLY" && input.payType !== "MONTHLY") {
+    return { ok: false, message: "급여 형태를 선택해 주세요." };
+  }
+
+  const startedOn = input.employmentStartedOn.trim();
+  if (!DATE_ISO_PATTERN.test(startedOn)) {
+    return {
+      ok: false,
+      message: "입사일은 YYYY-MM-DD 형식으로 입력해 주세요.",
+    };
+  }
+
+  const roundingUnit = input.roundingUnit === 1 ? 1 : 10;
+
+  let hourlyWage: number | null = null;
+  let monthlySalary: number | null = null;
+  let defaultBreakMinutes = 0;
+
+  if (input.payType === "HOURLY") {
+    const wage = Number(input.hourlyWage);
+    if (!Number.isInteger(wage) || wage <= 0 || wage > 1_000_000) {
+      return {
+        ok: false,
+        message: "시급은 1원 이상 1,000,000원 이하의 정수로 입력해 주세요.",
+      };
+    }
+    hourlyWage = wage;
+
+    const rawBreak =
+      input.defaultBreakMinutes === undefined
+        ? 0
+        : Number(input.defaultBreakMinutes);
+    if (!Number.isInteger(rawBreak) || rawBreak < 0 || rawBreak > 480) {
+      return {
+        ok: false,
+        message: "기본 휴게시간은 0분 이상 480분 이하의 정수로 입력해 주세요.",
+      };
+    }
+    defaultBreakMinutes = rawBreak;
+  } else {
+    const salary = Number(input.monthlySalary);
+    if (!Number.isInteger(salary) || salary <= 0 || salary > 50_000_000) {
+      return {
+        ok: false,
+        message: "월급은 1원 이상 50,000,000원 이하의 정수로 입력해 주세요.",
+      };
+    }
+    monthlySalary = salary;
+    // Monthly staff always have default_break_minutes = 0 per DB constraint
+    defaultBreakMinutes = 0;
+  }
+
+  const phone = input.phone?.trim() || null;
+  if (phone && phone.length > 30) {
+    return { ok: false, message: "연락처는 30자 이하로 입력해 주세요." };
+  }
+
+  const bankAccount = input.bankAccount?.trim() || null;
+  if (bankAccount && bankAccount.length > 60) {
+    return { ok: false, message: "급여 계좌는 60자 이하로 입력해 주세요." };
+  }
+
+  const rawExpires =
+    input.inviteExpiresHours === undefined
+      ? 72
+      : Number(input.inviteExpiresHours);
+  const inviteExpiresHours =
+    Number.isInteger(rawExpires) && rawExpires >= 1 && rawExpires <= 720
+      ? rawExpires
+      : 72;
+
+  return {
+    ok: true,
+    data: {
+      p_name: name,
+      p_role: input.role,
+      p_pay_type: input.payType,
+      p_hourly_wage: hourlyWage,
+      p_monthly_salary: monthlySalary,
+      p_employment_started_on: startedOn,
+      p_rounding_unit: roundingUnit,
+      p_default_break_minutes: defaultBreakMinutes,
+      p_phone: phone,
+      p_bank_account: bankAccount,
+      p_invite_expires_hours: inviteExpiresHours,
+    },
+  };
+}
+
+export function mapStaffRpcError(errorMessage: string): string {
+  const msg = errorMessage.toUpperCase();
+
+  if (msg.includes("FORBIDDEN_ROLE")) {
+    return "사장님(OWNER) 권한으로만 실행할 수 있습니다.";
+  }
+  if (msg.includes("INACTIVE_PROFILE")) {
+    return "비활성화된 계정으로는 요청할 수 없습니다.";
+  }
+  if (msg.includes("OWNER_PAY_PROFILE_NOT_ALLOWED")) {
+    return "사장(OWNER) 계정은 급여 정산 대상이 아니므로 직원 등록으로 생성할 수 없습니다.";
+  }
+  if (msg.includes("PAYROLL_LOCKED")) {
+    return "이미 급여가 확정된 월의 입사일로는 등록할 수 없습니다.";
+  }
+  if (msg.includes("PROFILE_ALREADY_LINKED")) {
+    return "이미 카카오 계정이 연결된 직원은 초대 코드를 재발급할 수 없습니다.";
+  }
+  if (msg.includes("STAFF_NOT_FOUND_OR_INACTIVE")) {
+    return "재직 중인 직원 프로필을 찾지 못했습니다.";
+  }
+  if (msg.includes("INVALID_DEFAULT_BREAK_MINUTES")) {
+    return "기본 휴게시간은 0분 이상으로 입력해 주세요.";
+  }
+  if (msg.includes("EMPLOYMENT_START_REQUIRED")) {
+    return "입사일을 입력해 주세요.";
+  }
+
+  return "직원 처리 중 오류가 발생했습니다. 입력 값을 확인한 뒤 다시 시도해 주세요.";
+}
