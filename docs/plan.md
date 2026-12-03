@@ -27,10 +27,12 @@
 - [ ] `frontend/`에 Next.js (App Router, TypeScript) + Tailwind CSS + `@opennextjs/cloudflare` (`wrangler.jsonc` `nodejs_compat` 포함) 설정 및 [`DESIGN.md`](../DESIGN.md) 다크 테마 토큰(`#151715`, `#20221F`, `#F7BA55`) 구성
 - [ ] 벌컥(Bulkuk) 전용 PWA 설정 (`frontend/public/manifest.json`, `frontend/public/brand/` SVG 로고, 아이콘, 다크 스플래시, 메타 태그)
 - [ ] `backend/`에 Supabase CLI 초기화 (`backend/supabase/config.toml`, `backend/supabase/seed.sql`) 및 `dev` 프로젝트 연결(`supabase --workdir backend link`)
-- [ ] Supabase 클라우드 `dev`(개발자 개인 조직) 및 `prod`(‘벌컥’ 전용 무료 조직) 프로젝트 생성 + Storage 비공개 버킷 3종(`inquiry-screenshots`, `recipe-images`, `manual-images`) 생성
-- [ ] 카카오 디벨로퍼스 앱 생성 → 개인 개발자 비즈 앱 전환(이메일 필수 동의) 및 Supabase Auth Kakao OAuth(`@supabase/ssr`) 연결
-- [ ] 디스코드 관리자 관제실 서버 생성 (`#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의` + `dev` 테스트 전용 채널 분리) 및 Webhook URL·`CRON_SECRET`을 Cloudflare 환경 변수 Secrets(`dev`/`prod` 분리)에 등록
-- [ ] Cloudflare Workers/Pages `dev`/`main` 브랜치 연동 배포 설정 (Root directory: `frontend`, `@opennextjs/cloudflare`)
+- [x] Supabase 클라우드 `dev`(개발자 개인 조직) 및 `prod`(‘벌컥’ 전용 무료 조직) 프로젝트 생성 + Storage 비공개 버킷 3종(`inquiry-screenshots`, `recipe-images`, `manual-images`) 생성
+- [x] 카카오 디벨로퍼스 앱 생성 → 개인 개발자 비즈 앱 전환(이메일 필수 동의) 및 `dev`·`prod` Supabase Auth Kakao OAuth 제공자 연결 (`dev` 로컬·Cloudflare `dev`/`prod` Redirect URL 및 `prod` Site URL 등록 완료)
+- [x] 기존 벌컥 디스코드 서버에 관리자 관제실 채널 3개와 `DEV 테스트` 채널 3개 구성 및 채널별 Webhook 발급
+- [x] Cloudflare Workers `bulkuk-dev` / `bulkuk-prod` 무료 플랜 생성 및 환경별 런타임 변수·Secrets 8종(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `DISCORD_WEBHOOK_*` 3종, `DISCORD_DEVELOPER_USER_ID`) 등록
+- [ ] Cloudflare Workers `bulkuk-dev` / `bulkuk-prod` GitHub(`dev`/`main` 브랜치) 자동 배포 연결 (Root directory: `frontend`, `@opennextjs/cloudflare` — `frontend/` 스캐폴딩 및 `dev` 브랜치 생성 후 연결)
+- [x] GitHub Actions 저장소 Secrets 7개 등록 (`SUPABASE_ACCESS_TOKEN`, 환경별 프로젝트 ID·DB 비밀번호, `CRON_SECRET`, `PROD_APP_URL`)
 - [ ] GitHub Actions 워크플로우 구성 (`deploy-dev.yml`, `deploy-prod.yml` DB `db push` + `daily-maintenance-sync.yml` 06:00 KST `/api/cron/daily-sync` Keep-Alive 호출)
 
 ### Phase 1. M1 데이터베이스 스키마 & RLS (`backend/supabase/migrations/`)
