@@ -18,8 +18,6 @@ export interface AdminStaffItem {
   isLinked: boolean;
   employmentStartedOn: string | null;
   employmentEndedOn: string | null;
-  phone: string | null;
-  bankAccount: string | null;
   payTerm: AdminPayTermSummary | null;
   upcomingPayTerm: AdminPayTermSummary | null;
   activeInvite: {
@@ -42,8 +40,6 @@ export interface AdminPayProfileRow {
   profile_id: string;
   employment_started_on: string;
   employment_ended_on: string | null;
-  phone: string | null;
-  bank_account: string | null;
 }
 
 export interface AdminPayTermRow {
@@ -177,8 +173,6 @@ export function assembleAdminStaffList(
         isLinked: p.auth_user_id !== null,
         employmentStartedOn: payProfile?.employment_started_on ?? null,
         employmentEndedOn: payProfile?.employment_ended_on ?? null,
-        phone: payProfile?.phone ?? null,
-        bankAccount: payProfile?.bank_account ?? null,
         payTerm: currentTerm ? toPayTermSummary(currentTerm) : null,
         upcomingPayTerm: upcomingTerm ? toPayTermSummary(upcomingTerm) : null,
         activeInvite: activeInviteMap.get(p.id) ?? null,

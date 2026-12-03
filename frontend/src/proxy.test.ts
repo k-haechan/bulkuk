@@ -134,4 +134,24 @@ describe("proxy session cookie & cache-prevention headers", () => {
     expect(res.cookies.get("sb-access-token")?.value).toBe("tok-2");
     expect(res.cookies.get("sb-refresh-token")?.value).toBe("ref-2");
   });
+
+  it("does not redirect /api/* requests (Route Handlers own JSON 401/403 & token auth)", async () => {
+    mockCreateServerClient.mockImplementation(() => ({
+      auth: {
+        getUser: async () => ({ data: { user: null }, error: null }),
+      },
+    }));
+
+    for (const path of ["/api/bot-query", "/api/attendance/verify-gps"]) {
+      const req = new NextRequest(
+        `https://bulkuk-dev.example.workers.dev${path}`,
+        { method: "POST" },
+      );
+      const res = await proxy(req);
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("location")).toBeNull();
+    }
+    expect(mockAdminMaybeSingle).not.toHaveBeenCalled();
+  });
 });

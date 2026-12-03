@@ -45,9 +45,8 @@ async function loadAdminStaffData(
         .order("created_at", { ascending: true }),
       supabase
         .from("employee_pay_profiles")
-        .select(
-          "profile_id, employment_started_on, employment_ended_on, phone, bank_account",
-        )
+        // PII(phone, bank_account)는 클라이언트 RSC payload로 직렬화되지 않도록 조회하지 않는다.
+        .select("profile_id, employment_started_on, employment_ended_on")
         .eq("store_id", storeId),
       supabase
         .from("employee_pay_terms")

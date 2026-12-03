@@ -28,6 +28,10 @@ function applyCookiesAndHeaders(
   }
 }
 
+function isApiPath(pathname: string): boolean {
+  return pathname === "/api" || pathname.startsWith("/api/");
+}
+
 async function resolveRouteState(
   authUserId: string | null,
   supabaseUrl: string,
@@ -107,6 +111,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // `/api/*` Route Handlers는 세션 쿠키 갱신만 수행하고 페이지 리다이렉트를 적용하지 않는다.
+  // 인증·권한은 각 Route Handler가 JSON 401/403 또는 전용 토큰(X-Bot-Query-Token 등)으로 직접 검증한다.
+  if (isApiPath(request.nextUrl.pathname)) {
+    return response;
+  }
 
   const routeState = await resolveRouteState(
     user?.id ?? null,
