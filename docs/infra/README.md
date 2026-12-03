@@ -122,3 +122,4 @@ GitHub Repository Settings → **Secrets and variables → Actions**에 등록�
 1. [`frontend/.env.example`](../../frontend/.env.example)을 `frontend/.env.local`로 복사합니다(`.gitignore` 대상, 커밋 금지).
 2. **`dev` 환경 값만** 기입합니다(`prod`의 `SUPABASE_SERVICE_ROLE_KEY`나 운영 Discord Webhook을 로컬에 넣지 않습니다).
 3. `npm --prefix frontend run dev` 실행 시 `next.config.ts`의 `initOpenNextCloudflareForDev()`가 Cloudflare 로컬 바인딩을 초기화하고, Supabase는 클라우드 `dev` 프로젝트에 직접 연결됩니다.
+4. 로컬에서 `prod` 긴급 배포(`cf:deploy`)를 실행해야 할 때는 `.env.local`의 `dev` 공개 변수가 운영 번들에 인라인되지 않도록 반드시 [`cloudflare.md` 3절](cloudflare.md#3-로컬-검증-및-수동-cli-배포-명령어)의 `prod` 공개 변수 명시 주입 절차를 따릅니다.

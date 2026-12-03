@@ -90,13 +90,17 @@ Cloudflare Dashboard → **Workers & Pages**에서 `bulkuk-prod`, `bulkuk-dev` 2
 - **Plaintext 변수:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `DISCORD_DEVELOPER_USER_ID`
 - **Encrypted Secrets:** `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`
 
-CLI로 시크릿을 갱신해야 할 경우:
-```bash
-# dev Worker 시크릿 등록
-npx --prefix frontend wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env dev
+CLI로 시크릿을 갱신해야 할 경우 **`frontend/` 디렉터리에서 실행**하거나 저장소 루트에서 **`--config frontend/wrangler.jsonc`**를 명시해야 Wrangler가 `bulkuk-prod` / `bulkuk-dev`(`env.dev`) 설정을 정상 인식합니다.
 
-# prod Worker 시크릿 등록
-npx --prefix frontend wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+```bash
+# 방법 1: frontend/ 디렉터리에서 실행 (wrangler.jsonc 자동 탐색)
+cd frontend
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env dev   # -> bulkuk-dev
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY             # -> bulkuk-prod
+
+# 방법 2: 저장소 루트에서 --config 명시
+npx --prefix frontend wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config frontend/wrangler.jsonc --env dev
+npx --prefix frontend wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config frontend/wrangler.jsonc
 ```
 
 > **주의 (`NEXT_PUBLIC_*` 빌드 시점 인라인):** Next.js의 `NEXT_PUBLIC_*` 변수는 클라이언트 번들에 빌드 타임에 인라인됩니다. Cloudflare Workers **Build variables**에도 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`를 동일하게 설정해 두어야 클라이언트 번들이 올바른 환경의 Supabase URL/Anon Key를 참조합니다.
@@ -123,9 +127,30 @@ npm --prefix frontend run cf:build
 # 4. 로컬 Cloudflare Workers 런타임(workerd) 프리뷰
 npm --prefix frontend run cf:preview
 
-# 5. 수동 CLI 배포 (긴급 복구 시에만 사용, 평상시는 Git 자동 배포 사용)
-npm --prefix frontend run cf:deploy:dev   # -> bulkuk-dev
-npm --prefix frontend run cf:deploy       # -> bulkuk-prod
+# 5. 수동 CLI 배포 (평상시는 Git 자동 배포 사용)
+npm --prefix frontend run cf:deploy:dev   # -> bulkuk-dev (frontend/.env.local의 dev 값 사용)
+```
+
+> [!CAUTION]
+> **로컬 긴급 `prod` 배포(`cf:deploy`) 시 `dev` 공개 변수 혼입 주의:**  
+> `cf:deploy`는 로컬에서 `opennextjs-cloudflare build`를 다시 실행합니다. [`README.md` 4.3절](README.md#43-로컬-개발-환경-frontendenvlocal)에 따라 `frontend/.env.local`에는 `dev` 값이 들어 있으므로, 그대로 `npm --prefix frontend run cf:deploy`를 실행하면 **`dev` Supabase URL과 Anon Key가 운영 브라우저 번들에 고정**됩니다.
+>
+> 운영 배포는 원칙적으로 `main` 브랜치 GitHub 자동 배포(Cloudflare Build Variables)를 사용하며, 로컬 긴급 복구가 불가피할 때는 **빌드 전에 `prod` 공개 변수 2개를 셸 환경 변수로 명시 주입**(`process.env`가 `.env.local`보다 우선)하고 대상 프로젝트 URL을 확인한 뒤 실행합니다.
+
+```bash
+# [긴급 복구 전용 · macOS/Linux bash] prod 공개 변수 명시 주입 후 배포
+NEXT_PUBLIC_SUPABASE_URL="https://<prod-project-ref>.supabase.co" \
+NEXT_PUBLIC_SUPABASE_ANON_KEY="<prod-anon-key>" \
+npm --prefix frontend run cf:deploy
+```
+
+```powershell
+# [긴급 복구 전용 · Windows PowerShell] prod 공개 변수 명시 주입 → 대상 확인 → 배포 → 변수 정리
+$env:NEXT_PUBLIC_SUPABASE_URL = "https://<prod-project-ref>.supabase.co"
+$env:NEXT_PUBLIC_SUPABASE_ANON_KEY = "<prod-anon-key>"
+Write-Output "Target Supabase URL: $env:NEXT_PUBLIC_SUPABASE_URL"
+npm --prefix frontend run cf:deploy
+Remove-Item Env:NEXT_PUBLIC_SUPABASE_URL, Env:NEXT_PUBLIC_SUPABASE_ANON_KEY
 ```
 
 ---
