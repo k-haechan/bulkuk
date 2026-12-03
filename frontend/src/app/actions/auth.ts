@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import {
   classifyInviteRecord,
   isValidInviteCodeFormat,
@@ -230,9 +229,21 @@ export async function redeemInviteCode(
   };
 }
 
-export async function signOutAction(): Promise<never> {
+export type SignOutResult =
+  | { ok: true }
+  | { ok: false; message: string };
+
+export async function signOutAction(): Promise<SignOutResult> {
   const supabase = await createSupabaseServerClient();
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: "local" });
+
+  if (error) {
+    return {
+      ok: false,
+      message: "로그아웃 처리 중 오류가 발생했습니다. 다시 시도해 주세요.",
+    };
+  }
+
   revalidatePath("/", "layout");
-  redirect("/auth");
+  return { ok: true };
 }

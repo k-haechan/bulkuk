@@ -1,4 +1,14 @@
+import { getKstBusinessDate } from "@/lib/auth/staff";
 import type { PayType, UserRole } from "@/types/auth";
+
+export interface AdminPayTermSummary {
+  effectiveFrom: string;
+  payType: PayType;
+  hourlyWage: number | null;
+  monthlySalary: number | null;
+  roundingUnit: number;
+  defaultBreakMinutes: number;
+}
 
 export interface AdminStaffItem {
   id: string;
@@ -10,14 +20,8 @@ export interface AdminStaffItem {
   employmentEndedOn: string | null;
   phone: string | null;
   bankAccount: string | null;
-  payTerm: {
-    effectiveFrom: string;
-    payType: PayType;
-    hourlyWage: number | null;
-    monthlySalary: number | null;
-    roundingUnit: number;
-    defaultBreakMinutes: number;
-  } | null;
+  payTerm: AdminPayTermSummary | null;
+  upcomingPayTerm: AdminPayTermSummary | null;
   activeInvite: {
     code: string;
     expiresAt: string;
@@ -75,6 +79,17 @@ const ROLE_ORDER: Record<UserRole, number> = {
   CREW: 2,
 };
 
+function toPayTermSummary(term: AdminPayTermRow): AdminPayTermSummary {
+  return {
+    effectiveFrom: term.effective_from,
+    payType: term.pay_type,
+    hourlyWage: term.hourly_wage,
+    monthlySalary: term.monthly_salary,
+    roundingUnit: term.rounding_unit,
+    defaultBreakMinutes: term.default_break_minutes,
+  };
+}
+
 export function assembleAdminStaffList(
   responses: {
     profilesRes: QueryResponseLike<AdminProfileRow>;
@@ -83,6 +98,7 @@ export function assembleAdminStaffList(
     invitesRes: QueryResponseLike<AdminInviteCodeRow>;
   },
   nowMs: number,
+  businessDate: string = getKstBusinessDate(new Date(nowMs)),
 ): AdminStaffLoadResult {
   if (
     responses.profilesRes.error ||
@@ -107,10 +123,24 @@ export function assembleAdminStaffList(
     payProfileMap.set(row.profile_id, row);
   }
 
-  const latestTermMap = new Map<string, AdminPayTermRow>();
+  // Per M1 TRD Section 1.2: select the most recent term effective on or before `businessDate`.
+  // Track the earliest future-dated term separately so future raises never masquerade as current pay.
+  const currentTermMap = new Map<string, AdminPayTermRow>();
+  const upcomingTermMap = new Map<string, AdminPayTermRow>();
   for (const row of payTerms) {
-    if (!latestTermMap.has(row.profile_id)) {
-      latestTermMap.set(row.profile_id, row);
+    if (row.effective_from <= businessDate) {
+      const existing = currentTermMap.get(row.profile_id);
+      if (!existing || row.effective_from > existing.effective_from) {
+        currentTermMap.set(row.profile_id, row);
+      }
+    } else {
+      const existingUpcoming = upcomingTermMap.get(row.profile_id);
+      if (
+        !existingUpcoming ||
+        row.effective_from < existingUpcoming.effective_from
+      ) {
+        upcomingTermMap.set(row.profile_id, row);
+      }
     }
   }
 
@@ -134,8 +164,10 @@ export function assembleAdminStaffList(
     .map((p): AdminStaffItem => {
       const payProfile =
         p.role === "OWNER" ? null : (payProfileMap.get(p.id) ?? null);
-      const term =
-        p.role === "OWNER" ? null : (latestTermMap.get(p.id) ?? null);
+      const currentTerm =
+        p.role === "OWNER" ? null : (currentTermMap.get(p.id) ?? null);
+      const upcomingTerm =
+        p.role === "OWNER" ? null : (upcomingTermMap.get(p.id) ?? null);
 
       return {
         id: p.id,
@@ -147,16 +179,8 @@ export function assembleAdminStaffList(
         employmentEndedOn: payProfile?.employment_ended_on ?? null,
         phone: payProfile?.phone ?? null,
         bankAccount: payProfile?.bank_account ?? null,
-        payTerm: term
-          ? {
-              effectiveFrom: term.effective_from,
-              payType: term.pay_type,
-              hourlyWage: term.hourly_wage,
-              monthlySalary: term.monthly_salary,
-              roundingUnit: term.rounding_unit,
-              defaultBreakMinutes: term.default_break_minutes,
-            }
-          : null,
+        payTerm: currentTerm ? toPayTermSummary(currentTerm) : null,
+        upcomingPayTerm: upcomingTerm ? toPayTermSummary(upcomingTerm) : null,
         activeInvite: activeInviteMap.get(p.id) ?? null,
         hasExpiredOrUsedInvite: anyInviteSet.has(p.id),
       };

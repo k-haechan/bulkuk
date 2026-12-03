@@ -32,6 +32,7 @@ function parseAdminTab(raw: string | undefined): AdminTabKey {
 
 async function loadAdminStaffData(
   storeId: string,
+  businessDate: string,
 ): Promise<AdminStaffLoadResult> {
   const supabase = await createSupabaseServerClient();
 
@@ -82,6 +83,7 @@ async function loadAdminStaffData(
       },
     },
     Date.now(),
+    businessDate,
   );
 }
 
@@ -89,14 +91,18 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
   const session = await requireRole(["OWNER"], "/?notice=forbidden");
   const params = await searchParams;
   const initialTab = parseAdminTab(params.tab);
-  const loadResult = await loadAdminStaffData(session.profile.storeId);
+  const businessDate = getKstBusinessDate();
+  const loadResult = await loadAdminStaffData(
+    session.profile.storeId,
+    businessDate,
+  );
 
   return (
     <AdminPanelClient
       storeName={session.storeName}
       staff={loadResult.ok ? loadResult.staff : []}
       loadError={loadResult.ok ? null : loadResult.message}
-      defaultStartedOn={getKstBusinessDate()}
+      defaultStartedOn={businessDate}
       initialTab={initialTab}
     />
   );

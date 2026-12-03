@@ -57,7 +57,7 @@ supabase --workdir backend db push --remote --yes
 
 - **`dev` (`backend/supabase/seed.sql`):**
   - `supabase db push`는 스키마 마이그레이션만 적용하며 **`seed.sql`을 자동 실행하지 않습니다.**
-  - `dev` 테스트 환경 초기화가 필요할 때만 `seed.sql`을 `dev` DB에 수동 실행합니다(테스트 매장·3개 역할 프로필·샘플 초대 코드 `BLKOWN`/`BLKMGR`/`BLKCRW`·샘플 레시피/매뉴얼/필요 물품).
+  - `dev` 테스트 환경 초기화가 필요할 때만 `seed.sql`을 `dev` DB에 수동 실행합니다(테스트 매장·3개 역할 프로필·초기화 시 무작위 발급되는 6자리 초대 코드·샘플 레시피/매뉴얼/필요 물품). 발급된 무작위 초대 코드는 `dev` Supabase SQL Editor에서 `invite_codes` 테이블을 직접 조회해 확인합니다.
 - **`prod` (Day-0 `OWNER` 선물 부트스트랩):**
   - `seed.sql`을 절대 `prod`에 실행하지 않습니다.
   - 선물 전달 전 송리단길 매장 실좌표(`stores`) + 친구용 `OWNER` 프로필(`auth_user_id = NULL`) + 1회용 선물 초대 코드(`invite_codes.created_by = NULL`)만 별도 시딩하여, 선물 당일 친구 폰에서 카카오 로그인 후 직접 바인딩합니다([ADR-0002](../adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)).

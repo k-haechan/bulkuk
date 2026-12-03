@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { redirect } from "next/navigation";
-import { LogOut, ShieldAlert } from "lucide-react";
-import { signOutAction } from "@/app/actions/auth";
+import { ShieldAlert } from "lucide-react";
+import { SignOutButton } from "@/components/auth/SignOutButton";
 import { getAuthSessionState } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
@@ -106,15 +106,7 @@ export default async function AuthInactivePage() {
           주세요.
         </p>
 
-        <form action={signOutAction} className="mt-6">
-          <button
-            type="submit"
-            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[10px] border border-[#454a40] bg-[#2a2e27] px-4 text-sm font-semibold text-ink-primary transition-colors hover:bg-[#34392f]"
-          >
-            <LogOut className="h-4 w-4" />
-            로그아웃
-          </button>
-        </form>
+        <SignOutButton />
       </section>
     </div>
   );

@@ -348,13 +348,24 @@ export function AdminPanelClient({
                       cls: "bg-[#473b25] text-status-gold",
                     };
 
+              const displayTerm = member.payTerm ?? member.upcomingPayTerm;
+
               const paySummary = isOwner
                 ? "매장 전체 관리 · 급여 정산 제외"
                 : member.payTerm
                   ? member.payTerm.payType === "MONTHLY"
                     ? `월급제 ${formatWon(member.payTerm.monthlySalary)} · 기본 휴게 0분`
                     : `시급제 ${formatWon(member.payTerm.hourlyWage)}/시간 · ${member.payTerm.roundingUnit}원 절사 · 기본 휴게 ${member.payTerm.defaultBreakMinutes}분`
-                  : "급여 조건 미등록";
+                  : member.upcomingPayTerm
+                    ? member.upcomingPayTerm.payType === "MONTHLY"
+                      ? `${member.upcomingPayTerm.effectiveFrom} 적용 예정 · 월급제 ${formatWon(member.upcomingPayTerm.monthlySalary)}`
+                      : `${member.upcomingPayTerm.effectiveFrom} 적용 예정 · 시급제 ${formatWon(member.upcomingPayTerm.hourlyWage)}/시간`
+                    : "급여 조건 미등록";
+
+              const upcomingSuffix =
+                member.payTerm && member.upcomingPayTerm
+                  ? ` · ${member.upcomingPayTerm.effectiveFrom} 변경 예정`
+                  : "";
 
               return (
                 <div key={member.id} className="space-y-3 py-4 first:pt-1 last:pb-1">
@@ -379,15 +390,15 @@ export function AdminPanelClient({
                           <span className="rounded bg-[#33362f] px-1.5 py-0.5 text-[11px] font-semibold text-[#c0c3b7]">
                             {ROLE_LABELS[member.role]}
                           </span>
-                          {member.payTerm && (
+                          {displayTerm && (
                             <span
                               className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
-                                member.payTerm.payType === "MONTHLY"
+                                displayTerm.payType === "MONTHLY"
                                   ? "bg-[#28363e] text-status-blue"
                                   : "bg-[#33362f] text-[#c0c3b7]"
                               }`}
                             >
-                              {member.payTerm.payType === "MONTHLY"
+                              {displayTerm.payType === "MONTHLY"
                                 ? "월급제"
                                 : "시급제"}
                             </span>
@@ -395,6 +406,7 @@ export function AdminPanelClient({
                         </div>
                         <p className="mt-1 text-xs text-ink-muted tabular-nums">
                           {paySummary}
+                          {upcomingSuffix}
                           {member.employmentStartedOn
                             ? ` · 입사 ${member.employmentStartedOn}`
                             : ""}

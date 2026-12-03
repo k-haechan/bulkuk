@@ -128,8 +128,15 @@ export function AuthOnboardingClient({
 
   function handleSignOut() {
     if (isSigningOut) return;
+    setOauthError(null);
     startSignOut(async () => {
-      await signOutAction();
+      const res = await signOutAction();
+      if (!res.ok) {
+        setOauthError(res.message);
+        return;
+      }
+      router.replace("/auth");
+      router.refresh();
     });
   }
 

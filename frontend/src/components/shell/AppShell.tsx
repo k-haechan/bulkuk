@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useTransition } from "react";
+import { Suspense, useEffect, useRef, useState, useTransition } from "react";
 import {
   BookOpen,
   CalendarDays,
@@ -82,7 +82,18 @@ function ForbiddenNoticeToast() {
 
 export function AppShell({ profile, storeName, children }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [isSigningOut, startSignOut] = useTransition();
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+  const errorTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (errorTimerRef.current !== null) {
+        window.clearTimeout(errorTimerRef.current);
+      }
+    };
+  }, []);
 
   const navTabs = getNavigationTabs(profile.role);
   const routeTitle = getRouteTitle(pathname);
@@ -93,8 +104,21 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
 
   function handleSignOut() {
     if (isSigningOut) return;
+    setSignOutError(null);
     startSignOut(async () => {
-      await signOutAction();
+      const res = await signOutAction();
+      if (!res.ok) {
+        setSignOutError(res.message);
+        if (errorTimerRef.current !== null) {
+          window.clearTimeout(errorTimerRef.current);
+        }
+        errorTimerRef.current = window.setTimeout(() => {
+          setSignOutError(null);
+        }, 4000);
+        return;
+      }
+      router.replace("/auth");
+      router.refresh();
     });
   }
 
@@ -284,6 +308,16 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
       <Suspense fallback={null}>
         <ForbiddenNoticeToast />
       </Suspense>
+
+      {signOutError && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="fixed bottom-[76px] left-1/2 z-40 w-max max-w-[90vw] -translate-x-1/2 rounded-[10px] border border-[#6b433b] bg-[#2e201d] px-4 py-2.5 text-sm font-semibold text-[#f0b49f] shadow-xl md:bottom-6"
+        >
+          {signOutError}
+        </div>
+      )}
     </div>
   );
 }

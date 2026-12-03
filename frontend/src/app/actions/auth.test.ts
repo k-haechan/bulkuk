@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/invite";
 
 const mockGetUser = vi.fn();
+const mockSignOut = vi.fn();
 const mockSessionRpc = vi.fn();
 const mockAdminFrom = vi.fn();
 const mockRevalidatePath = vi.fn();
@@ -16,15 +17,11 @@ vi.mock("next/cache", () => ({
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
 }));
 
-vi.mock("next/navigation", () => ({
-  redirect: vi.fn(),
-}));
-
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     auth: {
       getUser: mockGetUser,
-      signOut: vi.fn(),
+      signOut: mockSignOut,
     },
     rpc: mockSessionRpc,
   }),
@@ -36,7 +33,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { previewInviteCode, redeemInviteCode } from "./auth";
+import { previewInviteCode, redeemInviteCode, signOutAction } from "./auth";
 
 describe("invite code pure helpers", () => {
   it("normalizes and validates 6-char uppercase alphanumeric codes", () => {
@@ -328,5 +325,25 @@ describe("previewInviteCode & redeemInviteCode server actions", () => {
     const res = await redeemInviteCode("EXPRD1");
     expect(res).toMatchObject({ ok: false, code: "EXPIRED" });
     expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("signs out with local scope and returns ok:true on success", async () => {
+    mockSignOut.mockResolvedValueOnce({ error: null });
+
+    const res = await signOutAction();
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(res).toEqual({ ok: true });
+  });
+
+  it("returns ok:false and does not revalidate when signOut fails", async () => {
+    mockSignOut.mockResolvedValueOnce({
+      error: { message: "Auth server 503" },
+    });
+
+    const res = await signOutAction();
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+    expect(res.ok).toBe(false);
   });
 });
