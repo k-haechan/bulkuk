@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildSafeRedirectUrl,
   canAccessRouteForRole,
   resolveRouteRedirect,
   sanitizeNextPath,
@@ -84,14 +85,28 @@ describe("canAccessRouteForRole & sanitizeNextPath", () => {
     expect(canAccessRouteForRole("/operations", "OWNER")).toBe(true);
   });
 
-  it("blocks open redirects and auth loops in sanitizeNextPath", () => {
+  it("blocks open redirects including backslash normalization and auth loops", () => {
     expect(sanitizeNextPath(null)).toBe("/");
     expect(sanitizeNextPath("")).toBe("/");
     expect(sanitizeNextPath("https://evil.example")).toBe("/");
     expect(sanitizeNextPath("//evil.example")).toBe("/");
+    expect(sanitizeNextPath("/\\evil.example")).toBe("/");
+    expect(sanitizeNextPath("/\\\\evil.example/path")).toBe("/");
+    expect(sanitizeNextPath("/\tevil.example")).toBe("/");
     expect(sanitizeNextPath("/auth")).toBe("/");
     expect(sanitizeNextPath("/auth/inactive")).toBe("/");
     expect(sanitizeNextPath("/admin?tab=staff")).toBe("/admin?tab=staff");
+
+    const reqUrl = "https://bulkuk-prod.example.workers.dev/auth/callback";
+    expect(buildSafeRedirectUrl("/\\evil.example", reqUrl).toString()).toBe(
+      "https://bulkuk-prod.example.workers.dev/",
+    );
+    expect(buildSafeRedirectUrl("//evil.example/a", reqUrl).toString()).toBe(
+      "https://bulkuk-prod.example.workers.dev/",
+    );
+    expect(buildSafeRedirectUrl("/admin?tab=staff", reqUrl).toString()).toBe(
+      "https://bulkuk-prod.example.workers.dev/admin?tab=staff",
+    );
   });
 });
 

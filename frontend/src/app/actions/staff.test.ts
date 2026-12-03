@@ -125,15 +125,18 @@ describe("createStaffProfileAction & reissueInviteCodeAction", () => {
       error: null,
     });
     mockResolveProfile.mockResolvedValueOnce({
-      profile: {
-        id: "prof-mgr-1",
-        storeId: "store-1",
-        authUserId: "auth-mgr-1",
-        name: "매니저",
-        role: "MANAGER",
-        isActive: true,
+      ok: true,
+      data: {
+        profile: {
+          id: "prof-mgr-1",
+          storeId: "store-1",
+          authUserId: "auth-mgr-1",
+          name: "매니저",
+          role: "MANAGER",
+          isActive: true,
+        },
+        storeName: "송리단길 벌컥",
       },
-      storeName: "송리단길 벌컥",
     });
 
     const res = await createStaffProfileAction({
@@ -154,15 +157,18 @@ describe("createStaffProfileAction & reissueInviteCodeAction", () => {
       error: null,
     });
     mockResolveProfile.mockResolvedValueOnce({
-      profile: {
-        id: "prof-1",
-        storeId: "store-1",
-        authUserId: "auth-inactive-1",
-        name: "퇴사자",
-        role: "OWNER",
-        isActive: false,
+      ok: true,
+      data: {
+        profile: {
+          id: "prof-1",
+          storeId: "store-1",
+          authUserId: "auth-inactive-1",
+          name: "퇴사자",
+          role: "OWNER",
+          isActive: false,
+        },
+        storeName: "송리단길 벌컥",
       },
-      storeName: "송리단길 벌컥",
     });
 
     const res = await createStaffProfileAction({
@@ -183,15 +189,18 @@ describe("createStaffProfileAction & reissueInviteCodeAction", () => {
       error: null,
     });
     mockResolveProfile.mockResolvedValueOnce({
-      profile: {
-        id: "prof-owner-1",
-        storeId: "store-1",
-        authUserId: "auth-owner-1",
-        name: "사장님",
-        role: "OWNER",
-        isActive: true,
+      ok: true,
+      data: {
+        profile: {
+          id: "prof-owner-1",
+          storeId: "store-1",
+          authUserId: "auth-owner-1",
+          name: "사장님",
+          role: "OWNER",
+          isActive: true,
+        },
+        storeName: "송리단길 벌컥",
       },
-      storeName: "송리단길 벌컥",
     });
     mockAdminRpc.mockResolvedValueOnce({
       data: {
@@ -243,15 +252,18 @@ describe("createStaffProfileAction & reissueInviteCodeAction", () => {
       error: null,
     });
     mockResolveProfile.mockResolvedValueOnce({
-      profile: {
-        id: "prof-owner-1",
-        storeId: "store-1",
-        authUserId: "auth-owner-1",
-        name: "사장님",
-        role: "OWNER",
-        isActive: true,
+      ok: true,
+      data: {
+        profile: {
+          id: "prof-owner-1",
+          storeId: "store-1",
+          authUserId: "auth-owner-1",
+          name: "사장님",
+          role: "OWNER",
+          isActive: true,
+        },
+        storeName: "송리단길 벌컥",
       },
-      storeName: "송리단길 벌컥",
     });
     mockAdminRpc.mockResolvedValueOnce({
       data: {
@@ -287,19 +299,47 @@ describe("createStaffProfileAction & reissueInviteCodeAction", () => {
       error: null,
     });
     mockResolveProfile.mockResolvedValueOnce({
-      profile: {
-        id: "prof-owner-1",
-        storeId: "store-1",
-        authUserId: "auth-owner-1",
-        name: "사장님",
-        role: "OWNER",
-        isActive: true,
+      ok: true,
+      data: {
+        profile: {
+          id: "prof-owner-1",
+          storeId: "store-1",
+          authUserId: "auth-owner-1",
+          name: "사장님",
+          role: "OWNER",
+          isActive: true,
+        },
+        storeName: "송리단길 벌컥",
       },
-      storeName: "송리단길 벌컥",
     });
 
     const res = await reissueInviteCodeAction("not-a-uuid");
     expect(res.ok).toBe(false);
+    expect(mockAdminRpc).not.toHaveBeenCalled();
+  });
+
+  it("propagates profile lookup failure instead of treating it as inactive", async () => {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: "auth-owner-1" } },
+      error: null,
+    });
+    mockResolveProfile.mockResolvedValueOnce({
+      ok: false,
+      message: "계정 프로필을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+    });
+
+    const res = await createStaffProfileAction({
+      name: "박크루",
+      role: "CREW",
+      payType: "HOURLY",
+      hourlyWage: 12000,
+      employmentStartedOn: "2026-12-03",
+    });
+
+    expect(res).toEqual({
+      ok: false,
+      message: "계정 프로필을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+    });
     expect(mockAdminRpc).not.toHaveBeenCalled();
   });
 });

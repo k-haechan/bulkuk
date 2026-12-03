@@ -30,6 +30,11 @@ export type AuthSessionState =
       authUserId: string;
       profile: ProfileIdentity;
       storeName: string;
+    }
+  | {
+      status: "error";
+      authUserId: string;
+      message: string;
     };
 
 export type AuthRouteState =

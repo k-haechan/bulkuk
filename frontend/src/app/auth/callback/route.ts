@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { sanitizeNextPath } from "@/lib/auth/guards";
+import { buildSafeRedirectUrl } from "@/lib/auth/guards";
 import { resolveProfileByAuthUserId } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -7,7 +7,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const searchParams = request.nextUrl.searchParams;
   const code = searchParams.get("code");
   const oauthError = searchParams.get("error");
-  const nextPath = sanitizeNextPath(searchParams.get("next"));
+  const safeRedirectUrl = buildSafeRedirectUrl(
+    searchParams.get("next"),
+    request.url,
+  );
 
   if (oauthError || !code) {
     return NextResponse.redirect(
@@ -24,17 +27,23 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const resolved = await resolveProfileByAuthUserId(data.user.id);
+  const lookup = await resolveProfileByAuthUserId(data.user.id);
 
-  if (!resolved) {
+  if (!lookup.ok) {
+    return NextResponse.redirect(
+      new URL("/auth?error=profile_lookup_failed", request.url),
+    );
+  }
+
+  if (!lookup.data) {
     return NextResponse.redirect(
       new URL("/auth?step=invite", request.url),
     );
   }
 
-  if (!resolved.profile.isActive) {
+  if (!lookup.data.profile.isActive) {
     return NextResponse.redirect(new URL("/auth/inactive", request.url));
   }
 
-  return NextResponse.redirect(new URL(nextPath, request.url));
+  return NextResponse.redirect(safeRedirectUrl);
 }

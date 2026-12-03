@@ -44,15 +44,22 @@ async function requireActiveOwnerAuthUserId(): Promise<
     return { ok: false, message: "로그인이 필요합니다. 다시 로그인해 주세요." };
   }
 
-  const resolved = await resolveProfileByAuthUserId(user.id);
-  if (!resolved || !resolved.profile.isActive) {
+  const lookup = await resolveProfileByAuthUserId(user.id);
+  if (!lookup.ok) {
+    return {
+      ok: false,
+      message: lookup.message,
+    };
+  }
+
+  if (!lookup.data || !lookup.data.profile.isActive) {
     return {
       ok: false,
       message: "비활성화된 계정으로는 요청할 수 없습니다.",
     };
   }
 
-  if (resolved.profile.role !== "OWNER") {
+  if (lookup.data.profile.role !== "OWNER") {
     return {
       ok: false,
       message: "사장님(OWNER) 권한으로만 실행할 수 있습니다.",

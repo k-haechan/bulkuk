@@ -84,7 +84,7 @@ export async function previewInviteCode(
     return {
       ok: false,
       code: "INVALID_FORMAT",
-      message: "6자리 대문자 영숫자 초대 코드를 입력해 주세요. (예: BLKOWN)",
+      message: "6자리 대문자 영숫자 초대 코드를 입력해 주세요.",
     };
   }
 

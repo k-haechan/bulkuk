@@ -159,6 +159,20 @@ describe("previewInviteCode & redeemInviteCode server actions", () => {
     expect(mockAdminFrom).not.toHaveBeenCalled();
   });
 
+  it("does not leak real seed invite code in invalid format error message", async () => {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: "auth-1" } },
+      error: null,
+    });
+
+    const res = await previewInviteCode("123");
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.code).toBe("INVALID_FORMAT");
+      expect(res.message).not.toContain("BLKOWN");
+    }
+  });
+
   it("returns profile preview for valid Day-0 OWNER invite code", async () => {
     mockGetUser.mockResolvedValueOnce({
       data: { user: { id: "auth-owner-1" } },

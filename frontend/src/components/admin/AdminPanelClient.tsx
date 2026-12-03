@@ -21,38 +21,15 @@ import {
 } from "@/app/actions/staff";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import { buildKakaoInviteShareText } from "@/lib/auth/invite";
+import type { AdminStaffItem } from "@/lib/admin/staff-list";
 import type { PayType, UserRole } from "@/types/auth";
 
 export type AdminTabKey = "staff" | "pay" | "settings";
 
-export interface AdminStaffItem {
-  id: string;
-  name: string;
-  role: UserRole;
-  isActive: boolean;
-  isLinked: boolean;
-  employmentStartedOn: string | null;
-  employmentEndedOn: string | null;
-  phone: string | null;
-  bankAccount: string | null;
-  payTerm: {
-    effectiveFrom: string;
-    payType: PayType;
-    hourlyWage: number | null;
-    monthlySalary: number | null;
-    roundingUnit: number;
-    defaultBreakMinutes: number;
-  } | null;
-  activeInvite: {
-    code: string;
-    expiresAt: string;
-  } | null;
-  hasExpiredOrUsedInvite: boolean;
-}
-
 interface AdminPanelClientProps {
   storeName: string;
   staff: AdminStaffItem[];
+  loadError?: string | null;
   defaultStartedOn: string;
   initialTab: AdminTabKey;
 }
@@ -99,6 +76,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
 export function AdminPanelClient({
   storeName,
   staff,
+  loadError = null,
   defaultStartedOn,
   initialTab,
 }: AdminPanelClientProps) {
@@ -308,20 +286,49 @@ export function AdminPanelClient({
                 직원 · 초대 코드 관리
               </h2>
               <p className="mt-0.5 text-xs text-ink-muted">
-                전체 {staff.length}명 · 초대 대기 {activeUnlinkedCount}명
+                {loadError
+                  ? "목록 조회에 실패했습니다"
+                  : `전체 ${staff.length}명 · 초대 대기 ${activeUnlinkedCount}명`}
               </p>
             </div>
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] bg-accent-amber px-3.5 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] transition-colors hover:bg-accent-amber-hover"
+              disabled={Boolean(loadError)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] bg-accent-amber px-3.5 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] transition-colors hover:bg-accent-amber-hover disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Plus className="h-4 w-4" />
               직원 등록
             </button>
           </div>
 
-          <div className="divide-y divide-border-line">
+          {loadError ? (
+            <div
+              role="alert"
+              className="rounded-[12px] border border-[#6b433b] bg-[#2e201d] p-4 text-[#f0b49f]"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold">
+                    직원 목록을 불러오지 못했습니다
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#e2b1a1]">
+                    {loadError}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => router.refresh()}
+                className="mt-3.5 inline-flex min-h-[38px] items-center gap-1.5 rounded-[8px] border border-[#6b433b] bg-[#3c2723] px-3.5 text-xs font-semibold text-[#f3d1c4] transition-colors hover:bg-[#4a302b]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                다시 불러오기
+              </button>
+            </div>
+          ) : (
+            <div className="divide-y divide-border-line">
             {staff.map((member) => {
               const isOwner = member.role === "OWNER";
               const isReissuing = reissuingId === member.id;
@@ -490,7 +497,8 @@ export function AdminPanelClient({
                 추가해 주세요.
               </p>
             )}
-          </div>
+            </div>
+          )}
         </section>
       )}
 

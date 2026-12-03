@@ -18,18 +18,59 @@ export function isInactivePath(pathname: string): boolean {
   return pathname === "/auth/inactive" || pathname.startsWith("/auth/inactive/");
 }
 
-export function sanitizeNextPath(next: string | null | undefined): string {
+const FALLBACK_ORIGIN = "https://bulkuk.local";
+
+export function sanitizeNextPath(
+  next: string | null | undefined,
+  allowedOrigin?: string,
+): string {
   if (!next) {
     return "/";
   }
   const trimmed = next.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /[\u0000-\u001f\u007f]/.test(trimmed)
+  ) {
     return "/";
   }
-  if (trimmed.startsWith("/auth")) {
+
+  const base = allowedOrigin ?? FALLBACK_ORIGIN;
+  let baseOrigin: string;
+  let parsed: URL;
+  try {
+    baseOrigin = new URL(base).origin;
+    parsed = new URL(trimmed, baseOrigin);
+  } catch {
     return "/";
   }
-  return trimmed;
+
+  if (parsed.origin !== baseOrigin) {
+    return "/";
+  }
+
+  if (parsed.pathname === "/auth" || parsed.pathname.startsWith("/auth/")) {
+    return "/";
+  }
+
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+}
+
+export function buildSafeRedirectUrl(
+  next: string | null | undefined,
+  requestUrl: string,
+): URL {
+  const requestOrigin = new URL(requestUrl).origin;
+  const safePath = sanitizeNextPath(next, requestOrigin);
+  const candidate = new URL(safePath, requestOrigin);
+
+  if (candidate.origin !== requestOrigin) {
+    return new URL("/", requestOrigin);
+  }
+
+  return candidate;
 }
 
 export function canAccessRouteForRole(

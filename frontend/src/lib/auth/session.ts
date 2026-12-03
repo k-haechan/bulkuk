@@ -16,6 +16,18 @@ interface ProfileRowWithStore {
   stores: { name: string } | { name: string }[] | null;
 }
 
+export interface ResolvedProfileRecord {
+  profile: ProfileIdentity;
+  storeName: string;
+}
+
+export type ProfileLookupResult =
+  | { ok: true; data: ResolvedProfileRecord | null }
+  | { ok: false; message: string };
+
+const PROFILE_LOOKUP_ERROR_MESSAGE =
+  "계정 프로필을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+
 function extractStoreName(
   stores: { name: string } | { name: string }[] | null,
 ): string {
@@ -26,10 +38,9 @@ function extractStoreName(
   return stores.name ?? "송리단길 벌컥";
 }
 
-export async function resolveProfileByAuthUserId(authUserId: string): Promise<{
-  profile: ProfileIdentity;
-  storeName: string;
-} | null> {
+export async function resolveProfileByAuthUserId(
+  authUserId: string,
+): Promise<ProfileLookupResult> {
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin
     .from("profiles")
@@ -37,20 +48,30 @@ export async function resolveProfileByAuthUserId(authUserId: string): Promise<{
     .eq("auth_user_id", authUserId)
     .maybeSingle<ProfileRowWithStore>();
 
-  if (error || !data) {
-    return null;
+  if (error) {
+    return {
+      ok: false,
+      message: PROFILE_LOOKUP_ERROR_MESSAGE,
+    };
+  }
+
+  if (!data) {
+    return { ok: true, data: null };
   }
 
   return {
-    profile: {
-      id: data.id,
-      storeId: data.store_id,
-      authUserId: data.auth_user_id,
-      name: data.name,
-      role: data.role,
-      isActive: data.is_active,
+    ok: true,
+    data: {
+      profile: {
+        id: data.id,
+        storeId: data.store_id,
+        authUserId: data.auth_user_id,
+        name: data.name,
+        role: data.role,
+        isActive: data.is_active,
+      },
+      storeName: extractStoreName(data.stores),
     },
-    storeName: extractStoreName(data.stores),
   };
 }
 
@@ -65,8 +86,16 @@ export async function getAuthSessionState(): Promise<AuthSessionState> {
     return { status: "unauthenticated" };
   }
 
-  const resolved = await resolveProfileByAuthUserId(user.id);
-  if (!resolved) {
+  const lookup = await resolveProfileByAuthUserId(user.id);
+  if (!lookup.ok) {
+    return {
+      status: "error",
+      authUserId: user.id,
+      message: lookup.message,
+    };
+  }
+
+  if (!lookup.data) {
     return {
       status: "unlinked",
       authUserId: user.id,
@@ -74,19 +103,19 @@ export async function getAuthSessionState(): Promise<AuthSessionState> {
     };
   }
 
-  if (!resolved.profile.isActive) {
+  if (!lookup.data.profile.isActive) {
     return {
       status: "inactive",
       authUserId: user.id,
-      profile: resolved.profile,
+      profile: lookup.data.profile,
     };
   }
 
   return {
     status: "active",
     authUserId: user.id,
-    profile: resolved.profile,
-    storeName: resolved.storeName,
+    profile: lookup.data.profile,
+    storeName: lookup.data.storeName,
   };
 }
 
@@ -97,6 +126,10 @@ export async function requireActiveSession(): Promise<ActiveAuthSession> {
 
   if (session.status === "unauthenticated") {
     redirect("/auth");
+  }
+
+  if (session.status === "error") {
+    throw new Error(session.message);
   }
 
   if (session.status === "unlinked") {

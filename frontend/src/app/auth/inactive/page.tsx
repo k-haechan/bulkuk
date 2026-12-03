@@ -16,6 +16,10 @@ export default async function AuthInactivePage() {
     redirect("/auth");
   }
 
+  if (session.status === "error") {
+    throw new Error(session.message);
+  }
+
   if (session.status === "unlinked") {
     redirect("/auth?step=invite");
   }

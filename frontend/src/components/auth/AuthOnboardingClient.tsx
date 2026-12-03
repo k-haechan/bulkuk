@@ -293,7 +293,7 @@ export function AuthOnboardingClient({
                       minLength={6}
                       maxLength={6}
                       required
-                      placeholder="예: BLKOWN"
+                      placeholder="6자리 코드 입력"
                       aria-label="6자리 초대 코드"
                       className="min-h-[50px] w-full rounded-[10px] border border-[#4a4f45] bg-[#1a1d19] pl-10 pr-4 text-center font-mono text-xl font-bold tracking-[0.26em] text-accent-amber uppercase placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-ink-muted/60 focus:border-accent-amber focus:outline-none"
                     />
