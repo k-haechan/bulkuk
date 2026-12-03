@@ -1,0 +1,36 @@
+name: Deploy Dev DB Migrations (Supabase)
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "backend/supabase/migrations/**"
+      - "backend/supabase/config.toml"
+      - ".github/workflows/deploy-dev.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-db-push-dev
+  cancel-in-progress: false
+
+jobs:
+  db-push-dev:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID_DEV }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD_DEV }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Link Supabase dev project
+        run: supabase --workdir backend link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Push migrations to Supabase dev
+        run: supabase --workdir backend db push --password "$SUPABASE_DB_PASSWORD"

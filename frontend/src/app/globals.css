@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   벌컥 (Bulkuk) M1 Design System — Single Source of Truth Tokens
+   Source: DESIGN.md & design/shared/tokens.css
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* 1. Surfaces — Warm Olive-Charcoal Dark Scale */
+  --page: #151715;
+  --bar: #191b18;
+  --sidebar: #1b1d19;
+  --panel: #20221f;
+  --surface: #292b27;
+  --line: #353832;
+
+  /* 2. Ink & Brand Accents */
+  --ink: #f3f2e9;
+  --muted: #a7aba0;
+  --amber: #f7ba55;
+  --amber-hover: #ffcc76;
+  --amber-ink: #242014;
+  --kakao: #fae100;
+  --kakao-hover: #ffea2e;
+
+  /* 3. Muted Earthy Semantic Status Tones */
+  --green: #a0c9a5;
+  --rose: #e9a78e;
+  --gold: #f0c47d;
+  --violet: #bab0df;
+  --blue: #b7d2e0;
+
+  /* 4. Signature Vintage Menu Cream Paper */
+  --paper: #e8dfc5;
+  --paper-ink: #383325;
+  --paper-rule: #b6a98a;
+
+  /* 5. Geometry & Typography */
+  --radius: 15px;
+  --font-sans: "Pretendard Variable", Pretendard, Inter, "Apple SD Gothic Neo",
+    "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@theme inline {
+  --color-bg-base: var(--page);
+  --color-bg-bar: var(--bar);
+  --color-bg-sidebar: var(--sidebar);
+  --color-bg-surface: var(--panel);
+  --color-bg-elevated: var(--surface);
+  --color-border-line: var(--line);
+
+  --color-ink-primary: var(--ink);
+  --color-ink-muted: var(--muted);
+  --color-accent-amber: var(--amber);
+  --color-accent-amber-hover: var(--amber-hover);
+  --color-accent-amber-ink: var(--amber-ink);
+  --color-kakao: var(--kakao);
+
+  --color-status-green: var(--green);
+  --color-status-rose: var(--rose);
+  --color-status-gold: var(--gold);
+  --color-status-violet: var(--violet);
+  --color-status-blue: var(--blue);
+
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-rule: var(--paper-rule);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+html,
+body {
+  background-color: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  word-break: keep-all;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

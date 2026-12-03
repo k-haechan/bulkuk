@@ -1,0 +1,25 @@
+name: Daily Maintenance Sync (06:00 KST Keep-Alive)
+
+on:
+  schedule:
+    # 21:00 UTC == 06:00 KST (Supabase free-tier 7-day pause prevention & future M4 Sheets sync)
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+
+jobs:
+  daily-sync:
+    runs-on: ubuntu-latest
+    env:
+      PROD_APP_URL: ${{ secrets.PROD_APP_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Trigger POST /api/cron/daily-sync
+        run: |
+          if [ -z "$PROD_APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Missing PROD_APP_URL or CRON_SECRET"
+            exit 1
+          fi
+          response=$(curl -fsS --max-time 20 -X POST "${PROD_APP_URL%/}/api/cron/daily-sync" \
+            -H "X-Cron-Secret: ${CRON_SECRET}" \
+            -H "Content-Type: application/json")
+          echo "Keep-Alive response: $response"

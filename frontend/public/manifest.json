@@ -1,0 +1,31 @@
+{
+  "name": "벌컥 (Bulkuk)",
+  "short_name": "벌컥",
+  "description": "송리단길 타치노미 맥주집 벌컥(Bulkuk) 매장 운영 PWA",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#151715",
+  "theme_color": "#151715",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "/brand/bulkuk-favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
