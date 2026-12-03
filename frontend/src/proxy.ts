@@ -9,6 +9,25 @@ interface ProxyProfileRow {
   is_active: boolean;
 }
 
+interface CookieToApply {
+  name: string;
+  value: string;
+  options?: Parameters<NextResponse["cookies"]["set"]>[2];
+}
+
+function applyCookiesAndHeaders(
+  target: NextResponse,
+  cookiesToApply: Map<string, CookieToApply>,
+  headersToApply: Map<string, string>,
+): void {
+  for (const cookie of cookiesToApply.values()) {
+    target.cookies.set(cookie.name, cookie.value, cookie.options);
+  }
+  for (const [key, value] of headersToApply.entries()) {
+    target.headers.set(key, value);
+  }
+}
+
 async function resolveRouteState(
   authUserId: string | null,
   supabaseUrl: string,
@@ -59,27 +78,28 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   let response = NextResponse.next({ request });
-  const cookiesToApply: Array<{
-    name: string;
-    value: string;
-    options?: Parameters<NextResponse["cookies"]["set"]>[2];
-  }> = [];
+  const cookiesToApply = new Map<string, CookieToApply>();
+  const headersToApply = new Map<string, string>();
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
         for (const { name, value } of cookiesToSet) {
           request.cookies.set(name, value);
         }
-        response = NextResponse.next({ request });
-        cookiesToApply.length = 0;
         for (const cookie of cookiesToSet) {
-          cookiesToApply.push(cookie);
-          response.cookies.set(cookie.name, cookie.value, cookie.options);
+          cookiesToApply.set(cookie.name, cookie);
         }
+        if (headers) {
+          for (const [key, value] of Object.entries(headers)) {
+            headersToApply.set(key, value);
+          }
+        }
+        response = NextResponse.next({ request });
+        applyCookiesAndHeaders(response, cookiesToApply, headersToApply);
       },
     },
   });
@@ -106,9 +126,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (redirectTarget) {
     const redirectUrl = new URL(redirectTarget, request.url);
     const redirectResponse = NextResponse.redirect(redirectUrl);
-    for (const cookie of cookiesToApply) {
-      redirectResponse.cookies.set(cookie.name, cookie.value, cookie.options);
-    }
+    applyCookiesAndHeaders(redirectResponse, cookiesToApply, headersToApply);
     return redirectResponse;
   }
 
