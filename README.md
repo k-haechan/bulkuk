@@ -55,6 +55,7 @@
 - [`docs/plan.md`](docs/plan.md) — 전체 마일스톤 로드맵 및 현재 마일스톤(M1) 단계별 실행 체크리스트
 - [`docs/backlog.md`](docs/backlog.md) — 마일스톤 외 신규 아이디어 및 조건부 보류 백로그 (리뷰 관리 봇 등)
 - [`docs/adr/README.md`](docs/adr/README.md) — 주요 아키텍처·보안·도메인 결정 근거 기록 (ADR-0001~)
+- [`docs/infra/README.md`](docs/infra/README.md) — 클라우드 인프라·CI/CD·외부 연동 설정 및 운영 가이드 (Cloudflare Workers, Supabase, GitHub Actions, Kakao OAuth, Discord Webhook)
 
 ### 2. 마일스톤별 기획 · 기술 명세 (Docs-as-Code)
 
