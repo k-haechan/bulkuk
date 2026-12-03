@@ -1,0 +1,7 @@
+# Supabase CLI Configuration — Bulkuk (벌컥)
+# Used with: supabase --workdir backend <command>
+
+project_id = "bulkuk"
+
+[db]
+major_version = 17
