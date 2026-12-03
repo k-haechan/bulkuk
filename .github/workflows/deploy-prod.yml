@@ -33,4 +33,4 @@ jobs:
         run: supabase --workdir backend link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
 
       - name: Push migrations to Supabase prod
-        run: supabase --workdir backend db push --remote --password "$SUPABASE_DB_PASSWORD"
+        run: supabase --workdir backend db push --remote --yes --password "$SUPABASE_DB_PASSWORD"
