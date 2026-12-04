@@ -17,6 +17,7 @@
    - [`docs/milestones/m1/trd.md`](docs/milestones/m1/trd.md) (DB 스키마·RLS·서버 인터페이스·NFR)
    - [`docs/milestones/m1/screen-spec.md`](docs/milestones/m1/screen-spec.md) · [`DESIGN.md`](DESIGN.md) (14개 화면 상태·입력 검증·디자인 토큰 SSOT 및 `design/pages/` 기준 UI)
 5. *(결정 근거 확인 필요 시)* [`docs/adr/README.md`](docs/adr/README.md) — 주요 아키텍처·보안·도메인 결정 배경 및 기각 대안 기록(ADR)
+6. *(인프라·배포·환경변수·CI/CD 작업 시)* [`docs/infra/README.md`](docs/infra/README.md) — Cloudflare Workers, Supabase, GitHub Actions, Kakao OAuth, Discord Webhook 설정·운영 가이드
 
 ---
 
@@ -92,3 +93,4 @@ supabase --workdir backend db push                         # 미적용 마이그
 - 공통 원칙·아키텍처·보안·이관 절차가 바뀌면 `docs/intent.md` 또는 `docs/context.md`의 단일본만 수정하여 중복 불일치를 방지합니다.
 - 중요한 아키텍처·보안·도메인 정책이 새로 결정되거나 변경되면 [`docs/adr/`](docs/adr/README.md)에 새 ADR을 추가하고(기존 결정을 대체하는 경우 기존 ADR 상태를 `Superseded by ADR-XXXX`로 갱신), 기존 ADR 본문은 임의로 덮어쓰지 않습니다.
 - 디스코드 이벤트 포맷·채널·권한 경계가 바뀌면 [`docs/bots/`](docs/bots/README.md)의 해당 봇 페르소나 문서도 함께 동기화합니다.
+- Cloudflare·Supabase·GitHub Actions·Kakao OAuth·Discord Webhook 설정이나 환경 변수 키가 바뀌면 [`docs/infra/`](docs/infra/README.md)의 해당 인프라 문서를 함께 동기화합니다.
