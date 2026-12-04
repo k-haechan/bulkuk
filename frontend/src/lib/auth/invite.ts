@@ -3,12 +3,13 @@ import type { UserRole } from "@/types/auth";
 
 export const INVITE_CODE_PATTERN = /^[A-Z0-9]{6}$/;
 
+export const INVALID_OR_EXPIRED_INVITE_MESSAGE =
+  "유효하지 않거나 만료된 6자리 코드입니다.";
+
 export type InviteErrorCode =
   | "UNAUTHENTICATED"
   | "INVALID_FORMAT"
-  | "NOT_FOUND"
-  | "EXPIRED"
-  | "ALREADY_USED"
+  | "INVALID_OR_EXPIRED"
   | "INACTIVE_PROFILE"
   | "PROFILE_ALREADY_LINKED"
   | "AUTH_USER_ALREADY_LINKED"
@@ -51,20 +52,11 @@ export function classifyInviteRecord(
   record: InviteLookupRecord | null,
   now: Date = new Date(),
 ): InviteLookupResult {
-  if (!record) {
+  if (!record || record.usedAt !== null) {
     return {
       ok: false,
-      code: "NOT_FOUND",
-      message: "일치하는 6자리 초대 코드를 찾지 못했습니다. 코드를 다시 확인해 주세요.",
-    };
-  }
-
-  if (record.usedAt !== null) {
-    return {
-      ok: false,
-      code: "ALREADY_USED",
-      message:
-        "이미 사용된 6자리 초대 코드입니다. 사장님께 새 초대 코드 재발급을 요청해 주세요.",
+      code: "INVALID_OR_EXPIRED",
+      message: INVALID_OR_EXPIRED_INVITE_MESSAGE,
     };
   }
 
@@ -72,9 +64,8 @@ export function classifyInviteRecord(
   if (Number.isNaN(expiresAtMs) || expiresAtMs <= now.getTime()) {
     return {
       ok: false,
-      code: "EXPIRED",
-      message:
-        "만료된 6자리 초대 코드입니다. 사장님께 새 초대 코드 재발급을 요청해 주세요.",
+      code: "INVALID_OR_EXPIRED",
+      message: INVALID_OR_EXPIRED_INVITE_MESSAGE,
     };
   }
 
@@ -133,9 +124,8 @@ export function mapRedeemRpcError(errorMessage: string): {
   }
   if (msg.includes("INVALID_OR_EXPIRED_INVITE_CODE")) {
     return {
-      code: "EXPIRED",
-      message:
-        "만료되었거나 이미 사용된 6자리 초대 코드입니다. 사장님께 재발급을 요청해 주세요.",
+      code: "INVALID_OR_EXPIRED",
+      message: INVALID_OR_EXPIRED_INVITE_MESSAGE,
     };
   }
   if (msg.includes("INACTIVE_PROFILE")) {

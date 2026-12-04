@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthOnboardingClient } from "@/components/auth/AuthOnboardingClient";
+import { sanitizeNextPath } from "@/lib/auth/guards";
 import { getAuthSessionState } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
@@ -8,14 +9,18 @@ export const metadata: Metadata = {
 };
 
 interface AuthPageProps {
-  searchParams: Promise<{ error?: string; step?: string }>;
+  searchParams: Promise<{ error?: string; step?: string; next?: string }>;
 }
 
 export default async function AuthPage({ searchParams }: AuthPageProps) {
-  const session = await getAuthSessionState();
+  const [session, params] = await Promise.all([
+    getAuthSessionState(),
+    searchParams,
+  ]);
+  const safeNextPath = sanitizeNextPath(params.next);
 
   if (session.status === "active") {
-    redirect("/");
+    redirect(safeNextPath);
   }
 
   if (session.status === "inactive") {
@@ -26,7 +31,6 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
     throw new Error(session.message);
   }
 
-  const params = await searchParams;
   const initialErrorMessage =
     params.error === "oauth_failed"
       ? "카카오 로그인을 완료하지 못했습니다. 다시 시도해 주세요."
@@ -38,6 +42,7 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
     <AuthOnboardingClient
       isAuthenticated={session.status === "unlinked"}
       initialErrorMessage={initialErrorMessage}
+      nextPath={safeNextPath}
     />
   );
 }

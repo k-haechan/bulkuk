@@ -34,10 +34,20 @@ export type StaffValidationResult =
 
 const DATE_ISO_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
-export function getKstBusinessDate(now: Date = new Date()): string {
-  // KST (+09:00) minus 6-hour business-day boundary = UTC +03:00
-  const shifted = new Date(now.getTime() + 3 * 60 * 60 * 1000);
-  return shifted.toISOString().slice(0, 10);
+export function isValidIsoCalendarDate(value: string): boolean {
+  if (!DATE_ISO_PATTERN.test(value)) {
+    return false;
+  }
+  const [yearStr, monthStr, dayStr] = value.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  return (
+    utcDate.getUTCFullYear() === year &&
+    utcDate.getUTCMonth() === month - 1 &&
+    utcDate.getUTCDate() === day
+  );
 }
 
 export function validateCreateStaffInput(
@@ -60,10 +70,10 @@ export function validateCreateStaffInput(
   }
 
   const startedOn = input.employmentStartedOn.trim();
-  if (!DATE_ISO_PATTERN.test(startedOn)) {
+  if (!isValidIsoCalendarDate(startedOn)) {
     return {
       ok: false,
-      message: "입사일은 YYYY-MM-DD 형식으로 입력해 주세요.",
+      message: "입사일은 유효한 YYYY-MM-DD 날짜로 입력해 주세요.",
     };
   }
 

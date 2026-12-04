@@ -154,4 +154,22 @@ describe("proxy session cookie & cache-prevention headers", () => {
     }
     expect(mockAdminMaybeSingle).not.toHaveBeenCalled();
   });
+
+  it("preserves original path and query string in next param when redirecting unauthenticated users", async () => {
+    mockCreateServerClient.mockImplementation(() => ({
+      auth: {
+        getUser: async () => ({ data: { user: null }, error: null }),
+      },
+    }));
+
+    const req = new NextRequest(
+      "https://bulkuk-dev.example.workers.dev/shifts?date=2026-12-03",
+    );
+    const res = await proxy(req);
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(
+      "https://bulkuk-dev.example.workers.dev/auth?next=%2Fshifts%3Fdate%3D2026-12-03",
+    );
+  });
 });

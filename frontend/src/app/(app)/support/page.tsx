@@ -14,7 +14,7 @@ export default async function SupportPage() {
   return (
     <PlaceholderSection
       title="개발자 문의"
-      subtitle={`송리단길 벌컥 · ${session.profile.name} (${roleLabel})`}
+      subtitle={`${session.storeName} · ${session.profile.name} (${roleLabel})`}
       phaseLabel="Phase 6 예정"
       summary="버그 신고, 기능 제안, 사용법 문의, 긴급 매장 장애 접수 및 처리 상태 조회 기능이 Phase 6에서 연결됩니다."
       highlights={[

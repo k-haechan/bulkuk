@@ -12,20 +12,27 @@ import {
 } from "@/lib/navigation/tabs";
 
 describe("auth route guards (resolveRouteRedirect)", () => {
-  it("redirects unauthenticated users to /auth except on /auth and /auth/callback", () => {
+  it("redirects unauthenticated users to /auth with preserved next path except on /auth and /auth/callback", () => {
     const state = { status: "unauthenticated" } as const;
     expect(resolveRouteRedirect("/", state)).toBe("/auth");
-    expect(resolveRouteRedirect("/admin", state)).toBe("/auth");
-    expect(resolveRouteRedirect("/operations", state)).toBe("/auth");
+    expect(resolveRouteRedirect("/admin", state)).toBe("/auth?next=%2Fadmin");
+    expect(resolveRouteRedirect("/operations", state)).toBe(
+      "/auth?next=%2Foperations",
+    );
+    expect(resolveRouteRedirect("/shifts", state, "?date=2026-12-03")).toBe(
+      "/auth?next=%2Fshifts%3Fdate%3D2026-12-03",
+    );
     expect(resolveRouteRedirect("/auth/inactive", state)).toBe("/auth");
     expect(resolveRouteRedirect("/auth", state)).toBeNull();
     expect(resolveRouteRedirect("/auth/callback", state)).toBeNull();
   });
 
-  it("redirects authenticated unlinked users to /auth?step=invite", () => {
+  it("redirects authenticated unlinked users to /auth?step=invite with preserved next path", () => {
     const state = { status: "unlinked" } as const;
     expect(resolveRouteRedirect("/", state)).toBe("/auth?step=invite");
-    expect(resolveRouteRedirect("/store", state)).toBe("/auth?step=invite");
+    expect(resolveRouteRedirect("/store", state)).toBe(
+      "/auth?step=invite&next=%2Fstore",
+    );
     expect(resolveRouteRedirect("/auth/inactive", state)).toBe(
       "/auth?step=invite",
     );
@@ -42,9 +49,15 @@ describe("auth route guards (resolveRouteRedirect)", () => {
     expect(resolveRouteRedirect("/auth/inactive", state)).toBeNull();
   });
 
-  it("routes active profiles away from auth pages and enforces role guards", () => {
+  it("routes active profiles away from auth pages (respecting safe next) and enforces role guards", () => {
     const crew = { status: "active", role: "CREW" } as const;
     expect(resolveRouteRedirect("/auth", crew)).toBe("/");
+    expect(resolveRouteRedirect("/auth", crew, "?next=%2Fshifts")).toBe(
+      "/shifts",
+    );
+    expect(
+      resolveRouteRedirect("/auth", crew, "?next=%2F%2Fevil.example"),
+    ).toBe("/");
     expect(resolveRouteRedirect("/auth/inactive", crew)).toBe("/");
     expect(resolveRouteRedirect("/admin", crew)).toBe("/?notice=forbidden");
     expect(resolveRouteRedirect("/operations/close", crew)).toBe(

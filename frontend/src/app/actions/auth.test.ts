@@ -45,13 +45,15 @@ describe("invite code pure helpers", () => {
     expect(isValidInviteCodeFormat("blkown")).toBe(false);
   });
 
-  it("classifies valid, expired, used, missing, inactive, and already-linked invites", () => {
+  it("unifies missing, used, and expired invites into INVALID_OR_EXPIRED per M1-B02 spec", () => {
     const now = new Date("2026-12-03T12:00:00Z");
-
-    expect(classifyInviteRecord(null, now)).toMatchObject({
+    const expected = {
       ok: false,
-      code: "NOT_FOUND",
-    });
+      code: "INVALID_OR_EXPIRED",
+      message: "유효하지 않거나 만료된 6자리 코드입니다.",
+    };
+
+    expect(classifyInviteRecord(null, now)).toEqual(expected);
 
     expect(
       classifyInviteRecord(
@@ -69,7 +71,7 @@ describe("invite code pure helpers", () => {
         },
         now,
       ),
-    ).toMatchObject({ ok: false, code: "ALREADY_USED" });
+    ).toEqual(expected);
 
     expect(
       classifyInviteRecord(
@@ -87,7 +89,7 @@ describe("invite code pure helpers", () => {
         },
         now,
       ),
-    ).toMatchObject({ ok: false, code: "EXPIRED" });
+    ).toEqual(expected);
 
     expect(
       classifyInviteRecord(
@@ -134,9 +136,10 @@ describe("invite code pure helpers", () => {
     expect(mapRedeemRpcError("AUTH_USER_ALREADY_LINKED").code).toBe(
       "AUTH_USER_ALREADY_LINKED",
     );
-    expect(mapRedeemRpcError("INVALID_OR_EXPIRED_INVITE_CODE").code).toBe(
-      "EXPIRED",
-    );
+    expect(mapRedeemRpcError("INVALID_OR_EXPIRED_INVITE_CODE")).toEqual({
+      code: "INVALID_OR_EXPIRED",
+      message: "유효하지 않거나 만료된 6자리 코드입니다.",
+    });
     expect(mapRedeemRpcError("PROFILE_ALREADY_LINKED").code).toBe(
       "PROFILE_ALREADY_LINKED",
     );
@@ -323,7 +326,11 @@ describe("previewInviteCode & redeemInviteCode server actions", () => {
     });
 
     const res = await redeemInviteCode("EXPRD1");
-    expect(res).toMatchObject({ ok: false, code: "EXPIRED" });
+    expect(res).toEqual({
+      ok: false,
+      code: "INVALID_OR_EXPIRED",
+      message: "유효하지 않거나 만료된 6자리 코드입니다.",
+    });
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 

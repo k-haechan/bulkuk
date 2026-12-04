@@ -1,4 +1,4 @@
-import { getKstBusinessDate } from "@/lib/auth/staff";
+import { getKstBusinessDate } from "@/lib/time/business-date";
 import type { PayType, UserRole } from "@/types/auth";
 
 export interface AdminPayTermSummary {

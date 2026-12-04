@@ -28,7 +28,7 @@ export default async function OperationsPage() {
   return (
     <PlaceholderSection
       title="오픈·마감"
-      subtitle={`송리단길 벌컥 · ${ROLE_LABELS[profile.role]} 접근 허용`}
+      subtitle={`${session.storeName} · ${ROLE_LABELS[profile.role]} 접근 허용`}
       phaseLabel="Phase 4 예정"
       summary="일일 매장 오픈, 전일 마감 전달사항 확인, 오픈·마감 매뉴얼 체크리스트 및 관리자 일일 마감 흐름이 Phase 4에서 연결됩니다."
       highlights={[

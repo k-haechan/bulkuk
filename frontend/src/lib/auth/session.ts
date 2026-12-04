@@ -1,9 +1,10 @@
 import "server-only";
 
+import { cache } from "react";
 import { redirect } from "next/navigation";
-import { getKstBusinessDate } from "@/lib/auth/staff";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getKstBusinessDate } from "@/lib/time/business-date";
 import type { AuthSessionState, ProfileIdentity, UserRole } from "@/types/auth";
 
 interface ProfileRowWithStore {
@@ -75,49 +76,51 @@ export async function resolveProfileByAuthUserId(
   };
 }
 
-export async function getAuthSessionState(): Promise<AuthSessionState> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+export const getAuthSessionState = cache(
+  async (): Promise<AuthSessionState> => {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
 
-  if (error || !user) {
-    return { status: "unauthenticated" };
-  }
+    if (error || !user) {
+      return { status: "unauthenticated" };
+    }
 
-  const lookup = await resolveProfileByAuthUserId(user.id);
-  if (!lookup.ok) {
+    const lookup = await resolveProfileByAuthUserId(user.id);
+    if (!lookup.ok) {
+      return {
+        status: "error",
+        authUserId: user.id,
+        message: lookup.message,
+      };
+    }
+
+    if (!lookup.data) {
+      return {
+        status: "unlinked",
+        authUserId: user.id,
+        email: user.email ?? null,
+      };
+    }
+
+    if (!lookup.data.profile.isActive) {
+      return {
+        status: "inactive",
+        authUserId: user.id,
+        profile: lookup.data.profile,
+      };
+    }
+
     return {
-      status: "error",
-      authUserId: user.id,
-      message: lookup.message,
-    };
-  }
-
-  if (!lookup.data) {
-    return {
-      status: "unlinked",
-      authUserId: user.id,
-      email: user.email ?? null,
-    };
-  }
-
-  if (!lookup.data.profile.isActive) {
-    return {
-      status: "inactive",
+      status: "active",
       authUserId: user.id,
       profile: lookup.data.profile,
+      storeName: lookup.data.storeName,
     };
-  }
-
-  return {
-    status: "active",
-    authUserId: user.id,
-    profile: lookup.data.profile,
-    storeName: lookup.data.storeName,
-  };
-}
+  },
+);
 
 export type ActiveAuthSession = Extract<AuthSessionState, { status: "active" }>;
 

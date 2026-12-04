@@ -10,7 +10,11 @@ import {
   redeemInviteCode,
   signOutAction,
 } from "@/app/actions/auth";
-import { ROLE_LABELS } from "@/lib/auth/guards";
+import {
+  AUTH_NEXT_COOKIE_NAME,
+  ROLE_LABELS,
+  sanitizeNextPath,
+} from "@/lib/auth/guards";
 import {
   isValidInviteCodeFormat,
   normalizeInviteCode,
@@ -22,13 +26,25 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 interface AuthOnboardingClientProps {
   isAuthenticated: boolean;
   initialErrorMessage?: string | null;
+  nextPath?: string;
+}
+
+function writeAuthNextCookie(path: string): void {
+  const secureAttr = window.location.protocol === "https:" ? "; Secure" : "";
+  if (path === "/") {
+    document.cookie = `${AUTH_NEXT_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax${secureAttr}`;
+    return;
+  }
+  document.cookie = `${AUTH_NEXT_COOKIE_NAME}=${encodeURIComponent(path)}; Path=/; Max-Age=600; SameSite=Lax${secureAttr}`;
 }
 
 export function AuthOnboardingClient({
   isAuthenticated,
   initialErrorMessage = null,
+  nextPath = "/",
 }: AuthOnboardingClientProps) {
   const router = useRouter();
+  const safeNextPath = sanitizeNextPath(nextPath);
   const [oauthPending, setOauthPending] = useState(false);
   const [oauthError, setOauthError] = useState<string | null>(
     initialErrorMessage,
@@ -51,6 +67,10 @@ export function AuthOnboardingClient({
     setOauthError(null);
 
     try {
+      // Supabase Redirect URLs Allowlist 정확 일치(/auth/callback)를 유지하기 위해
+      // 복귀 경로(next)는 단기 SameSite=Lax 쿠키로 전달한다.
+      writeAuthNextCookie(safeNextPath);
+
       const supabase = createSupabaseBrowserClient();
       const redirectTo = `${window.location.origin}/auth/callback`;
       const { error } = await supabase.auth.signInWithOAuth({
@@ -112,16 +132,16 @@ export function AuthOnboardingClient({
       if (!res.ok) {
         setInviteError({ code: res.code, message: res.message });
         if (
-          res.code === "EXPIRED" ||
-          res.code === "ALREADY_USED" ||
-          res.code === "NOT_FOUND" ||
-          res.code === "PROFILE_ALREADY_LINKED"
+          res.code === "INVALID_OR_EXPIRED" ||
+          res.code === "PROFILE_ALREADY_LINKED" ||
+          res.code === "INACTIVE_PROFILE"
         ) {
           setPreview(null);
         }
         return;
       }
-      router.push("/");
+      writeAuthNextCookie("/");
+      router.push(safeNextPath);
       router.refresh();
     });
   }
@@ -272,7 +292,7 @@ export function AuthOnboardingClient({
                 </div>
                 {inviteError.code === "AUTH_USER_ALREADY_LINKED" && (
                   <Link
-                    href="/"
+                    href={safeNextPath}
                     className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-accent-amber px-3 text-xs font-bold text-accent-amber-ink"
                   >
                     운영 홈으로 이동

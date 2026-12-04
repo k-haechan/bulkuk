@@ -58,6 +58,20 @@ export function sanitizeNextPath(
   return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 
+export const AUTH_NEXT_COOKIE_NAME = "bulkuk_auth_next";
+
+export function buildAuthRedirectPath(
+  base: "/auth" | "/auth?step=invite",
+  next: string | null | undefined,
+): string {
+  const safeNext = sanitizeNextPath(next);
+  if (safeNext === "/") {
+    return base;
+  }
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}next=${encodeURIComponent(safeNext)}`;
+}
+
 export function buildSafeRedirectUrl(
   next: string | null | undefined,
   requestUrl: string,
@@ -111,23 +125,26 @@ export function canAccessRouteForRole(
 export function resolveRouteRedirect(
   pathname: string,
   state: AuthRouteState,
+  search: string = "",
 ): string | null {
   if (isAuthCallbackPath(pathname)) {
     return null;
   }
 
+  const currentPathWithQuery = `${pathname}${search}`;
+
   if (state.status === "unauthenticated") {
     if (isAuthPath(pathname)) {
       return null;
     }
-    return "/auth";
+    return buildAuthRedirectPath("/auth", currentPathWithQuery);
   }
 
   if (state.status === "unlinked") {
     if (isAuthPath(pathname)) {
       return null;
     }
-    return "/auth?step=invite";
+    return buildAuthRedirectPath("/auth?step=invite", currentPathWithQuery);
   }
 
   if (state.status === "inactive") {
@@ -138,7 +155,12 @@ export function resolveRouteRedirect(
   }
 
   // state.status === "active"
-  if (isAuthPath(pathname) || isInactivePath(pathname)) {
+  if (isAuthPath(pathname)) {
+    const nextParam = new URLSearchParams(search).get("next");
+    return sanitizeNextPath(nextParam);
+  }
+
+  if (isInactivePath(pathname)) {
     return "/";
   }
 

@@ -131,6 +131,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const redirectTarget = resolveRouteRedirect(
     request.nextUrl.pathname,
     routeState,
+    request.nextUrl.search,
   );
 
   if (redirectTarget) {

@@ -12,8 +12,8 @@ import {
   type AdminStaffLoadResult,
 } from "@/lib/admin/staff-list";
 import { requireRole } from "@/lib/auth/session";
-import { getKstBusinessDate } from "@/lib/auth/staff";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getKstBusinessDate } from "@/lib/time/business-date";
 
 export const metadata: Metadata = {
   title: "매장 관리",

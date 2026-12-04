@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  getKstBusinessDate,
+  isValidIsoCalendarDate,
   validateCreateStaffInput,
 } from "@/lib/auth/staff";
+import { getKstBusinessDate } from "@/lib/time/business-date";
 
 const mockGetUser = vi.fn();
 const mockResolveProfile = vi.fn();
@@ -44,6 +45,22 @@ describe("staff registration pure validation", () => {
     expect(getKstBusinessDate(new Date("2026-12-01T21:00:00Z"))).toBe(
       "2026-12-02",
     );
+  });
+
+  it("rejects impossible calendar dates like 2026-02-31 while allowing leap days", () => {
+    expect(isValidIsoCalendarDate("2026-02-31")).toBe(false);
+    expect(isValidIsoCalendarDate("2026-02-29")).toBe(false);
+    expect(isValidIsoCalendarDate("2026-04-31")).toBe(false);
+    expect(isValidIsoCalendarDate("2024-02-29")).toBe(true);
+
+    const res = validateCreateStaffInput({
+      name: "김크루",
+      role: "CREW",
+      payType: "HOURLY",
+      hourlyWage: 12000,
+      employmentStartedOn: "2026-02-31",
+    });
+    expect(res.ok).toBe(false);
   });
 
   it("blocks OWNER role to enforce ADR-0010 (no OWNER pay profile/terms)", () => {

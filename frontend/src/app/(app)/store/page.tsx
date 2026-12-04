@@ -31,7 +31,7 @@ export default async function StoreHubPage() {
 
       <PlaceholderSection
         title="매장 허브"
-        subtitle={`송리단길 벌컥 · ${roleLabel} (레시피 · 매뉴얼 · 필요 물품)`}
+        subtitle={`${session.storeName} · ${roleLabel} (레시피 · 매뉴얼 · 필요 물품)`}
         phaseLabel="Phase 6 예정"
         summary="모바일 5탭 상한(ADR-0007)에 따라 매장 레시피북, 오픈·마감 매뉴얼, 현장 필요 물품 보드가 이 매장 허브에 통합됩니다."
         highlights={[

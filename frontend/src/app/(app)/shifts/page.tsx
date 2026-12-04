@@ -14,7 +14,7 @@ export default async function ShiftsPage() {
   return (
     <PlaceholderSection
       title="근무표"
-      subtitle={`송리단길 벌컥 · ${roleLabel}`}
+      subtitle={`${session.storeName} · ${roleLabel}`}
       phaseLabel="Phase 5 예정"
       summary="주간 근무표 조회, 오픈 담당 지정, 크루 대타·근무 시간 변경 요청 및 관리자 결재 기능이 Phase 5에서 연결됩니다."
       highlights={[
