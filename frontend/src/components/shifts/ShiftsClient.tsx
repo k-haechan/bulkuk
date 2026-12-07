@@ -506,18 +506,22 @@ export function ShiftsClient({
         <div className="space-y-4">
           {/* Week Navigation */}
           <section className="rounded-[15px] border border-border-line bg-bg-surface p-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => navigateWeek(addDays(weekStartDate, -7))}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-[8px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-semibold text-ink-primary hover:bg-[#34392f]"
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[8px] border border-[#454a40] bg-[#2a2e27] px-2.5 text-xs font-semibold text-ink-primary hover:bg-[#34392f] sm:gap-1 sm:px-3"
               >
-                <ChevronLeft className="h-3.5 w-3.5" />
+                <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
                 이전 주
               </button>
 
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold tabular-nums text-ink-primary sm:text-sm">
+              <div className="flex min-w-0 items-center justify-center gap-1.5 sm:gap-2">
+                <span className="whitespace-nowrap text-xs font-bold tabular-nums text-ink-primary sm:hidden">
+                  {(weekDates[0] ?? "").slice(5).replace("-", ".")} ~{" "}
+                  {(weekDates[6] ?? "").slice(5).replace("-", ".")}
+                </span>
+                <span className="hidden whitespace-nowrap text-sm font-bold tabular-nums text-ink-primary sm:inline">
                   {weekDates[0]} ~ {weekDates[6]}
                 </span>
                 <button
@@ -526,7 +530,7 @@ export function ShiftsClient({
                     setSelectedDate(todayBusinessDate);
                     router.push("/shifts?tab=schedule");
                   }}
-                  className="rounded-md bg-[#33362f] px-2 py-1 text-[11px] font-bold text-accent-amber hover:bg-[#3f433a]"
+                  className="shrink-0 whitespace-nowrap rounded-md bg-[#33362f] px-2 py-1 text-[11px] font-bold text-accent-amber hover:bg-[#3f433a]"
                 >
                   오늘
                 </button>
@@ -535,10 +539,10 @@ export function ShiftsClient({
               <button
                 type="button"
                 onClick={() => navigateWeek(addDays(weekStartDate, 7))}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-[8px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-semibold text-ink-primary hover:bg-[#34392f]"
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[8px] border border-[#454a40] bg-[#2a2e27] px-2.5 text-xs font-semibold text-ink-primary hover:bg-[#34392f] sm:gap-1 sm:px-3"
               >
                 다음 주
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-3.5 w-3.5 shrink-0" />
               </button>
             </div>
 

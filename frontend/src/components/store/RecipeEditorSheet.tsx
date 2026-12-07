@@ -196,7 +196,7 @@ function RecipeEditorSheetInner({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as RecipeCategory)}
-                className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm text-ink-primary"
+                className="h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm text-ink-primary"
               >
                 <option value="DRINK">주류 (DRINK)</option>
                 <option value="FOOD">음식 (FOOD)</option>
@@ -210,7 +210,7 @@ function RecipeEditorSheetInner({
                 type="number"
                 value={displayOrder}
                 onChange={(e) => setDisplayOrder(e.target.value)}
-                className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm tabular-nums text-ink-primary"
+                className="h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm tabular-nums text-ink-primary"
               />
             </label>
           </div>
@@ -232,7 +232,7 @@ function RecipeEditorSheetInner({
 
           {/* Optional photo */}
           <div className="space-y-2">
-            <span className="text-xs font-semibold text-ink-primary">
+            <span className="block text-xs font-semibold text-ink-primary">
               대표 사진 (선택 · JPEG/PNG/WebP · 최대 5MB)
             </span>
             {previewUrl && (

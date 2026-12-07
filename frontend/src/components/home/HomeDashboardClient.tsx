@@ -25,6 +25,7 @@ import {
 } from "@/components/operations/HandoverPaperCard";
 import { QuickSupplySheet } from "@/components/supplies/QuickSupplySheet";
 import { ROLE_LABELS } from "@/lib/auth/guards";
+import { formatAvatarInitials } from "@/lib/format/avatar";
 import { formatBusinessDateKr, formatKstTime } from "@/lib/time/format";
 import type { ProfileIdentity, UserRole } from "@/types/auth";
 
@@ -535,13 +536,13 @@ export function HomeDashboardClient({
                 return (
                   <li
                     key={row.profileId}
-                    className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-1 last:pb-0"
+                    className="flex items-center justify-between gap-2.5 py-3 first:pt-1 last:pb-0"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#514431] text-xs font-bold text-[#e8cea0]">
-                        {row.name.slice(-2)}
+                        {formatAvatarInitials(row.name)}
                       </span>
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <span className="text-sm font-bold text-ink-primary">
                             {row.name}
@@ -564,7 +565,7 @@ export function HomeDashboardClient({
                       </div>
                     </div>
                     <span
-                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${badge.className}`}
+                      className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold ${badge.className}`}
                     >
                       {badge.label}
                     </span>

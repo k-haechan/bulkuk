@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { signOutAction } from "@/app/actions/auth";
 import { ROLE_LABELS } from "@/lib/auth/guards";
+import { formatAvatarInitials } from "@/lib/format/avatar";
 import {
   getNavigationTabs,
   getRouteTitle,
@@ -73,7 +74,7 @@ function ForbiddenNoticeToast() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-[76px] left-1/2 z-40 w-max max-w-[90vw] -translate-x-1/2 rounded-[10px] bg-[#f1e8d1] px-4 py-2.5 text-sm font-bold text-[#28251e] shadow-xl md:bottom-6"
+      className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-40 w-max max-w-[90vw] -translate-x-1/2 rounded-[10px] bg-[#f1e8d1] px-4 py-2.5 text-sm font-bold text-[#28251e] shadow-xl md:bottom-6"
     >
       접근 권한이 없습니다.
     </div>
@@ -98,7 +99,7 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
   const navTabs = getNavigationTabs(profile.role);
   const routeTitle = getRouteTitle(pathname);
   const roleLabel = ROLE_LABELS[profile.role];
-  const avatarText = profile.name.slice(-2);
+  const avatarText = formatAvatarInitials(profile.name);
   const isSupportActive =
     pathname === "/support" || pathname.startsWith("/support/");
 
@@ -201,9 +202,10 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
 
       {/* Main Content Wrapper */}
       <div className="flex min-h-dvh flex-col md:pl-[222px]">
-        {/* Top Header */}
-        <header className="sticky top-0 z-10 flex h-[58px] items-center justify-between border-b border-[#2e312c] bg-[#181a17] px-4 md:h-[66px] md:px-9">
-          {/* Mobile Brand */}
+        {/* Top Header — includes safe-area-inset-top for iOS black-translucent PWA */}
+        <header className="sticky top-0 z-10 border-b border-[#2e312c] bg-[#181a17] pt-[env(safe-area-inset-top)]">
+          <div className="flex h-[58px] items-center justify-between px-4 md:h-[66px] md:px-9">
+            {/* Mobile Brand */}
           <Link
             href="/"
             className="flex items-center gap-2 md:hidden"
@@ -274,10 +276,11 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
               <LogOut className="h-4 w-4" />
             </button>
           </div>
+          </div>
         </header>
 
         {/* Page Body */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-[88px] pt-5 md:px-9 md:py-7">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-[calc(88px+env(safe-area-inset-bottom))] pt-5 md:px-9 md:py-7">
           {children}
         </main>
       </div>
@@ -313,7 +316,7 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
         <div
           role="alert"
           aria-live="assertive"
-          className="fixed bottom-[76px] left-1/2 z-40 w-max max-w-[90vw] -translate-x-1/2 rounded-[10px] border border-[#6b433b] bg-[#2e201d] px-4 py-2.5 text-sm font-semibold text-[#f0b49f] shadow-xl md:bottom-6"
+          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-40 w-max max-w-[90vw] -translate-x-1/2 rounded-[10px] border border-[#6b433b] bg-[#2e201d] px-4 py-2.5 text-sm font-semibold text-[#f0b49f] shadow-xl md:bottom-6"
         >
           {signOutError}
         </div>

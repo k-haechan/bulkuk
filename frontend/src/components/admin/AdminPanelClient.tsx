@@ -30,6 +30,7 @@ import {
 } from "@/components/admin/AdminStoreSettingsTab";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import { buildKakaoInviteShareText } from "@/lib/auth/invite";
+import { formatAvatarInitials } from "@/lib/format/avatar";
 import type { AdminStaffItem } from "@/lib/admin/staff-list";
 import type { PayType, UserRole } from "@/types/auth";
 
@@ -394,7 +395,7 @@ export function AdminPanelClient({
                               : "bg-[#3a4837] text-[#c7d7b9]"
                         }`}
                       >
-                        {member.name.slice(-2)}
+                        {formatAvatarInitials(member.name)}
                       </span>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
