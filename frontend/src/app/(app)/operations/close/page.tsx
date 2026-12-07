@@ -56,7 +56,7 @@ interface PayTermRow {
 interface ManualRow {
   id: string;
   title: string;
-  content: string;
+  description: string | null;
   is_required: boolean;
   display_order: number;
 }
@@ -141,7 +141,7 @@ export default async function OperationsClosePage() {
       .order("effective_from", { ascending: false }),
     supabase
       .from("operation_manuals")
-      .select("id, title, content, is_required, display_order")
+      .select("id, title, description, is_required, display_order")
       .eq("store_id", profile.storeId)
       .eq("phase", "CLOSE")
       .order("display_order", { ascending: true })
@@ -228,7 +228,7 @@ export default async function OperationsClosePage() {
   ).map((m) => ({
     id: m.id,
     title: m.title,
-    content: m.content,
+    content: m.description ?? "",
     isRequired: m.is_required,
     displayOrder: m.display_order,
   }));

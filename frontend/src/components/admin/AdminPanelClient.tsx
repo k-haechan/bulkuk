@@ -19,6 +19,10 @@ import {
   createStaffProfileAction,
   reissueInviteCodeAction,
 } from "@/app/actions/staff";
+import {
+  AdminPayrollTab,
+  type AdminPayrollMonthData,
+} from "@/components/admin/AdminPayrollTab";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import { buildKakaoInviteShareText } from "@/lib/auth/invite";
 import type { AdminStaffItem } from "@/lib/admin/staff-list";
@@ -32,6 +36,7 @@ interface AdminPanelClientProps {
   loadError?: string | null;
   defaultStartedOn: string;
   initialTab: AdminTabKey;
+  payrollData: AdminPayrollMonthData;
 }
 
 function formatWon(amount: number | null): string {
@@ -79,6 +84,7 @@ export function AdminPanelClient({
   loadError = null,
   defaultStartedOn,
   initialTab,
+  payrollData,
 }: AdminPanelClientProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<AdminTabKey>(initialTab);
@@ -514,24 +520,11 @@ export function AdminPanelClient({
         </section>
       )}
 
-      {/* Tab 2: Payroll Settlement (Phase 5 Placeholder) */}
+      {/* Tab 2: Payroll Settlement & Confirmation */}
       {activeTab === "pay" && (
-        <section className="max-w-[880px] rounded-[15px] border border-border-line bg-bg-surface p-5 md:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold text-ink-primary">
-              월말 급여 정산 & 확정
-            </h2>
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-[#473b25] px-2.5 py-1 text-xs font-semibold text-status-gold">
-              <Clock3 className="h-3.5 w-3.5" />
-              Phase 5 예정
-            </span>
-          </div>
-          <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-            종료된 정산월의 시급제·월급제 자동 집계, 직원별 조정 금액(±) 입력,
-            불변 스냅샷(payroll_snapshots) 확정 및 확정 월 잠금 기능은 Phase
-            5에서 연결됩니다.
-          </p>
-        </section>
+        <div className="max-w-[920px]">
+          <AdminPayrollTab data={payrollData} onToast={showToast} />
+        </div>
       )}
 
       {/* Tab 3: Store GPS Settings (Phase 6 Placeholder) */}
