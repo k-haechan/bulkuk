@@ -1,0 +1,392 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { AlertTriangle, Clock, X } from "lucide-react";
+import { adjustAttendanceAction } from "@/app/actions/operations";
+import {
+  buildKstTimestamp,
+  extractKstTimeParts,
+  formatBusinessDateKr,
+} from "@/lib/time/format";
+
+export interface AdjustAttendanceTarget {
+  targetProfileId: string;
+  targetName: string;
+  businessDate: string;
+  payType: "HOURLY" | "MONTHLY";
+  defaultBreakMinutes: number;
+  existingClockInAt: string | null;
+  existingClockOutAt: string | null;
+  existingBreakMinutes: number | null;
+  mode: "CLOCK_OUT_ONLY" | "FULL_ENTRY" | "NO_OPEN_RESOLUTION";
+}
+
+interface AdjustAttendanceSheetProps {
+  target: AdjustAttendanceTarget | null;
+  onClose: () => void;
+  onSuccess: (message: string) => void;
+}
+
+const REASON_CHIPS = [
+  "퇴근 체크 누락",
+  "GPS 실내 오류",
+  "기기 배터리 방전",
+  "현장 확인 후 보정",
+];
+
+const VOID_REASON_CHIPS = [
+  "매장 휴무 · 미근무 오작동",
+  "출근 취소 · 실제 미근무",
+  "테스트 기록 무효 처리",
+];
+
+export function AdjustAttendanceSheet({
+  target,
+  onClose,
+  onSuccess,
+}: AdjustAttendanceSheetProps) {
+  if (!target) return null;
+
+  return (
+    <AdjustAttendanceSheetInner
+      key={`${target.targetProfileId}-${target.businessDate}-${target.mode}`}
+      target={target}
+      onClose={onClose}
+      onSuccess={onSuccess}
+    />
+  );
+}
+
+function AdjustAttendanceSheetInner({
+  target,
+  onClose,
+  onSuccess,
+}: {
+  target: AdjustAttendanceTarget;
+  onClose: () => void;
+  onSuccess: (message: string) => void;
+}) {
+  const initialIn = target.existingClockInAt
+    ? extractKstTimeParts(target.existingClockInAt, target.businessDate)
+    : { hhmm: "17:00", nextDay: false };
+  const initialOut = target.existingClockOutAt
+    ? extractKstTimeParts(target.existingClockOutAt, target.businessDate)
+    : { hhmm: "01:00", nextDay: true };
+
+  const [resolution, setResolution] = useState<"WORKED" | "VOID">("WORKED");
+  const [clockInHhmm, setClockInHhmm] = useState(initialIn.hhmm);
+  const [clockInNextDay, setClockInNextDay] = useState(initialIn.nextDay);
+  const [clockOutHhmm, setClockOutHhmm] = useState(initialOut.hhmm);
+  const [clockOutNextDay, setClockOutNextDay] = useState(initialOut.nextDay);
+  const [breakMinutes, setBreakMinutes] = useState<string>(
+    String(target.existingBreakMinutes ?? target.defaultBreakMinutes ?? 0),
+  );
+  const [reason, setReason] = useState("");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const isNoOpen = target.mode === "NO_OPEN_RESOLUTION";
+  const needsTimes = !isNoOpen || resolution === "WORKED";
+  const showBreakInput = target.payType === "HOURLY" && needsTimes;
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (isPending) return;
+    setErrorMsg(null);
+
+    const trimmedReason = reason.trim();
+    if (!trimmedReason) {
+      setErrorMsg("보정 사유를 입력해 주세요.");
+      return;
+    }
+
+    let clockInIso: string | null = null;
+    let clockOutIso: string | null = null;
+    let parsedBreak: number | null = null;
+
+    if (needsTimes) {
+      clockInIso =
+        target.mode === "CLOCK_OUT_ONLY" && target.existingClockInAt
+          ? target.existingClockInAt
+          : buildKstTimestamp(target.businessDate, clockInHhmm, clockInNextDay);
+      clockOutIso = buildKstTimestamp(
+        target.businessDate,
+        clockOutHhmm,
+        clockOutNextDay,
+      );
+
+      if (!clockInIso || !clockOutIso) {
+        setErrorMsg("출근 및 퇴근 시각(HH:MM)을 올바르게 입력해 주세요.");
+        return;
+      }
+
+      if (new Date(clockOutIso).getTime() <= new Date(clockInIso).getTime()) {
+        setErrorMsg(
+          "퇴근 시각은 출근 시각보다 늦어야 합니다. 자정 이후 퇴근이라면 '익일(새벽)'을 체크해 주세요.",
+        );
+        return;
+      }
+
+      if (showBreakInput) {
+        const num = Number(breakMinutes);
+        if (!Number.isInteger(num) || num < 0) {
+          setErrorMsg("휴게시간은 0 이상의 정수로 입력해 주세요.");
+          return;
+        }
+        const diffMinutes = Math.floor(
+          (new Date(clockOutIso).getTime() - new Date(clockInIso).getTime()) /
+            60000,
+        );
+        if (num > diffMinutes) {
+          setErrorMsg("휴게시간은 총 근무시간을 넘을 수 없습니다.");
+          return;
+        }
+        parsedBreak = num;
+      }
+    }
+
+    startTransition(async () => {
+      const res = await adjustAttendanceAction({
+        targetProfileId: target.targetProfileId,
+        targetName: target.targetName,
+        businessDate: target.businessDate,
+        clockInAt: clockInIso,
+        clockOutAt: clockOutIso,
+        breakMinutes: showBreakInput ? parsedBreak : null,
+        reason: trimmedReason,
+        noOpenResolution: isNoOpen ? resolution : null,
+      });
+
+      if (!res.ok) {
+        setErrorMsg(res.message);
+        return;
+      }
+
+      onSuccess(
+        isNoOpen && resolution === "VOID"
+          ? `${target.targetName}님의 미연결 출근 기록을 미근무(무효) 처리했어요.`
+          : `${target.targetName}님의 출퇴근 기록을 보정했어요.`,
+      );
+      onClose();
+    });
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="adjust-attendance-title"
+    >
+      <div className="max-h-[92vh] w-full max-w-[480px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-[#33362f] px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
+              <Clock className="h-3 w-3 text-accent-amber" aria-hidden="true" />
+              관리자 근태 보정 · 감사 로그 기록
+            </span>
+            <h2
+              id="adjust-attendance-title"
+              className="mt-2 text-lg font-extrabold tracking-tight text-ink-primary"
+            >
+              {target.targetName} · {formatBusinessDateKr(target.businessDate)}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => !isPending && onClose()}
+            aria-label="닫기"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-line bg-bg-elevated text-ink-muted hover:text-ink-primary"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          {errorMsg && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-[10px] border border-[#6b433b] bg-[#2e201d] p-3 text-xs leading-relaxed text-status-rose"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {isNoOpen && (
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold text-ink-primary">
+                오픈 없이 지난 출근 기록 처리
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResolution("WORKED")}
+                  className={`min-h-[42px] rounded-[9px] border text-xs font-bold transition-colors ${
+                    resolution === "WORKED"
+                      ? "border-accent-amber bg-[#3c3324] text-[#ffd283]"
+                      : "border-[#454a40] bg-[#1a1d19] text-ink-muted"
+                  }`}
+                >
+                  실제 근무 확정
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResolution("VOID")}
+                  className={`min-h-[42px] rounded-[9px] border text-xs font-bold transition-colors ${
+                    resolution === "VOID"
+                      ? "border-[#b56657] bg-[#46332f] text-status-rose"
+                      : "border-[#454a40] bg-[#1a1d19] text-ink-muted"
+                  }`}
+                >
+                  미근무 · 무효 처리
+                </button>
+              </div>
+            </div>
+          )}
+
+          {needsTimes && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5 rounded-[11px] border border-border-line bg-bg-surface p-3">
+                <label className="block text-xs font-semibold text-ink-primary">
+                  출근 시각 (KST)
+                </label>
+                {target.mode === "CLOCK_OUT_ONLY" && target.existingClockInAt ? (
+                  <p className="pt-1 text-base font-bold tabular-nums text-ink-primary">
+                    {initialIn.hhmm}{" "}
+                    <span className="text-xs font-normal text-ink-muted">
+                      (기존 출근 유지)
+                    </span>
+                  </p>
+                ) : (
+                  <>
+                    <input
+                      type="time"
+                      required
+                      value={clockInHhmm}
+                      onChange={(e) => setClockInHhmm(e.target.value)}
+                      className="min-h-[42px] w-full rounded-[8px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm tabular-nums text-ink-primary focus:border-accent-amber focus:outline-none"
+                    />
+                    <label className="mt-1.5 flex items-center gap-2 text-[11px] text-ink-muted">
+                      <input
+                        type="checkbox"
+                        checked={clockInNextDay}
+                        onChange={(e) => setClockInNextDay(e.target.checked)}
+                        className="h-4 w-4 rounded accent-accent-amber"
+                      />
+                      익일(새벽 00:00~05:59)
+                    </label>
+                  </>
+                )}
+              </div>
+
+              <div className="space-y-1.5 rounded-[11px] border border-border-line bg-bg-surface p-3">
+                <label className="block text-xs font-semibold text-ink-primary">
+                  퇴근 시각 (KST) <span className="text-status-rose">*</span>
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={clockOutHhmm}
+                  onChange={(e) => setClockOutHhmm(e.target.value)}
+                  className="min-h-[42px] w-full rounded-[8px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm tabular-nums text-ink-primary focus:border-accent-amber focus:outline-none"
+                />
+                <label className="mt-1.5 flex items-center gap-2 text-[11px] text-ink-muted">
+                  <input
+                    type="checkbox"
+                    checked={clockOutNextDay}
+                    onChange={(e) => setClockOutNextDay(e.target.checked)}
+                    className="h-4 w-4 rounded accent-accent-amber"
+                  />
+                  익일(새벽 마감)
+                </label>
+              </div>
+            </div>
+          )}
+
+          {showBreakInput && (
+            <div className="space-y-2 rounded-[11px] border border-border-line bg-bg-surface p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-ink-primary">
+                  실제 휴게시간 (분 · 시급제)
+                </span>
+                <div className="flex gap-1.5">
+                  {[0, 30, 60].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setBreakMinutes(String(preset))}
+                      className={`rounded-md border px-2 py-1 text-[11px] font-semibold tabular-nums ${
+                        Number(breakMinutes) === preset
+                          ? "border-accent-amber bg-[#3c3324] text-[#ffd283]"
+                          : "border-[#454a40] bg-[#1a1d19] text-ink-muted"
+                      }`}
+                    >
+                      {preset}분
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <input
+                type="number"
+                min={0}
+                max={720}
+                step={1}
+                required
+                value={breakMinutes}
+                onChange={(e) => setBreakMinutes(e.target.value)}
+                className="min-h-[42px] w-full rounded-[8px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm tabular-nums text-ink-primary focus:border-accent-amber focus:outline-none"
+              />
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <span className="text-xs font-semibold text-ink-primary">
+              보정 사유 <span className="text-status-rose">*</span>
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {(isNoOpen && resolution === "VOID"
+                ? VOID_REASON_CHIPS
+                : REASON_CHIPS
+              ).map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => setReason(chip)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    reason === chip
+                      ? "border-accent-amber bg-[#3c3324] text-[#ffd283]"
+                      : "border-[#454a40] bg-[#1a1d19] text-ink-muted hover:text-ink-primary"
+                  }`}
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              required
+              maxLength={200}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="예: 퇴근 체크 누락으로 현장 확인 후 직접 기입"
+              className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm text-ink-primary placeholder:text-ink-muted/60 focus:border-accent-amber focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={isPending || reason.trim().length === 0}
+            className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] hover:bg-accent-amber-hover disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {isPending
+              ? "저장 중…"
+              : isNoOpen && resolution === "VOID"
+                ? "미근무(무효)로 확정하기"
+                : "보정 기록 저장하기"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
