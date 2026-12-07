@@ -1,0 +1,249 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+vi.mock("server-only", () => ({}));
+
+const mockGetUser = vi.fn();
+const mockResolveProfile = vi.fn();
+const mockStoreMaybeSingle = vi.fn();
+const mockAdminRpc = vi.fn();
+const mockNotifyDiscord = vi.fn();
+const mockAfter = vi.fn((cb: () => unknown) => {
+  void cb();
+});
+
+vi.mock("next/server", async () => {
+  const actual =
+    await vi.importActual<typeof import("next/server")>("next/server");
+  return {
+    ...actual,
+    after: (cb: () => unknown) => mockAfter(cb),
+  };
+});
+
+vi.mock("@/lib/supabase/server", () => ({
+  createSupabaseServerClient: async () => ({
+    auth: {
+      getUser: mockGetUser,
+    },
+  }),
+}));
+
+vi.mock("@/lib/auth/session", () => ({
+  resolveProfileByAuthUserId: (...args: unknown[]) =>
+    mockResolveProfile(...args),
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createSupabaseAdminClient: () => ({
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: mockStoreMaybeSingle,
+        }),
+      }),
+    }),
+    rpc: mockAdminRpc,
+  }),
+}));
+
+vi.mock("@/lib/discord/notify", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/discord/notify")>(
+    "@/lib/discord/notify",
+  );
+  return {
+    ...actual,
+    notifyDiscord: (...args: unknown[]) => mockNotifyDiscord(...args),
+  };
+});
+
+import { POST } from "./route";
+
+function makeRequest(body: unknown): NextRequest {
+  return new NextRequest("https://bulkuk-dev.workers.dev/api/attendance/verify-gps", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+describe("POST /api/attendance/verify-gps", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns 401 when unauthenticated", async () => {
+    mockGetUser.mockResolvedValueOnce({ data: { user: null }, error: null });
+
+    const res = await POST(
+      makeRequest({ action: "CLOCK_IN", latitude: 37.5085, longitude: 127.1095 }),
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 403 INACTIVE_PROFILE for deactivated staff", async () => {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: "auth-resigned" } },
+      error: null,
+    });
+    mockResolveProfile.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        profile: {
+          id: "prof-1",
+          storeId: "store-1",
+          authUserId: "auth-resigned",
+          name: "퇴사직원",
+          role: "CREW",
+          isActive: false,
+        },
+        storeName: "송리단길 벌컥",
+      },
+    });
+
+    const res = await POST(
+      makeRequest({ action: "CLOCK_IN", latitude: 37.5085, longitude: 127.1095 }),
+    );
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.code).toBe("INACTIVE_PROFILE");
+    expect(mockAdminRpc).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 OUT_OF_RADIUS when user is outside store allowed radius", async () => {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: "auth-crew" } },
+      error: null,
+    });
+    mockResolveProfile.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        profile: {
+          id: "prof-crew",
+          storeId: "store-1",
+          authUserId: "auth-crew",
+          name: "김크루",
+          role: "CREW",
+          isActive: true,
+        },
+        storeName: "송리단길 벌컥",
+      },
+    });
+    mockStoreMaybeSingle.mockResolvedValueOnce({
+      data: { latitude: 37.5085, longitude: 127.1095, allowed_radius_m: 40 },
+      error: null,
+    });
+
+    // ~78m away
+    const res = await POST(
+      makeRequest({ action: "CLOCK_IN", latitude: 37.5092, longitude: 127.1095 }),
+    );
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.code).toBe("OUT_OF_RADIUS");
+    expect(json.distance_m).toBeGreaterThan(40);
+    expect(json.allowed_radius_m).toBe(40);
+    expect(mockAdminRpc).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 PREV_OPERATION_UNCLOSED when previous business day is still open", async () => {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: "auth-crew" } },
+      error: null,
+    });
+    mockResolveProfile.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        profile: {
+          id: "prof-crew",
+          storeId: "store-1",
+          authUserId: "auth-crew",
+          name: "김크루",
+          role: "CREW",
+          isActive: true,
+        },
+        storeName: "송리단길 벌컥",
+      },
+    });
+    mockStoreMaybeSingle.mockResolvedValueOnce({
+      data: { latitude: 37.5085, longitude: 127.1095, allowed_radius_m: 40 },
+      error: null,
+    });
+    mockAdminRpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "PREV_OPERATION_UNCLOSED:2026-12-06" },
+    });
+
+    const res = await POST(
+      makeRequest({ action: "CLOCK_IN", latitude: 37.5085, longitude: 127.1095 }),
+    );
+    expect(res.status).toBe(409);
+    const json = await res.json();
+    expect(json.code).toBe("PREV_OPERATION_UNCLOSED");
+    expect(json.detail).toBe("2026-12-06");
+    expect(mockNotifyDiscord).not.toHaveBeenCalled();
+  });
+
+  it("records attendance via RPC, triggers after() Discord notify, and returns 200", async () => {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: "auth-crew" } },
+      error: null,
+    });
+    mockResolveProfile.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        profile: {
+          id: "prof-crew",
+          storeId: "store-1",
+          authUserId: "auth-crew",
+          name: "김크루",
+          role: "CREW",
+          isActive: true,
+        },
+        storeName: "송리단길 벌컥",
+      },
+    });
+    mockStoreMaybeSingle.mockResolvedValueOnce({
+      data: { latitude: 37.5085, longitude: 127.1095, allowed_radius_m: 40 },
+      error: null,
+    });
+    mockAdminRpc.mockResolvedValueOnce({
+      data: {
+        attendance_id: "att-1",
+        business_date: "2026-12-07",
+        operation_id: "op-1",
+        action: "CLOCK_IN",
+        recorded_at: "2026-12-07T08:05:00Z",
+      },
+      error: null,
+    });
+    mockNotifyDiscord.mockResolvedValueOnce(undefined);
+
+    const res = await POST(
+      makeRequest({
+        action: "CLOCK_IN",
+        latitude: 37.5086,
+        longitude: 127.1095,
+        accuracy: 15,
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.ok).toBe(true);
+    expect(json.attendance_id).toBe("att-1");
+    expect(json.business_date).toBe("2026-12-07");
+    expect(mockAdminRpc).toHaveBeenCalledWith(
+      "record_attendance",
+      expect.objectContaining({
+        p_actor_auth_user_id: "auth-crew",
+        p_action: "CLOCK_IN",
+      }),
+    );
+    expect(mockAfter).toHaveBeenCalledTimes(1);
+    expect(mockNotifyDiscord).toHaveBeenCalledWith(
+      "ATTENDANCE_SHIFT",
+      expect.any(Object),
+    );
+  });
+});
