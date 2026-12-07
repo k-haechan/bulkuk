@@ -1,116 +1,292 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
-import { ArrowRight, MapPin, ShieldCheck } from "lucide-react";
-import { ROLE_LABELS } from "@/lib/auth/guards";
+import {
+  HomeDashboardClient,
+  type TodayStaffRow,
+} from "@/components/home/HomeDashboardClient";
+import type { ActiveAttendanceSummary } from "@/components/attendance/AttendanceSheet";
+import type { HandoverMemoData } from "@/components/operations/HandoverPaperCard";
 import { requireActiveSession } from "@/lib/auth/session";
-import { getNavigationTabs } from "@/lib/navigation/tabs";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getKstBusinessDate } from "@/lib/time/business-date";
+import type { UserRole } from "@/types/auth";
 
 export const metadata: Metadata = {
   title: "운영 홈",
 };
 
+interface StoreRow {
+  allowed_radius_m: number;
+}
+
+interface OperationRow {
+  id: string;
+  business_date: string;
+  status: "OPENED" | "CLOSED";
+  opened_at: string;
+  closed_at: string | null;
+  closing_handover_memo: string | null;
+  no_handover_issue: boolean;
+  closed_by: string | null;
+}
+
+interface ShiftRow {
+  profile_id: string;
+  scheduled_start_at: string;
+  scheduled_end_at: string;
+  is_open_shift: boolean;
+  is_absent: boolean;
+}
+
+interface AttendanceRow {
+  id: string;
+  business_date: string;
+  profile_id: string;
+  clock_in_at: string | null;
+  clock_out_at: string | null;
+  status: "NORMAL" | "ADJUSTED";
+  no_open_resolution: string | null;
+}
+
+interface ProfileMiniRow {
+  id: string;
+  name: string;
+  role: UserRole;
+}
+
+interface SupplyMiniRow {
+  urgency: "NORMAL" | "URGENT";
+}
+
 export default async function HomePage() {
   const session = await requireActiveSession();
   const { profile, storeName } = session;
-  const roleLabel = ROLE_LABELS[profile.role];
-  const tabs = getNavigationTabs(profile.role).filter((t) => t.href !== "/");
+  const storeId = profile.storeId;
+  const businessDate = getKstBusinessDate();
+  const supabase = await createSupabaseServerClient();
+  const isManagerOrOwner =
+    profile.role === "OWNER" || profile.role === "MANAGER";
 
-  const primaryCta =
-    profile.role === "OWNER"
-      ? { href: "/admin", label: "직원 · 초대 코드 관리" }
-      : profile.role === "MANAGER"
-        ? { href: "/operations", label: "오픈·마감 보기" }
-        : { href: "/shifts", label: "내 근무표 보기" };
+  const [
+    storeRes,
+    openOpsRes,
+    todayOpRes,
+    prevClosedOpRes,
+    myUnclosedAttRes,
+    todayShiftsRes,
+    todayAttsRes,
+    profilesRes,
+    suppliesRes,
+    pendingRequestsRes,
+  ] = await Promise.all([
+    supabase
+      .from("stores")
+      .select("allowed_radius_m")
+      .eq("id", storeId)
+      .maybeSingle<StoreRow>(),
+    supabase
+      .from("daily_operations")
+      .select(
+        "id, business_date, status, opened_at, closed_at, closing_handover_memo, no_handover_issue, closed_by",
+      )
+      .eq("store_id", storeId)
+      .eq("status", "OPENED")
+      .limit(1),
+    supabase
+      .from("daily_operations")
+      .select(
+        "id, business_date, status, opened_at, closed_at, closing_handover_memo, no_handover_issue, closed_by",
+      )
+      .eq("store_id", storeId)
+      .eq("business_date", businessDate)
+      .maybeSingle<OperationRow>(),
+    supabase
+      .from("daily_operations")
+      .select(
+        "id, business_date, status, opened_at, closed_at, closing_handover_memo, no_handover_issue, closed_by",
+      )
+      .eq("store_id", storeId)
+      .eq("status", "CLOSED")
+      .lt("business_date", businessDate)
+      .order("business_date", { ascending: false })
+      .limit(1),
+    supabase
+      .from("attendance_logs")
+      .select(
+        "id, business_date, profile_id, clock_in_at, clock_out_at, status, no_open_resolution",
+      )
+      .eq("store_id", storeId)
+      .eq("profile_id", profile.id)
+      .not("clock_in_at", "is", null)
+      .is("clock_out_at", null)
+      .limit(1),
+    supabase
+      .from("shifts")
+      .select(
+        "profile_id, scheduled_start_at, scheduled_end_at, is_open_shift, is_absent",
+      )
+      .eq("store_id", storeId)
+      .eq("business_date", businessDate),
+    supabase
+      .from("attendance_logs")
+      .select(
+        "id, business_date, profile_id, clock_in_at, clock_out_at, status, no_open_resolution",
+      )
+      .eq("store_id", storeId)
+      .eq("business_date", businessDate),
+    supabase
+      .from("profiles")
+      .select("id, name, role")
+      .eq("store_id", storeId),
+    supabase
+      .from("supply_requests")
+      .select("urgency")
+      .eq("store_id", storeId)
+      .eq("status", "NEEDED"),
+    isManagerOrOwner
+      ? supabase
+          .from("shifts")
+          .select("id", { count: "exact", head: true })
+          .eq("store_id", storeId)
+          .eq("request_status", "PENDING")
+      : Promise.resolve({ count: 0 }),
+  ]);
+
+  const allowedRadiusM = storeRes.data?.allowed_radius_m ?? 40;
+  const openOp = ((openOpsRes.data as OperationRow[] | null) ?? [])[0] ?? null;
+  const todayOp = todayOpRes.data ?? null;
+
+  const prevUnclosedOp =
+    openOp && openOp.business_date !== businessDate
+      ? {
+          id: openOp.id,
+          businessDate: openOp.business_date,
+          openedAt: openOp.opened_at,
+        }
+      : null;
+
+  const profileMap = new Map<string, ProfileMiniRow>();
+  for (const row of (profilesRes.data as ProfileMiniRow[] | null) ?? []) {
+    profileMap.set(row.id, row);
+  }
+
+  const prevClosedRow =
+    ((prevClosedOpRes.data as OperationRow[] | null) ?? [])[0] ?? null;
+  const prevHandover: HandoverMemoData | null = prevClosedRow
+    ? {
+        businessDate: prevClosedRow.business_date,
+        memo: prevClosedRow.closing_handover_memo,
+        noIssue: prevClosedRow.no_handover_issue,
+        closedByName: prevClosedRow.closed_by
+          ? (profileMap.get(prevClosedRow.closed_by)?.name ?? null)
+          : null,
+      }
+    : null;
+
+  const todayAtts = ((todayAttsRes.data as AttendanceRow[] | null) ?? []).filter(
+    (a) => a.no_open_resolution !== "VOID",
+  );
+  const myUnclosedRow = (
+    (myUnclosedAttRes.data as AttendanceRow[] | null) ?? []
+  ).find((a) => a.no_open_resolution !== "VOID");
+  const myTodayAttRow = todayAtts.find((a) => a.profile_id === profile.id);
+
+  const activeAttSource = myUnclosedRow ?? myTodayAttRow ?? null;
+  const myAttendance: ActiveAttendanceSummary | null = activeAttSource
+    ? {
+        id: activeAttSource.id,
+        businessDate: activeAttSource.business_date,
+        clockInAt: activeAttSource.clock_in_at,
+        clockOutAt: activeAttSource.clock_out_at,
+        status: activeAttSource.status,
+      }
+    : null;
+
+  const todayShifts = (todayShiftsRes.data as ShiftRow[] | null) ?? [];
+  const isCrewOpenShiftToday =
+    profile.role === "CREW" &&
+    todayShifts.some(
+      (s) =>
+        s.profile_id === profile.id && s.is_open_shift && !s.is_absent,
+    );
+
+  // Merge today's shifts + today's attendances by profile_id
+  const workerMap = new Map<string, TodayStaffRow>();
+  for (const s of todayShifts) {
+    const p = profileMap.get(s.profile_id);
+    if (!p) continue;
+    workerMap.set(s.profile_id, {
+      profileId: s.profile_id,
+      name: p.name,
+      role: p.role,
+      isOpenShift: s.is_open_shift,
+      isAbsent: s.is_absent,
+      scheduledStartAt: s.scheduled_start_at,
+      scheduledEndAt: s.scheduled_end_at,
+      clockInAt: null,
+      clockOutAt: null,
+      attendanceStatus: null,
+    });
+  }
+  for (const a of todayAtts) {
+    const existing = workerMap.get(a.profile_id);
+    if (existing) {
+      existing.clockInAt = a.clock_in_at;
+      existing.clockOutAt = a.clock_out_at;
+      existing.attendanceStatus = a.status;
+    } else {
+      const p = profileMap.get(a.profile_id);
+      if (!p) continue;
+      workerMap.set(a.profile_id, {
+        profileId: a.profile_id,
+        name: p.name,
+        role: p.role,
+        isOpenShift: false,
+        isAbsent: false,
+        scheduledStartAt: null,
+        scheduledEndAt: null,
+        clockInAt: a.clock_in_at,
+        clockOutAt: a.clock_out_at,
+        attendanceStatus: a.status,
+      });
+    }
+  }
+
+  const todayWorkers = Array.from(workerMap.values()).sort((a, b) => {
+    const aWorking = a.clockInAt && !a.clockOutAt ? 0 : 1;
+    const bWorking = b.clockInAt && !b.clockOutAt ? 0 : 1;
+    if (aWorking !== bWorking) return aWorking - bWorking;
+    return a.name.localeCompare(b.name, "ko");
+  });
+
+  const supplies = (suppliesRes.data as SupplyMiniRow[] | null) ?? [];
+  const pendingSupplyCount = supplies.length;
+  const urgentSupplyCount = supplies.filter((s) => s.urgency === "URGENT").length;
 
   return (
-    <div className="space-y-6">
-      {/* Page Heading */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] font-extrabold tracking-tight text-ink-primary md:text-[34px]">
-            운영 홈
-          </h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            {profile.name}님 ({roleLabel}) · {storeName}
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-md bg-[#2e4033] px-2.5 py-1 text-xs font-semibold text-status-green">
-          <span className="h-1.5 w-1.5 rounded-full bg-status-green" />
-          계정 연결 완료
-        </span>
-      </div>
-
-      {/* Storefront Hero Banner */}
-      <section className="relative flex min-h-[196px] items-center overflow-hidden rounded-[15px] border border-[#464033] bg-[#332c1f] md:min-h-[218px]">
-        <div className="absolute inset-y-0 left-[8%] right-0 md:left-[16%]">
-          <Image
-            src="/images/storefront.webp"
-            alt="송리단길 벌컥 매장 외관"
-            fill
-            priority
-            className="object-cover object-[54%_42%]"
-          />
-        </div>
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#26271d] via-[#28271cd8] to-[#12110c24]"
-        />
-        <div className="relative z-[1] p-5 md:p-7">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#304635] px-2.5 py-1 text-xs font-semibold text-[#c4e5b9]">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            {roleLabel} 모드 · {tabs.length + 1}탭 셸 활성
-          </span>
-          <h2 className="mt-2.5 text-[28px] font-extrabold leading-tight tracking-tight text-[#fff9e9] md:text-[38px]">
-            송리단길 벌컥
-          </h2>
-          <p className="mt-1 flex items-center gap-1.5 text-[13px] text-[#d6d4c6] md:text-sm">
-            <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            송파구 백제고분로41길 36 101호
-          </p>
-          <Link
-            href={primaryCta.href}
-            className="mt-4 inline-flex min-h-[38px] items-center gap-2 rounded-[9px] bg-[#ede8d7] px-3.5 py-2 text-[13px] font-bold text-[#302d22] transition-colors hover:bg-[#fff6d9]"
-          >
-            {primaryCta.label}
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </section>
-
-      {/* Role-Scoped Quick Routes */}
-      <section className="rounded-[15px] border border-border-line bg-bg-surface p-5 md:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-ink-primary">바로가기 메뉴</h2>
-          <span className="text-xs text-ink-muted">
-            역할별 접근 가능 화면 ({roleLabel})
-          </span>
-        </div>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {tabs.map((tab) => (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className="group flex items-center justify-between rounded-[12px] border border-border-line bg-[#1c1f1a] px-4 py-3.5 transition-colors hover:border-accent-amber/60 hover:bg-[#242821]"
-            >
-              <div>
-                <p className="text-sm font-bold text-ink-primary group-hover:text-accent-amber">
-                  {tab.label}
-                </p>
-                <p className="mt-0.5 text-xs text-ink-muted">{tab.href}</p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-amber" />
-            </Link>
-          ))}
-        </div>
-
-        <p className="mt-4 border-t border-border-line pt-4 text-xs leading-relaxed text-ink-muted">
-          GPS 출퇴근 체크(Phase 3), 오픈·마감 체크리스트(Phase 4), 근무표·급여
-          정산(Phase 5), 매장 허브·개발자 문의(Phase 6)는 다음 단계에서 순차
-          연결됩니다.
-        </p>
-      </section>
-    </div>
+    <HomeDashboardClient
+      profile={profile}
+      storeName={storeName}
+      allowedRadiusM={allowedRadiusM}
+      businessDate={businessDate}
+      operation={
+        todayOp
+          ? {
+              id: todayOp.id,
+              businessDate: todayOp.business_date,
+              status: todayOp.status,
+              openedAt: todayOp.opened_at,
+              closedAt: todayOp.closed_at,
+            }
+          : null
+      }
+      prevUnclosedOp={prevUnclosedOp}
+      prevHandover={prevHandover}
+      myAttendance={myAttendance}
+      isCrewOpenShiftToday={isCrewOpenShiftToday}
+      todayWorkers={todayWorkers}
+      pendingSupplyCount={pendingSupplyCount}
+      urgentSupplyCount={urgentSupplyCount}
+      pendingShiftRequestCount={pendingRequestsRes.count ?? 0}
+    />
   );
 }
