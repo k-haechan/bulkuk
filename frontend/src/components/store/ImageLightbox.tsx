@@ -23,7 +23,7 @@ export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps) {
         type="button"
         onClick={onClose}
         aria-label="확대 사진 닫기"
-        className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white hover:bg-black/80"
+        className="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))] inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white hover:bg-black/80"
       >
         <X className="h-5 w-5" />
       </button>

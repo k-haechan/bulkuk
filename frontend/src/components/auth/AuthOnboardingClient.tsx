@@ -21,6 +21,7 @@ import {
   type InviteErrorCode,
   type InvitePreview,
 } from "@/lib/auth/invite";
+import { formatAvatarInitials } from "@/lib/format/avatar";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface AuthOnboardingClientProps {
@@ -353,7 +354,7 @@ export function AuthOnboardingClient({
 
                 <div className="flex items-center gap-3 rounded-[10px] border border-border-line bg-bg-surface p-3.5">
                   <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#514431] text-sm font-bold text-[#e8cea0]">
-                    {preview.profileName.slice(-2)}
+                    {formatAvatarInitials(preview.profileName)}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
