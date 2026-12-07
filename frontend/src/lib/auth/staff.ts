@@ -167,7 +167,7 @@ export function mapStaffRpcError(errorMessage: string): string {
     return "사장(OWNER) 계정은 급여 정산 대상이 아니므로 직원 등록으로 생성할 수 없습니다.";
   }
   if (msg.includes("PAYROLL_LOCKED")) {
-    return "이미 급여가 확정된 월의 입사일로는 등록할 수 없습니다.";
+    return "이미 급여가 확정된 월에 영향을 주는 입사일로는 등록할 수 없습니다.";
   }
   if (msg.includes("PROFILE_ALREADY_LINKED")) {
     return "이미 카카오 계정이 연결된 직원은 초대 코드를 재발급할 수 없습니다.";
