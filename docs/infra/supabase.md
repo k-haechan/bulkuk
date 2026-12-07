@@ -66,7 +66,7 @@ supabase --workdir backend db push --remote --yes
 
 ## 3. Storage 비공개 버킷 설정
 
-Supabase Storage 버킷 생성 자체는 각 프로젝트(`dev`/`prod`) 대시보드에서 **Private(비공개)**로 생성하고, 객체 접근 권한(RLS)은 `20261203000200_m1_rls_and_storage.sql`로 관리합니다.
+M1 비공개 Storage 버킷 3종(`inquiry-screenshots`, `recipe-images`, `manual-images`)은 `20261207000100_m1_storage_buckets.sql` 마이그레이션으로 멱등(idempotent) 자동 생성되며(5MB · JPEG/PNG/WebP 제한), 객체 접근 권한(RLS)은 `20261203000200_m1_rls_and_storage.sql`로 관리합니다.
 
 | 버킷 이름 | 도입 | 공개 설정 | 객체 경로 규약 (RLS 강제) | 접근 권한 요약 |
 | :--- | :--- | :--- | :--- | :--- |

@@ -118,6 +118,8 @@ export default async function HomePage() {
       .eq("profile_id", profile.id)
       .not("clock_in_at", "is", null)
       .is("clock_out_at", null)
+      .or("no_open_resolution.is.null,no_open_resolution.neq.VOID")
+      .order("business_date", { ascending: false })
       .limit(1),
     supabase
       .from("shifts")

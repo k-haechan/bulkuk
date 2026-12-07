@@ -103,16 +103,8 @@ export function CloseWizardClient({
   );
 
   const [clockOutSelf, setClockOutSelf] = useState<boolean>(Boolean(selfOpenRow));
-  const [breakInputs, setBreakInputs] = useState<Record<string, string>>(() => {
-    const initial: Record<string, string> = {};
-    for (const row of workerRows) {
-      if (row.payType === "HOURLY") {
-        const key = row.attendanceId ?? row.profileId;
-        initial[key] = String(row.breakMinutes ?? row.defaultBreakMinutes ?? 0);
-      }
-    }
-    return initial;
-  });
+  // Stores only inline user overrides; unedited rows always reflect latest server props
+  const [breakInputs, setBreakInputs] = useState<Record<string, string>>({});
   const [attendanceConfirmed, setAttendanceConfirmed] = useState(false);
 
   // STEP 2 state (preserved when switching back to STEP 1)
@@ -977,7 +969,22 @@ export function CloseWizardClient({
       <AdjustAttendanceSheet
         target={adjustTarget}
         onClose={() => setAdjustTarget(null)}
-        onSuccess={showToastAndRefresh}
+        onSuccess={(message) => {
+          if (adjustTarget) {
+            const matched = workerRows.find(
+              (r) => r.profileId === adjustTarget.targetProfileId,
+            );
+            setBreakInputs((prev) => {
+              const next = { ...prev };
+              delete next[adjustTarget.targetProfileId];
+              if (matched?.attendanceId) {
+                delete next[matched.attendanceId];
+              }
+              return next;
+            });
+          }
+          showToastAndRefresh(message);
+        }}
       />
 
       <MarkAbsentSheet

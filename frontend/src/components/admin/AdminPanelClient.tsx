@@ -542,7 +542,11 @@ export function AdminPanelClient({
       {/* Tab 2: Payroll Settlement & Confirmation */}
       {activeTab === "pay" && (
         <div className="max-w-[920px]">
-          <AdminPayrollTab data={payrollData} onToast={showToast} />
+          <AdminPayrollTab
+            key={payrollData.selectedMonth}
+            data={payrollData}
+            onToast={showToast}
+          />
         </div>
       )}
 
