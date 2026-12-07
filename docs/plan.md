@@ -54,4 +54,4 @@
 
 - **마일스톤 라벨:** `m1`, `m1.5`, `m2`, `m3`, `m4`
 - **성격 라벨:** `phase`(단계 실행 이슈), `bug`(현장·QA 결함), `enhancement`(개선/리뷰 후속), `qa`(실기기·인수 검증), `infra`(클라우드·CI/CD), `documentation`(명세·가이드)
-- **PR 연동:** Phase 완료 PR은 본문에 `Closes #N`을 명시하고, 부분 PR은 `Refs #N`으로 연결한 뒤 해당 이슈의 체크박스를 갱신합니다.
+- **PR 연동:** Phase 완료 PR은 본문에 `Closes #N`을 명시하고, 부분 PR은 `Refs #N`으로 연결한 뒤 해당 이슈의 체크박스를 갱신합니다. (GitHub `Closes #N` 자동 종료는 기본 브랜치 `main` 머지 시에만 동작하므로, `dev` 머지 완료 시 해당 Phase 이슈를 함께 종료합니다.)

@@ -10,7 +10,7 @@
 
 1. [`docs/intent.md`](docs/intent.md) — 왜 만드는가(Why), 매장 현장 특성, 절대 원칙(제로 코스트·소유권 이관·세무 경계)
 2. [`docs/context.md`](docs/context.md) — 전체 시스템 아키텍처, 기술 스택, 디렉터리 구조, 2단계 환경(`dev`/`prod`), 통합 RBAC/RLS, 이관 Runbook
-3. [`docs/plan.md`](docs/plan.md) — 전체 마일스톤 로드맵 및 현재 진행 단계 체크리스트
+3. [`docs/plan.md`](docs/plan.md) — 전체 마일스톤 로드맵 및 GitHub Milestones·Issues 실행 인덱스
 4. 현재 대상 마일스톤 명세 (기본: **M1**)
    - [`docs/milestones/m1/brd.md`](docs/milestones/m1/brd.md) (비즈니스 범위·KPI)
    - [`docs/milestones/m1/prd.md`](docs/milestones/m1/prd.md) (기능·UX·예외·IA)
