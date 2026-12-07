@@ -170,7 +170,8 @@ export default async function OperationsPage() {
       .from("attendance_logs")
       .select("id, profile_id, business_date, clock_in_at, clock_out_at, status")
       .eq("store_id", profile.storeId)
-      .eq("business_date", todayBusinessDate),
+      .eq("business_date", todayBusinessDate)
+      .or("no_open_resolution.is.null,no_open_resolution.neq.VOID"),
     supabase
       .from("attendance_logs")
       .select("id, profile_id, business_date, clock_in_at, clock_out_at, status")
@@ -178,6 +179,7 @@ export default async function OperationsPage() {
       .eq("profile_id", profile.id)
       .is("clock_out_at", null)
       .not("clock_in_at", "is", null)
+      .or("no_open_resolution.is.null,no_open_resolution.neq.VOID")
       .order("business_date", { ascending: false })
       .limit(1)
       .maybeSingle<AttendanceRow>(),

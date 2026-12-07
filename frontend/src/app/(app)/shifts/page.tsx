@@ -77,6 +77,8 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
     params.tab === "requests" ? "requests" : "schedule";
   const isAdmin = profile.role === "OWNER" || profile.role === "MANAGER";
 
+  const minLookupDate =
+    weekStartDate < todayBusinessDate ? weekStartDate : todayBusinessDate;
   const supabase = await createSupabaseServerClient();
 
   const [
@@ -138,12 +140,12 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       .select("business_date")
       .eq("store_id", profile.storeId)
       .eq("status", "CLOSED")
-      .gte("business_date", weekStartDate),
+      .gte("business_date", minLookupDate),
     supabase
       .from("attendance_logs")
       .select("profile_id, business_date, no_open_resolution")
       .eq("store_id", profile.storeId)
-      .gte("business_date", weekStartDate),
+      .gte("business_date", minLookupDate),
     supabase
       .from("payroll_runs")
       .select("year_month")
@@ -234,6 +236,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
 
   return (
     <ShiftsClient
+      key={weekStartDate}
       storeName={session.storeName}
       actorProfileId={profile.id}
       actorRole={profile.role}
