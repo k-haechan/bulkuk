@@ -7,6 +7,7 @@ import type {
   AdminPayrollMonthData,
   AdminPayrollTargetRow,
 } from "@/components/admin/AdminPayrollTab";
+import type { AdminStoreSettingsData } from "@/components/admin/AdminStoreSettingsTab";
 import {
   assembleAdminStaffList,
   type AdminInviteCodeRow,
@@ -75,6 +76,7 @@ async function loadAdminData(
 ): Promise<{
   staffResult: AdminStaffLoadResult;
   payrollData: AdminPayrollMonthData;
+  storeSettings: AdminStoreSettingsData;
 }> {
   const supabase = await createSupabaseServerClient();
   const { monthStart, monthEnd } = getMonthBounds(selectedMonth);
@@ -84,6 +86,7 @@ async function loadAdminData(
   ).sort((a, b) => b.localeCompare(a));
 
   const [
+    storeRes,
     profilesRes,
     payProfilesRes,
     payTermsRes,
@@ -93,6 +96,15 @@ async function loadAdminData(
     monthAttRes,
     closedOpsRes,
   ] = await Promise.all([
+    supabase
+      .from("stores")
+      .select("latitude, longitude, allowed_radius_m")
+      .eq("id", storeId)
+      .maybeSingle<{
+        latitude: number;
+        longitude: number;
+        allowed_radius_m: number;
+      }>(),
     supabase
       .from("profiles")
       .select("id, name, role, is_active, auth_user_id, created_at")
@@ -285,6 +297,11 @@ async function loadAdminData(
       confirmedAt: payrollRun?.confirmed_at ?? null,
       rows: payrollRows,
     },
+    storeSettings: {
+      latitude: storeRes.data?.latitude ?? 37.5085,
+      longitude: storeRes.data?.longitude ?? 127.1066,
+      allowedRadiusM: storeRes.data?.allowed_radius_m ?? 40,
+    },
   };
 }
 
@@ -299,7 +316,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
       ? params.month
       : currentYearMonth;
 
-  const { staffResult, payrollData } = await loadAdminData(
+  const { staffResult, payrollData, storeSettings } = await loadAdminData(
     session.profile.storeId,
     businessDate,
     selectedMonth,
@@ -313,6 +330,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
       defaultStartedOn={businessDate}
       initialTab={initialTab}
       payrollData={payrollData}
+      storeSettings={storeSettings}
     />
   );
 }

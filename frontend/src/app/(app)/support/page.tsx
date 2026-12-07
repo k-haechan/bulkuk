@@ -1,27 +1,75 @@
 import type { Metadata } from "next";
-import { PlaceholderSection } from "@/components/shell/PlaceholderSection";
-import { ROLE_LABELS } from "@/lib/auth/guards";
+import type { InquiryCategory, InquiryStatus } from "@/app/actions/support";
+import {
+  SupportClient,
+  type SupportInquiryListItem,
+} from "@/components/support/SupportClient";
 import { requireActiveSession } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "개발자 문의",
 };
 
-export default async function SupportPage() {
+interface SupportPageProps {
+  searchParams: Promise<{ tab?: string }>;
+}
+
+interface InquiryRow {
+  id: string;
+  category: InquiryCategory;
+  title: string;
+  status: InquiryStatus;
+  reporter_id: string;
+  screenshot_path: string | null;
+  created_at: string;
+}
+
+export default async function SupportPage({ searchParams }: SupportPageProps) {
   const session = await requireActiveSession();
-  const roleLabel = ROLE_LABELS[session.profile.role];
+  const { profile } = session;
+  const params = await searchParams;
+  const initialTab: "new" | "list" = params.tab === "list" ? "list" : "new";
+
+  const supabase = await createSupabaseServerClient();
+  const [profilesRes, inquiriesRes] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, name")
+      .eq("store_id", profile.storeId),
+    supabase
+      .from("support_inquiries")
+      .select("id, category, title, status, reporter_id, screenshot_path, created_at")
+      .eq("store_id", profile.storeId)
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
+
+  const nameMap = new Map<string, string>();
+  for (const p of (profilesRes.data ?? []) as { id: string; name: string }[]) {
+    nameMap.set(p.id, p.name);
+  }
+
+  const inquiries: SupportInquiryListItem[] = (
+    (inquiriesRes.data ?? []) as InquiryRow[]
+  ).map((row) => ({
+    id: row.id,
+    category: row.category,
+    title: row.title,
+    status: row.status,
+    reporterName: nameMap.get(row.reporter_id) ?? "직원",
+    createdAt: row.created_at,
+    hasScreenshot: Boolean(row.screenshot_path),
+  }));
 
   return (
-    <PlaceholderSection
-      title="개발자 문의"
-      subtitle={`${session.storeName} · ${session.profile.name} (${roleLabel})`}
-      phaseLabel="Phase 6 예정"
-      summary="버그 신고, 기능 제안, 사용법 문의, 긴급 매장 장애 접수 및 처리 상태 조회 기능이 Phase 6에서 연결됩니다."
-      highlights={[
-        "4유형(BUG / FEATURE / HOWTO / URGENT) 문의 작성 및 비식별 진단 정보 자동 첨부",
-        "스크린샷 리사이즈 후 비공개 Storage(inquiry-screenshots) 직접 업로드",
-        "디스코드 #개발자-문의 채널 비동기 알림 및 앱 내 처리 상태·답변 메모 확인",
-      ]}
+    <SupportClient
+      storeName={session.storeName}
+      storeId={profile.storeId}
+      profileId={profile.id}
+      isOwner={profile.role === "OWNER"}
+      initialTab={initialTab}
+      inquiries={inquiries}
     />
   );
 }
