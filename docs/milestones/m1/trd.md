@@ -78,8 +78,8 @@
 | `default_break_minutes` | `integer` | NOT NULL, DEFAULT `0`, CHECK (`default_break_minutes >= 0`) | 시급제 일일 마감 기본 프리필 휴게 분 (벌컥 기본 `0분`, 추후 직원별 설정 가능; 월급제는 `0`) |
 
 * `OWNER`는 급여 정산 제외 대상이므로 `employee_pay_terms` 행을 생성하지 않는다(`create_staff_profile` 및 `employee_pay_terms`는 `MANAGER`/`CREW` 전용).
-* 직원 등록 시 입사일을 첫 적용일로 저장한다. 시급 변경은 지정 영업일부터 적용하며, 시급(`hourly_wage`)만 월중 변경하는 행을 추가할 때는 같은 정산월 기존 조건과 `pay_type = 'HOURLY'` 및 `rounding_unit`이 동일해야 한다(`default_break_minutes` 변경은 이후 마감 프리필부터 반영). 이후 급여 형태·월급액·절사 단위가 바뀌는 경우 적용일은 정산월 첫날이다. 해당 날짜까지 시작된 조건 중 가장 최근 행을 선택한다.
-* 사장의 조건 쓰기는 서버를 경유한다. 이미 확정한 월의 계산에 영향을 주는 적용일 변경을 거절한다. 급여 형태·월급액·절사 단위는 한 정산월에 하나를 적용한다.
+* 직원 등록 시 입사일을 첫 적용일로 저장한다. 시급 변경은 지정 영업일부터 적용하며, 시급(`hourly_wage`)만 월중 변경하거나 같은 달 이전 날짜에 조건을 소급 등록·수정할 때는 같은 정산월의 앞·뒤 조건 모두와 `pay_type = 'HOURLY'` 및 `rounding_unit`이 동일해야 한다(`default_break_minutes` 변경은 이후 마감 프리필부터 반영). 이후 급여 형태·월급액·절사 단위가 바뀌는 경우 적용일은 정산월 첫날이다. 해당 날짜까지 시작된 조건 중 가장 최근 행을 선택한다.
+* 사장의 조건·입퇴사일 쓰기는 서버를 경유한다. 이미 확정한 월(`payroll_runs`)의 지급 대상·계산에 영향을 주는 입사일·퇴사일·적용일 등록 및 변경을 모두 거절한다. 급여 형태·월급액·절사 단위는 한 정산월에 하나를 적용한다.
 
 #### `invite_codes` — 6자리 1회용 초대 코드
 | 컬럼 | 타입 | 제약 / 기본값 | 설명 |
@@ -133,7 +133,7 @@
 | `closed_at` | `timestamptz` | NULLABLE | 서버 기준 실제 마감 시각 |
 
 * **부분 유니크 인덱스:** `CREATE UNIQUE INDEX uq_daily_operations_single_open ON daily_operations (store_id) WHERE status = 'OPENED';` — 매장당 동시에 1개의 영업일만 `OPENED` 상태를 유지하도록 DB 레벨에서 중복 오픈을 원천 차단한다.
-* **체크리스트 스냅샷 계약 (`open_checklist_snapshot` / `close_checklist_snapshot`):** 추후 `operation_manuals` 항목이 수정·삭제되더라도 과거 영업일 확인 이력이 보존되도록 아래 배열 형식으로 저장한다.
+* **체크리스트 스냅샷 계약 (`open_checklist_snapshot` / `close_checklist_snapshot`):** 추후 `operation_manuals` 항목이 수정·삭제되더라도 과거 영업일 확인 이력이 보존되도록 DB RPC(`open_store`/`close_store`)가 `operation_manuals` 현재 행과 클라이언트의 체크 결과를 결합해 아래 4필드 배열을 서버에서 직접 조립·저장한다.
   ```ts
   export interface ManualChecklistSnapshotItem {
     manual_id: string;
@@ -378,12 +378,12 @@
 | `updateStaffPayProfile` / `deactivateStaff` / `reissueInviteCode` | `OWNER` | 급여 조건 적용일 기록·확정 월 변경 차단(월중 시급 변경 시 `pay_type = 'HOURLY'`·`rounding_unit` 일치 검증) / 마지막 근무 영업일 기록 및 계정 비활성화(본인 차단·미사용 코드 만료) / 기존 미사용 코드 만료 후 재발급 | *(없음)* |
 | `updateStoreSettings` | `OWNER` | 소속 `stores` 좌표(`latitude`/`longitude`) 및 `allowed_radius_m`(30~50m 범위 검증) 갱신 | *(없음)* |
 | `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 담당 `CREW` | 미출근 `OWNER` GPS 검증 후 `open_store` 호출. 오전 6시 영업일 기준으로 이전 미마감·동일 영업일 마감 여부, 출근·배정 권한, 전달사항과 필수 매뉴얼 확인을 검증한다. `OPENED` 생성과 동일 매장·영업일 미연결 근태를 한 번에 연결한다 | `STORE_OPENED` (`#오픈-마감`) |
-| `adjustAttendance` | `OWNER`, `MANAGER` | `adjust_attendance`에서 정산월 잠금과 실제 출퇴근 순서를 검증하고 `ADJUSTED`, `adjusted_by`, `adjusted_at`, `adjustment_reason`을 기록한다. 마감 후 정상 근태의 휴게 분만 사후 수정할 때는 기존 GPS 기록의 상태를 유지한다. 지난 영업일의 미연결 기록은 해당 날짜에 오픈 행이 없을 때만 `WORKED` 또는 `VOID`로 종결한다 | `ATTENDANCE_ADJUSTED` (`#출퇴근-근무표`, 근태를 보정한 경우) |
-| `markShiftAbsent` | `OWNER`, `MANAGER` | 영업일과 `payroll_runs`를 확인한다. 잠긴 월은 `409 PAYROLL_LOCKED`를 반환한다. 미출근 예정자만 `shifts.is_absent = true`와 사유를 저장한다 | *(없음)* |
-| `closeStore` | `OWNER`, `MANAGER` | 동시 퇴근 선택 시 GPS 검증 후 `close_store` 호출. 기존 `OPENED` 영업일과 정산월 잠금을 확인한다. 동시 퇴근은 서버 시각으로 같은 트랜잭션에서 먼저 기록한다. STEP 1에서 전달받은 시급제 `break_minutes` 맵(미수정 행은 해당 영업일 유효 조건의 `default_break_minutes`, 기본 `0분`)을 동일 트랜잭션에서 일괄 저장하고, 사장을 제외한 미해결 출퇴근·근무 예정자, 시급제 휴게 분(`0 <= break_minutes <= 경과 시간`), 관리자 확인, 필수 매뉴얼·전달사항을 검사해 하나라도 실패하면 동시 퇴근을 포함한 전체 쓰기를 되돌린다. 통과 시 마감 확인 시각·체크리스트 스냅샷·전달사항·마감자·시각을 저장해 `CLOSED`로 종결하고 미처리 필요 물품 건수를 요약한다 | `STORE_CLOSED` (`#오픈-마감`) *(동시 퇴근 시 `CLOCK_OUT` 병행)* |
+| `adjustAttendance` | `OWNER`, `MANAGER` | `adjust_attendance`에서 정산월 잠금과 실제 출퇴근 순서를 검증하고 `ADJUSTED`, `adjusted_by`, `adjusted_at`, `adjustment_reason`을 기록한다. 마감 후 정상 근태의 휴게 분만 사후 수정할 때는 기존 GPS 기록의 상태를 유지한다. 지난 영업일의 미연결 기록은 해당 날짜에 오픈 행이 없을 때만 `WORKED` 또는 `VOID`로 종결한다. `VOID`가 아닌 실제 근무 보정 시 동일 영업일 `shifts.is_absent`는 자동 해제된다 | `ATTENDANCE_ADJUSTED` (`#출퇴근-근무표`, 근태를 보정한 경우) |
+| `markShiftAbsent` | `OWNER`, `MANAGER` | 영업일과 `payroll_runs`를 확인한다. 잠긴 월은 `409 PAYROLL_LOCKED`를 반환한다. 미출근 예정자만 `shifts.is_absent = true`와 사유를 저장한다(마감 전 지각 출근 또는 비-`VOID` 보정 시 `is_absent` 자동 해제; 급여·근무일수는 `attendance_logs` 단일 기준) | *(없음)* |
+| `closeStore` | `OWNER`, `MANAGER` | 동시 퇴근 선택 시 GPS 검증 후 `close_store` 호출. 기존 `OPENED` 영업일과 정산월 잠금을 확인한다. 동시 퇴근은 서버 시각으로 같은 트랜잭션에서 먼저 기록한다. STEP 1에서 전달받은 시급제 `break_minutes` 맵(미수정 행은 해당 영업일 유효 조건의 `default_break_minutes`, 기본 `0분`)을 동일 트랜잭션에서 일괄 저장하고, 사장을 제외한 미해결 출퇴근·근무 예정자, 시급제 휴게 분(`0 <= break_minutes <= 경과 시간`), 관리자 확인, 필수 매뉴얼·전달사항을 검사해 하나라도 실패하면 동시 퇴근을 포함한 전체 쓰기를 되돌린다. 통과 시 마감 확인 시각·서버 조립 체크리스트 스냅샷·전달사항·마감자·시각을 저장해 `CLOSED`로 종결하고 미처리 필요 물품 건수를 요약한다 | `STORE_CLOSED` (`#오픈-마감`) *(동시 퇴근 시 `CLOCK_OUT` 병행)* |
 | `createShift` / `updateShift` / `deleteShift` | `OWNER`, `MANAGER` | 소속 `store_id`의 재직자 대상 `shifts` 등록·수정·삭제 (`scheduled_start_at < scheduled_end_at`, 이미 `CLOSED`된 영업일 변경 차단, 이미 출근 기록(`attendance_logs`)이 존재하는 일정 삭제 차단) | *(없음)* |
-| `requestShiftChange` | 본인 `CREW` / `MANAGER` | `request_shift_change` RPC(`SECURITY DEFINER`): 본인 소유·미래/미마감 영업일·`request_status !== 'PENDING'`·자기 자신 대타 금지·동일 매장 재직자(`is_active = true`, `OWNER` 제외) 대타 검증·`requested_start_at < requested_end_at` 검증 후 허용 컬럼만 제한 수정 | `SHIFT_REQUESTED` (`#출퇴근-근무표`) |
-| `reviewShift` | `OWNER`, `MANAGER` | `service_role` 전용 `review_shift` RPC: `request_status`(`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 + `APPROVED` 시 대타(`original_profile_id` 보존 후 `profile_id` 갱신) 및 변경 시각(`scheduled_start_at`/`scheduled_end_at`) 원자 반영 | `SHIFT_REVIEWED` (`#출퇴근-근무표`) |
+| `requestShiftChange` | 본인 `CREW` / `MANAGER` | `request_shift_change` RPC(`SECURITY DEFINER`): 본인 소유·당일(미마감·미출근·미결근) 및 미래 영업일·`request_status !== 'PENDING'`·자기 자신 대타 금지·동일 매장 재직자(`is_active = true`, `OWNER` 제외) 대타 검증·`requested_start_at < requested_end_at` 검증 후 허용 컬럼만 제한 수정 | `SHIFT_REQUESTED` (`#출퇴근-근무표`) |
+| `reviewShift` | `OWNER`, `MANAGER` | `service_role` 전용 `review_shift` RPC: `request_status`(`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 + `APPROVED` 시 마감 여부와 **원래 담당자 미출근·미결근 상태 재검사** 후 대타(`original_profile_id` 보존 후 `profile_id` 갱신) 및 변경 시각(`scheduled_start_at`/`scheduled_end_at`) 원자 반영 | `SHIFT_REVIEWED` (`#출퇴근-근무표`) |
 | `confirmPayroll` | `OWNER` | `confirm_payroll`에서 입력 정산월과 조정 대상 및 정산 입력을 검증한다. 1.2절의 집계 계약대로 월 확정 행과 불변 스냅샷을 일괄 저장한다. 재확정 요청은 기존 확정 상태를 반환한다 | *(급여 PII 보호 — 디스코드 미발송)* |
 | `createSupportInquiry` | `OWNER`, `MANAGER`, `CREW` | `support_inquiries` INSERT(`status = 'OPEN'`, `screenshot_path` 소속 `store_id/profile_id` 접두사 검증, `device_context` 비식별 검증) | `INQUIRY_CREATED` (`#개발자-문의`) |
 | `updateInquiryStatus` | `OWNER` | 소속 매장 `support_inquiries`의 `status`, `resolution_note`, `resolved_at` 갱신 | *(없음)* |
