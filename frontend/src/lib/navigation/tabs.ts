@@ -29,7 +29,7 @@ export function getNavigationTabs(role: UserRole): NavTabItem[] {
   }
 
   items.push(
-    { href: "/store", label: "매장", icon: "store" },
+    { href: "/store/recipes", label: "매장", icon: "store" },
     { href: "/shifts", label: "근무표", icon: "shifts" },
   );
 
@@ -45,6 +45,9 @@ export function getNavigationTabs(role: UserRole): NavTabItem[] {
 export function isNavTabActive(tabHref: string, pathname: string): boolean {
   if (tabHref === "/") {
     return pathname === "/";
+  }
+  if (tabHref === "/store/recipes") {
+    return pathname === "/store" || pathname.startsWith("/store/");
   }
   return pathname === tabHref || pathname.startsWith(`${tabHref}/`);
 }

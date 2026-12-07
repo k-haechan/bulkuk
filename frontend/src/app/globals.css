@@ -86,3 +86,19 @@ body {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+@keyframes bulkuk-nav-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.bulkuk-nav-progress-bar {
+  animation: bulkuk-nav-progress 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}

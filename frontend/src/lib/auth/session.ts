@@ -1,7 +1,9 @@
 import "server-only";
 
 import { cache } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { readVerifiedForwardedSession } from "@/lib/auth/forwarded-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
@@ -78,6 +80,19 @@ export async function resolveProfileByAuthUserId(
 
 export const getAuthSessionState = cache(
   async (): Promise<AuthSessionState> => {
+    try {
+      const requestHeaders = await headers();
+      const forwarded = await readVerifiedForwardedSession(
+        requestHeaders,
+        process.env.SUPABASE_SERVICE_ROLE_KEY,
+      );
+      if (forwarded) {
+        return forwarded;
+      }
+    } catch {
+      // Outside Next.js request header scope (e.g. unit tests) -> fall back safely.
+    }
+
     const supabase = await createSupabaseServerClient();
     const {
       data: { user },

@@ -21,6 +21,10 @@ vi.mock("@supabase/supabase-js", () => ({
   }),
 }));
 
+import {
+  FORWARDED_SESSION_HEADER,
+  FORWARDED_SESSION_SIG_HEADER,
+} from "@/lib/auth/forwarded-session";
 import { proxy } from "./proxy";
 
 const CACHE_HEADERS = {
@@ -171,5 +175,97 @@ describe("proxy session cookie & cache-prevention headers", () => {
     expect(res.headers.get("location")).toBe(
       "https://bulkuk-dev.example.workers.dev/auth?next=%2Fshifts%3Fdate%3D2026-12-03",
     );
+  });
+
+  it("uses local getClaims() without calling getUser() and attaches signed forwarded session headers on GET page reads", async () => {
+    const mockGetUser = vi.fn();
+    mockCreateServerClient.mockImplementation(() => ({
+      auth: {
+        getClaims: async () => ({
+          data: {
+            claims: { sub: "auth-owner-claims", email: "owner@example.com" },
+          },
+          error: null,
+        }),
+        getUser: mockGetUser,
+      },
+    }));
+
+    mockAdminMaybeSingle.mockResolvedValueOnce({
+      data: {
+        id: "prof-owner-1",
+        store_id: "store-1",
+        auth_user_id: "auth-owner-claims",
+        name: "사장님",
+        role: "OWNER",
+        is_active: true,
+        stores: { name: "송리단길 벌컥" },
+      },
+      error: null,
+    });
+
+    const req = new NextRequest("https://bulkuk-dev.example.workers.dev/admin", {
+      headers: {
+        [FORWARDED_SESSION_HEADER]: "forged-client-payload",
+        [FORWARDED_SESSION_SIG_HEADER]: "forged-client-sig",
+      },
+    });
+    const res = await proxy(req);
+
+    expect(res.status).toBe(200);
+    expect(mockGetUser).not.toHaveBeenCalled();
+    const forwardedPayload = res.headers.get(
+      `x-middleware-request-${FORWARDED_SESSION_HEADER}`,
+    );
+    const forwardedSig = res.headers.get(
+      `x-middleware-request-${FORWARDED_SESSION_SIG_HEADER}`,
+    );
+    expect(forwardedPayload).toBeTruthy();
+    expect(forwardedPayload).not.toBe("forged-client-payload");
+    expect(forwardedSig).toBeTruthy();
+    expect(forwardedSig).not.toBe("forged-client-sig");
+  });
+
+  it("strips forged forwarded session headers and does not forward sessions on POST Server Action requests", async () => {
+    mockCreateServerClient.mockImplementation(() => ({
+      auth: {
+        getClaims: async () => ({
+          data: { claims: { sub: "auth-owner-1" } },
+          error: null,
+        }),
+        getUser: vi.fn(),
+      },
+    }));
+
+    mockAdminMaybeSingle.mockResolvedValueOnce({
+      data: {
+        id: "prof-owner-1",
+        store_id: "store-1",
+        auth_user_id: "auth-owner-1",
+        name: "사장님",
+        role: "OWNER",
+        is_active: true,
+        stores: { name: "송리단길 벌컥" },
+      },
+      error: null,
+    });
+
+    const req = new NextRequest("https://bulkuk-dev.example.workers.dev/admin", {
+      method: "POST",
+      headers: {
+        "next-action": "abc123",
+        [FORWARDED_SESSION_HEADER]: "forged-payload",
+        [FORWARDED_SESSION_SIG_HEADER]: "forged-sig",
+      },
+    });
+    const res = await proxy(req);
+
+    expect(res.status).toBe(200);
+    expect(
+      res.headers.get(`x-middleware-request-${FORWARDED_SESSION_HEADER}`),
+    ).toBeNull();
+    expect(
+      res.headers.get(`x-middleware-request-${FORWARDED_SESSION_SIG_HEADER}`),
+    ).toBeNull();
   });
 });

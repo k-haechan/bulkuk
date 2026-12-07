@@ -87,21 +87,45 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
   const [isSigningOut, startSignOut] = useTransition();
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const errorTimerRef = useRef<number | null>(null);
+  const [pendingNav, setPendingNav] = useState<{
+    fromPathname: string;
+    targetHref: string;
+  } | null>(null);
+  const navTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (errorTimerRef.current !== null) {
         window.clearTimeout(errorTimerRef.current);
       }
+      if (navTimerRef.current !== null) {
+        window.clearTimeout(navTimerRef.current);
+      }
     };
   }, []);
 
+  const isNavigating =
+    pendingNav !== null && pendingNav.fromPathname === pathname;
+  const effectivePathname = isNavigating ? pendingNav.targetHref : pathname;
+
+  function handleNavClick(targetHref: string) {
+    if (targetHref === pathname) return;
+    setPendingNav({ fromPathname: pathname, targetHref });
+    if (navTimerRef.current !== null) {
+      window.clearTimeout(navTimerRef.current);
+    }
+    navTimerRef.current = window.setTimeout(() => {
+      setPendingNav(null);
+    }, 8000);
+  }
+
   const navTabs = getNavigationTabs(profile.role);
-  const routeTitle = getRouteTitle(pathname);
+  const routeTitle = getRouteTitle(effectivePathname);
   const roleLabel = ROLE_LABELS[profile.role];
   const avatarText = formatAvatarInitials(profile.name);
   const isSupportActive =
-    pathname === "/support" || pathname.startsWith("/support/");
+    effectivePathname === "/support" ||
+    effectivePathname.startsWith("/support/");
 
   function handleSignOut() {
     if (isSigningOut) return;
@@ -129,6 +153,7 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[222px] flex-col border-r border-[#30332d] bg-bg-sidebar px-3.5 pb-5 pt-7 md:flex">
         <Link
           href="/"
+          onClick={() => handleNavClick("/")}
           className="flex flex-col items-start gap-1.5 px-1.5"
           aria-label="벌컥 홈"
         >
@@ -156,11 +181,12 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
 
         <nav aria-label="주 메뉴" className="grid gap-1">
           {navTabs.map((item) => {
-            const active = isNavTabActive(item.href, pathname);
+            const active = isNavTabActive(item.href, effectivePathname);
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => handleNavClick(item.href)}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-[46px] items-center gap-3 rounded-[9px] px-3.5 text-[15px] font-semibold transition-colors ${
                   active
@@ -206,11 +232,12 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
         <header className="sticky top-0 z-10 border-b border-[#2e312c] bg-[#181a17] pt-[env(safe-area-inset-top)]">
           <div className="flex h-[58px] items-center justify-between px-4 md:h-[66px] md:px-9">
             {/* Mobile Brand */}
-          <Link
-            href="/"
-            className="flex items-center gap-2 md:hidden"
-            aria-label="벌컥 홈"
-          >
+            <Link
+              href="/"
+              onClick={() => handleNavClick("/")}
+              className="flex items-center gap-2 md:hidden"
+              aria-label="벌컥 홈"
+            >
             <Image
               src="/brand/bulkuk-wordmark-ko-amber.svg"
               alt="벌컥"
@@ -241,6 +268,7 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
           <div className="flex items-center gap-1.5 md:gap-2.5">
             <Link
               href="/support"
+              onClick={() => handleNavClick("/support")}
               aria-label="개발자 문의"
               className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] px-2.5 text-[13px] font-semibold transition-colors ${
                 isSupportActive
@@ -277,6 +305,15 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
             </button>
           </div>
           </div>
+          {isNavigating && (
+            <div
+              role="progressbar"
+              aria-label="페이지 이동 중"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-[#2e312c]"
+            >
+              <div className="bulkuk-nav-progress-bar h-full w-1/2 rounded-full bg-accent-amber" />
+            </div>
+          )}
         </header>
 
         {/* Page Body */}
@@ -291,11 +328,12 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
         className="fixed inset-x-0 bottom-0 z-20 flex items-stretch justify-around border-t border-[#3a3e34] bg-[#20231ff5] px-1 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
       >
         {navTabs.map((item) => {
-          const active = isNavTabActive(item.href, pathname);
+          const active = isNavTabActive(item.href, effectivePathname);
           return (
             <Link
               key={item.href}
               href={item.href}
+              onClick={() => handleNavClick(item.href)}
               aria-current={active ? "page" : undefined}
               className={`flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-0.5 text-[11px] font-semibold transition-colors ${
                 active ? "text-accent-amber" : "text-[#adb1a6]"

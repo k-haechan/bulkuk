@@ -143,6 +143,7 @@ export function RecipesClient({
             <Link
               key={recipe.id}
               href={`/store/recipes/${recipe.id}`}
+              prefetch={false}
               className="group overflow-hidden rounded-[14px] border border-border-line bg-bg-surface transition-colors hover:border-[#5b5138]"
             >
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#1a1d19]">

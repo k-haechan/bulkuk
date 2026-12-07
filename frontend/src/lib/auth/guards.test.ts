@@ -129,7 +129,7 @@ describe("role-based bottom navigation tabs (ADR-0007)", () => {
     expect(tabs.map((t) => t.label)).toEqual(["홈", "매장", "근무표", "내 급여"]);
     expect(tabs.map((t) => t.href)).toEqual([
       "/",
-      "/store",
+      "/store/recipes",
       "/shifts",
       "/payroll",
     ]);
