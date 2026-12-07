@@ -173,3 +173,7 @@ Remove-Item Env:NEXT_PUBLIC_SUPABASE_URL, Env:NEXT_PUBLIC_SUPABASE_ANON_KEY
 - Cloudflare Workers 무료 티어는 **일 10만 요청**, **압축 번들 크기 3MB** 제한이 있습니다.
 - Node 전용 네이티브 바이너리나 무거운 SDK(예: M4 구글 시트 연동 시 `googleapis`) 도입을 금지하고, Web Standard `fetch()` + Web Crypto(`crypto.subtle`)를 우선 사용합니다([ADR-0001](../adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md)).
 - Next.js `after()`를 사용하는 디스코드 비동기 알림(`lib/discord/notify.ts`)은 Cloudflare `ctx.waitUntil`로 매핑되어 실행되므로, Phase 3 구현 후 `bulkuk-dev` 실배포 환경에서 3초 타임아웃 및 장애 비차단 동작을 반드시 실검증합니다.
+
+### 4.5 `NEXT_PUBLIC_SUPABASE_*` Build variables 누락 시 브라우저 클라이언트 실패
+- **현상:** `bulkuk-dev` / `bulkuk-prod`의 **Runtime Variables and Secrets**에만 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_ANON_KEY`를 등록하고 **Builds → Build variables**를 비워 두면, 서버 SSR은 정상 응답하지만 Next.js 클라이언트 번들에 `process.env.NEXT_PUBLIC_SUPABASE_*`가 빌드 타임에 인라인되지 않습니다. 그 결과 브라우저에서 카카오 로그인이나 Storage 직통 업로드 시 `Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY.` 에러로 즉시 실패합니다.
+- **원칙:** `bulkuk-dev`와 `bulkuk-prod` 모두 **Runtime Variables**와 **Build variables** 양쪽에 해당 환경의 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`(Plaintext)를 동일하게 등록하고, 등록·변경 후에는 반드시 재빌드·배포해 클라이언트 번들에 올바른 Supabase 프로젝트 URL이 인라인되었는지 검증합니다.
