@@ -52,11 +52,16 @@
 - [`DESIGN.md`](DESIGN.md) — 송리단길 타치노미 올리브-차콜 다크 & 메뉴판 크림지 디자인 시스템 단일 원본
 - [`docs/intent.md`](docs/intent.md) — 프로젝트 의도(Why), 매장 현장 특성, 이해관계자, 비협상 원칙
 - [`docs/context.md`](docs/context.md) — 시스템 아키텍처, 기술 스택, 2단계 환경 분리(`dev`/`prod`), 통합 RBAC/RLS, 보안, 소유권 이관 Runbook
-- [`docs/plan.md`](docs/plan.md) — 전체 마일스톤 로드맵 및 현재 마일스톤(M1) 단계별 실행 체크리스트
+- [`docs/plan.md`](docs/plan.md) — 전체 마일스톤 로드맵 및 GitHub Milestones·Issues 실행 인덱스
 - [`docs/backlog.md`](docs/backlog.md) — 마일스톤 외 신규 아이디어 및 조건부 보류 백로그 (리뷰 관리 봇 등)
 - [`docs/adr/README.md`](docs/adr/README.md) — 주요 아키텍처·보안·도메인 결정 근거 기록 (ADR-0001~)
+- [`docs/infra/README.md`](docs/infra/README.md) — 클라우드 인프라·CI/CD·외부 연동 설정 및 운영 가이드 (Cloudflare Workers, Supabase, GitHub Actions, Kakao OAuth, Discord Webhook)
 
-### 2. 마일스톤별 기획 · 기술 명세 (Docs-as-Code)
+### 2. 검증 · 트러블슈팅 아카이브 (`docs/archive/`)
+- [`docs/archive/qa/2026-12-07-m1-dev-qa-report.md`](docs/archive/qa/2026-12-07-m1-dev-qa-report.md) — **M1 실기기 · E2E QA 검증 보고서** (모바일 `393×852` 실배포 스크린샷 7종 · 시나리오 7종 · Discord 알림 12항목)
+- [`docs/archive/troubleshooting/2026-12-07-m1-dev-qa-and-nav-perf-rca.md`](docs/archive/troubleshooting/2026-12-07-m1-dev-qa-and-nav-perf-rca.md) — **M1 트러블슈팅 & 모바일 전환 성능 최적화 RCA** (원인 분석 · 대안 비교 · Before/After 정량 실측치)
+
+### 3. 마일스톤별 기획 · 기술 명세 (Docs-as-Code)
 
 | 마일스톤 | 핵심 범위 | 명세 문서 |
 | :--- | :--- | :--- |
@@ -65,7 +70,7 @@
 | **M3** | 발주·매입 관리 — 안전재고 기반 반자동 발주 승인, 매입 단가 변동 알림, `#발주-매입` 발주봇 연동 | [BRD](docs/milestones/m3/brd.md) · [PRD](docs/milestones/m3/prd.md) · [TRD](docs/milestones/m3/trd.md) |
 | **M4** | 경영 대시보드·세무 자동화 — 고정비 템플릿, 영수증 AI 인식(Gemini), 경영 손익/부가세 대시보드, 구글 시트 세무 브릿지, `#경영-세무` 세무봇(선택형 상주 AI 봇 연계) | [BRD](docs/milestones/m4/brd.md) · [PRD](docs/milestones/m4/prd.md) · [TRD](docs/milestones/m4/trd.md) |
 
-### 3. 디스코드 채널별 독립 봇 페르소나 & M1.5 Bot Add-on (`docs/bots/`)
+### 4. 디스코드 채널별 독립 봇 페르소나 & M1.5 Bot Add-on (`docs/bots/`)
 - [`docs/bots/README.md`](docs/bots/README.md) — 5채널×봇 매핑 단일본, M1.5 경량 CQRS 읽기 API(`/api/bot-query` · 정규화 `v_bot_*` Views) 명세 및 Orca Bot / OpenClaw 세팅 가이드
 - M1.5 상세: [벌컥 서포트봇](docs/bots/support-bot.md) (`#개발자-문의`) · [벌컥 근태봇](docs/bots/attendance-bot.md) (`#출퇴근-근무표`) · [벌컥 운영봇](docs/bots/operations-bot.md) (`#오픈-마감`)
 - M3~M4 초안: [벌컥 발주봇](docs/bots/order-bot.md) (`#발주-매입`) · [벌컥 세무봇](docs/bots/tax-bot.md) (`#경영-세무`)

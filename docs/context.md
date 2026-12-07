@@ -92,10 +92,11 @@ bulkuk/
 ├── docs/
 │   ├── intent.md                    # 프로젝트 의도, 매장 특성, 이해관계자, 비협상 원칙
 │   ├── context.md                   # 시스템 아키텍처, 스택, 환경, 공통 RBAC/RLS/보안/이관 Runbook
-│   ├── plan.md                      # 전체 로드맵 및 현재 마일스톤 실행 체크리스트
+│   ├── plan.md                      # 전체 로드맵 및 GitHub Milestones·Issues 인덱스
 │   ├── backlog.md                   # 마일스톤 외 신규 아이디어 및 조건부 보류 백로그
 │   ├── adr/                         # 아키텍처·보안·도메인 결정 근거 기록 (ADR-0001~)
 │   ├── bots/                        # 디스코드 채널별 독립 AI 봇 페르소나, M1.5 /api/bot-query 명세 & System Prompt
+│   ├── infra/                       # 클라우드 인프라·CI/CD·외부 연동 설정 및 운영 가이드 (Cloudflare, Supabase 등)
 │   └── milestones/
 │       ├── m1/                      # brd.md, prd.md, trd.md, screen-spec.md (1차 선물 버전)
 │       ├── m2/                      # brd.md, prd.md, trd.md (매출·재고 실사)
@@ -142,7 +143,7 @@ bulkuk/
 
 ## 4. 2단계 환경 분리 및 스키마 동기화 전략
 
-> `local` Docker를 배제하고 2단계 클라우드 환경(`dev`/`prod`)을 채택한 결정 근거는 [ADR-0002](adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)를 참조합니다.
+> `local` Docker를 배제하고 2단계 클라우드 환경(`dev`/`prod`)을 채택한 결정 근거는 [ADR-0002](adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)를, 서비스별 실제 대시보드 설정·배포 명령어·트러블슈팅 상세는 [`docs/infra/README.md`](infra/README.md)([Cloudflare](infra/cloudflare.md) · [Supabase](infra/supabase.md) · [CI/CD·외부 연동](infra/integrations.md))를 참조합니다.
 
 | 환경 | 실행 위치 | 소유 계정 | 용도 | 데이터 성격 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -230,7 +231,7 @@ stores (매장 기준 좌표·허용 반경)
 
 ## 7. 공통 보안 · RLS · 시크릿 관리
 
-> `profiles`/`employee_pay_profiles` 분리 및 퇴사자 차단 근거는 [ADR-0003](adr/0003-profiles-pii-분리-및-퇴사자-rls-차단.md), 외부 AI 봇 경량 CQRS 격리 근거는 [ADR-0005](adr/0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md)를 참조합니다.
+> `profiles`/`employee_pay_profiles` 분리 및 퇴사자 차단 근거는 [ADR-0003](adr/0003-profiles-pii-분리-및-퇴사자-rls-차단.md), 외부 AI 봇 경량 CQRS 격리 근거는 [ADR-0005](adr/0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md), 환경별 변수·Secrets 등록 매트릭스는 [`docs/infra/README.md`](infra/README.md#4-통합-환경-변수-및-secrets-매트릭스)를 참조합니다.
 
 ### PostgreSQL RLS 기본 원칙
 * 모든 테이블에 RLS를 기본 활성화하며, 소속 매장(`store_id`) 밖 데이터 접근을 차단한다.
@@ -256,7 +257,7 @@ stores (매장 기준 좌표·허용 반경)
 
 ## 8. 소유권 무중단 이관 Runbook
 
-> 사업 자산과 배포 파이프라인의 소유권 경계 및 Day-0 `OWNER` 선물 부트스트랩 결정 근거는 [ADR-0002](adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)를 참조합니다.
+> 사업 자산과 배포 파이프라인의 소유권 경계 및 Day-0 `OWNER` 선물 부트스트랩 결정 근거는 [ADR-0002](adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)를, 서비스별 실제 설정 및 이관 체크리스트는 [`docs/infra/`](infra/README.md)([Supabase](infra/supabase.md#6-소유권-무중단-이관-체크리스트--트러블슈팅) · [Kakao/Discord](infra/integrations.md))를 참조합니다.
 
 선물 전달 시점에 URL·API 키·Redirect URI 변경이나 서비스 중단 없이 핵심 사업 자산의 소유권을 친구(`OWNER`)에게 이전하고, 앱 배포·CI/CD 운영 경계를 명확히 분리한다.
 

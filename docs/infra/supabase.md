@@ -1,0 +1,133 @@
+# Supabase 설정·운영 가이드
+
+**‘벌컥(Bulkuk)’**은 Supabase를 **PostgreSQL 17(RLS·최소 원자적 RPC·집계 View), Auth(Kakao OAuth), Storage(비공개 버킷)** 전용 백엔드로 사용합니다. Supabase Edge Functions(Deno)는 사용하지 않습니다([ADR-0001](../adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md)).
+
+---
+
+## 1. 2단계 클라우드 프로젝트 & 조직 분리
+
+로컬 Docker Supabase 대신 클라우드 `dev`/`prod` 2단계 프로젝트를 운영합니다([ADR-0002](../adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)).
+
+| 환경 | 조직 (Organization) | 무료 플랜 역할 | 데이터 성격 |
+| :--- | :--- | :--- | :--- |
+| **`dev`** | 개발자 개인 무료 조직 | 일상 개발·마이그레이션 선검증·실기기 GPS/OAuth HTTPS 테스트 | `seed.sql` 테스트 데이터 |
+| **`prod`** | **‘벌컥(Bulkuk)’ 전용 무료 조직** | 실제 송리단길 매장 운영 (선물 시점 조직 소유권 무중단 이관 대상) | 실제 출퇴근·근무표·급여·매출·재고 |
+
+### CLI 워크디렉터리 설정 ([`backend/supabase/config.toml`](../../backend/supabase/config.toml))
+```toml
+# Used with: supabase --workdir backend <command>
+project_id = "bulkuk"
+
+[db]
+major_version = 17
+```
+- 모든 Supabase CLI 명령은 레포 루트에서 **`--workdir backend`** 옵션을 붙여 실행합니다.
+
+---
+
+## 2. 데이터베이스 마이그레이션 단일 원본 운영
+
+### 2.1 현재 적용된 M1 마이그레이션 (`backend/supabase/migrations/`)
+
+| 파일명 | 포함 범위 |
+| :--- | :--- |
+| `20261203000100_m1_core_schema.sql` | M1 코어 14개 테이블, 제약·인덱스, 공용 `set_updated_at()` 트리거 |
+| `20261203000200_m1_rls_and_storage.sql` | `SECURITY DEFINER` RLS 헬퍼 3종(`is_active = true`), 전 테이블 RLS, 9개 코어 테이블 직접 DML 회수(`REVOKE`), 비공개 Storage 버킷 3종 RLS 정책 |
+| `20261203000300_m1_rpcs.sql` | 원자적 RPC(`create_staff_profile`, `redeem_invite_code`, `record_attendance`, `open_store`, `close_store`, `adjust_attendance`, `request_shift_change`, `review_shift`, `confirm_payroll` 등) 및 권한 설정 |
+
+### 2.2 스키마 변경 표준 워크플로우
+
+> [!CAUTION]
+> **대시보드 수동 DDL 변경 금지:** Supabase Table Editor나 SQL Editor에서 테이블·컬럼·RLS·RPC·View를 직접 수정하고 끝내면 `dev`/`prod` 간 스키마 드리프트가 발생합니다. 모든 DB 변경은 반드시 `backend/supabase/migrations/*.sql`로 커밋합니다.
+
+```bash
+# 1. 새 마이그레이션 SQL 파일 생성
+supabase --workdir backend migration new <migration_name>
+
+# 2. (최초 1회) 로컬 CLI를 클라우드 dev 프로젝트에 연결
+supabase --workdir backend link --project-ref <DEV_PROJECT_REF>
+
+# 3. dev DB에 미적용 마이그레이션 반영 (비대화형 플래그 포함)
+supabase --workdir backend db push --remote --yes
+```
+
+- **자동 배포 연계:** `dev` 브랜치 푸시 시 [`deploy-dev.yml`](../../.github/workflows/deploy-dev.yml), `main` 브랜치 머지 시 [`deploy-prod.yml`](../../.github/workflows/deploy-prod.yml)이 `backend/supabase/migrations/**` 변경을 감지해 각 환경에 `db push --remote --yes`를 자동 실행합니다.
+
+### 2.3 시드 데이터 (`dev`) vs Day-0 `OWNER` 부트스트랩 (`prod`)
+
+- **`dev` (`backend/supabase/seed.sql`):**
+  - `supabase db push`는 스키마 마이그레이션만 적용하며 **`seed.sql`을 자동 실행하지 않습니다.**
+  - `dev` 테스트 환경 초기화가 필요할 때만 `seed.sql`을 `dev` DB에 수동 실행합니다(테스트 매장·3개 역할 프로필·초기화 시 무작위 발급되는 6자리 초대 코드·샘플 레시피/매뉴얼/필요 물품). 발급된 무작위 초대 코드는 `dev` Supabase SQL Editor에서 `invite_codes` 테이블을 직접 조회해 확인합니다.
+- **`prod` (Day-0 `OWNER` 선물 부트스트랩):**
+  - `seed.sql`을 절대 `prod`에 실행하지 않습니다.
+  - 선물 전달 전 송리단길 매장 실좌표(`stores`) + 친구용 `OWNER` 프로필(`auth_user_id = NULL`) + 1회용 선물 초대 코드(`invite_codes.created_by = NULL`)만 별도 시딩하여, 선물 당일 친구 폰에서 카카오 로그인 후 직접 바인딩합니다([ADR-0002](../adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)).
+
+---
+
+## 3. Storage 비공개 버킷 설정
+
+M1 비공개 Storage 버킷 3종(`inquiry-screenshots`, `recipe-images`, `manual-images`)은 `20261207000100_m1_storage_buckets.sql` 마이그레이션으로 멱등(idempotent) 자동 생성되며(5MB · JPEG/PNG/WebP 제한), 객체 접근 권한(RLS)은 `20261203000200_m1_rls_and_storage.sql`로 관리합니다.
+
+| 버킷 이름 | 도입 | 공개 설정 | 객체 경로 규약 (RLS 강제) | 접근 권한 요약 |
+| :--- | :--- | :--- | :--- | :--- |
+| `inquiry-screenshots` | M1 | **Private** | `{store_id}/{reporter_id}/{file_uuid}.{ext}` | 조회: 소속 매장 `OWNER` 또는 작성자 본인 / 업로드: 작성자 본인 |
+| `recipe-images` | M1 | **Private** | `{store_id}/{file_uuid}.{ext}` | 조회: 소속 매장 재직자 전원 / 등록·수정·삭제: `OWNER` 전용 |
+| `manual-images` | M1 | **Private** | `{store_id}/{file_uuid}.{ext}` | 조회: 소속 매장 재직자 전원 / 등록·수정·삭제: `OWNER` 전용 |
+| `expense-receipts` | M4 예정 | **Private** | `{store_id}/{yyyy-mm}/{file_uuid}.{ext}` | `OWNER`(선택: `MANAGER` 업로드) |
+
+- **클라이언트 업로드 & 열람 규약 ([ADR-0006](../adr/0006-클라이언트-직통-storage-업로드-및-고유-uuid-경로.md)):**
+  - 클라이언트에서 리사이즈/압축 후 Supabase Storage로 직통 업로드하며, 파일명은 덮어쓰기·캐시 충돌을 막기 위해 항상 고유 UUID(`{file_uuid}.{ext}`)를 사용합니다.
+  - 모든 버킷이 비공개이므로 이미지 렌더링 시 매번 신선한 Signed URL을 발급해 표시합니다(디스코드 알림에 만료되는 Signed URL을 직접 넣지 않고 앱 상세 링크 `/support/<id>`를 전달).
+
+---
+
+## 4. Supabase Auth 설정 (Kakao OAuth & Redirect URLs)
+
+Supabase Dashboard → **Authentication**에서 환경별로 아래 항목을 설정합니다.
+
+### 4.1 URL Configuration
+- **Site URL:**
+  - `dev` 프로젝트: `bulkuk-dev` Workers HTTPS URL (또는 로컬 검증 시 `http://localhost:3000`)
+  - `prod` 프로젝트: `bulkuk-prod` Workers HTTPS URL (또는 커스텀 도메인)
+- **Redirect URLs (Allowlist):**
+  - `dev` 프로젝트:
+    - `http://localhost:3000/**` (로컬 개발용 `/auth/callback` 포함)
+    - `https://<bulkuk-dev-domain>/auth/callback`
+  - `prod` 프로젝트:
+    - `https://<bulkuk-prod-domain>/auth/callback`
+  - 앱의 실제 OAuth 콜백 핸들러는 [`frontend/src/app/auth/callback/route.ts`](../../frontend/src/app/auth/callback/route.ts) (`GET /auth/callback`)입니다.
+
+### 4.2 Auth Providers → Kakao
+- **Kakao Enabled:** `ON`
+- **Client ID (REST API Key):** Kakao Developers 앱의 REST API 키 입력
+- **Client Secret:** Kakao Developers 보안 설정에서 발급한 Client Secret 입력
+- **Callback URL (for OAuth):** Supabase가 표시하는 `https://<project-ref>.supabase.co/auth/v1/callback` 주소를 복사해 Kakao Developers Redirect URI에 등록합니다(상세: [`integrations.md` 2절](integrations.md#2-kakao-developers-oauth-인증)).
+
+---
+
+## 5. 무료 플랜 7일 휴면 방지 (Keep-Alive)
+
+Supabase 무료 플랜은 7일간 활동이 없으면 프로젝트가 자동 일시정지(Pause)됩니다.
+
+- **유지 메커니즘:** 매일 **06:00 KST (21:00 UTC)** GitHub Actions [`daily-maintenance-sync.yml`](../../.github/workflows/daily-maintenance-sync.yml)이 `POST ${PROD_APP_URL}/api/cron/daily-sync`를 `X-Cron-Secret` 헤더와 함께 호출합니다.
+- **서버 동작 ([`frontend/src/app/api/cron/daily-sync/route.ts`](../../frontend/src/app/api/cron/daily-sync/route.ts)):** `CRON_SECRET` 상수 시간 검증 후 `createSupabaseAdminClient()`로 `stores` 테이블 `SELECT id LIMIT 1` 경량 쿼리를 실행해 DB 활성을 유지합니다(M4에서 구글 시트 동기화 통합 예정).
+
+---
+
+## 6. 소유권 무중단 이관 체크리스트 & 트러블슈팅
+
+### 6.1 선물 전달 시점 조직 소유권 이관 (`prod` 전용)
+상위 정책은 [`docs/context.md` 8절](../context.md#8-소유권-무중단-이관-runbook)을 따릅니다.
+1. 친구(사장님) Supabase 계정을 생성하고 무료 조직 프로젝트 슬롯 여유를 확인합니다.
+2. **‘벌컥(Bulkuk)’ 전용 조직** → Team Settings에서 친구를 초대합니다.
+3. 친구 역할을 **`Owner`**로 승격합니다.
+4. 개발자 본인 역할을 **`Developer`**로 하향합니다(`Admin` 유지 금지).
+5. Project Ref, API URL, Anon Key, Kakao Redirect URI가 변경되지 않았음을 확인하고, 친구 폰에서 Day-0 선물 초대 코드 바인딩 및 출근 체크를 검증합니다.
+
+### 6.2 실전 트러블슈팅
+- **GitHub Actions `db push` 대기/실패 (커밋 `4b482c6`, `35ba1f0`):**
+  - CI 비대화형 환경에서 `supabase db push`만 실행하면 원격 대상 지정이나 확인 프롬프트에서 중단될 수 있습니다. 반드시 **`--remote --yes --password "$SUPABASE_DB_PASSWORD"`** 플래그를 함께 사용합니다.
+- **RLS 무한 재귀 (`42P17`) 방지:**
+  - `current_profile_id()`, `current_store_id()`, `current_user_role()` 헬퍼 함수는 `profiles`를 참조하므로 반드시 `SECURITY DEFINER STABLE SET search_path = public`과 `WHERE auth_user_id = auth.uid() AND is_active = true` 조건을 유지해야 합니다.
+- **Service Role Key 노출 주의:**
+  - `SUPABASE_SERVICE_ROLE_KEY`는 RLS를 우회하므로 [`frontend/src/lib/supabase/admin.ts`](../../frontend/src/lib/supabase/admin.ts) (`import "server-only"`)에서만 사용하며, `NEXT_PUBLIC_` 접두사를 절대 붙이지 않습니다.

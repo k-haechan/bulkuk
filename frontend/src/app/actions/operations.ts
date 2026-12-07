@@ -1,0 +1,536 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { getAuthSessionState } from "@/lib/auth/session";
+import {
+  buildAttendanceAdjustedPayload,
+  buildAttendanceCheckPayload,
+  buildStoreClosedPayload,
+  buildStoreOpenedPayload,
+  notifyDiscord,
+} from "@/lib/discord/notify";
+import { verifyGpsWithinRadius } from "@/lib/gps/verify";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getKstBusinessDate } from "@/lib/time/business-date";
+
+export interface ChecklistItemInput {
+  manual_id: string;
+  checked: boolean;
+}
+
+export interface GpsFixInput {
+  latitude: number;
+  longitude: number;
+}
+
+interface StoreGpsRow {
+  latitude: number;
+  longitude: number;
+  allowed_radius_m: number;
+}
+
+interface OpenStoreRpcResponse {
+  operation_id: string;
+  business_date: string;
+  opened_at: string;
+  linked_attendance_count: number;
+}
+
+interface CloseStoreRpcResponse {
+  operation_id: string;
+  business_date: string;
+  closed_at: string;
+  self_clocked_out: boolean;
+  pending_supplies_count: number;
+  urgent_supplies_count: number;
+}
+
+export type OperationActionResult<T = Record<string, unknown>> =
+  | ({ ok: true } & T)
+  | { ok: false; code?: string; message: string };
+
+function mapOperationsRpcError(raw: string): { code: string; message: string } {
+  const upper = raw.toUpperCase();
+  if (upper.includes("INACTIVE_PROFILE")) {
+    return { code: "INACTIVE_PROFILE", message: "비활성화된 계정으로는 실행할 수 없습니다." };
+  }
+  if (upper.includes("FORBIDDEN_ROLE")) {
+    return { code: "FORBIDDEN_ROLE", message: "이 작업을 실행할 권한이 없습니다." };
+  }
+  if (upper.includes("PREV_HANDOVER_CONFIRM_REQUIRED")) {
+    return {
+      code: "PREV_HANDOVER_CONFIRM_REQUIRED",
+      message: "전일 마감 전달사항 확인을 체크해 주세요.",
+    };
+  }
+  if (upper.includes("PREV_OPERATION_UNCLOSED")) {
+    return {
+      code: "PREV_OPERATION_UNCLOSED",
+      message: "이전 영업일 마감을 먼저 완료해 주세요.",
+    };
+  }
+  if (upper.includes("OPERATION_ALREADY_OPEN")) {
+    return {
+      code: "OPERATION_ALREADY_OPEN",
+      message: "이미 오픈된 영업일입니다.",
+    };
+  }
+  if (upper.includes("OPERATION_CLOSED") || upper.includes("OPERATION_ALREADY_CLOSED")) {
+    return {
+      code: "OPERATION_CLOSED",
+      message: "이미 마감한 영업일입니다.",
+    };
+  }
+  if (upper.includes("CLOCK_IN_REQUIRED_FOR_OPEN")) {
+    return {
+      code: "CLOCK_IN_REQUIRED_FOR_OPEN",
+      message: "먼저 출근 체크를 완료한 뒤 매장을 오픈해 주세요.",
+    };
+  }
+  if (upper.includes("OPEN_SHIFT_ASSIGNMENT_REQUIRED")) {
+    return {
+      code: "OPEN_SHIFT_ASSIGNMENT_REQUIRED",
+      message: "당일 오픈 담당으로 배정된 근무자만 오픈할 수 있습니다.",
+    };
+  }
+  if (upper.includes("REQUIRED_OPEN_MANUAL_UNCHECKED")) {
+    return {
+      code: "REQUIRED_OPEN_MANUAL_UNCHECKED",
+      message: "필수 오픈 매뉴얼 항목을 모두 체크해 주세요.",
+    };
+  }
+  if (upper.includes("REQUIRED_CLOSE_MANUAL_UNCHECKED")) {
+    return {
+      code: "REQUIRED_CLOSE_MANUAL_UNCHECKED",
+      message: "필수 마감 매뉴얼 항목을 모두 체크해 주세요.",
+    };
+  }
+  if (upper.includes("UNCLOSED_ATTENDANCE_EXISTS")) {
+    return {
+      code: "UNCLOSED_ATTENDANCE_EXISTS",
+      message: "퇴근 미체크 근무자가 남아 있어 마감할 수 없습니다.",
+    };
+  }
+  if (upper.includes("UNRESOLVED_SHIFT_EXISTS")) {
+    return {
+      code: "UNRESOLVED_SHIFT_EXISTS",
+      message: "미출근 근무 예정자를 출퇴근 기입 또는 미근무 처리해 주세요.",
+    };
+  }
+  if (upper.includes("INVALID_BREAK_MINUTES") || upper.includes("BREAK_EXCEEDS_WORK_DURATION")) {
+    return {
+      code: "INVALID_BREAK_MINUTES",
+      message: "휴게시간은 0분 이상이며 총 근무시간을 넘을 수 없습니다.",
+    };
+  }
+  if (upper.includes("HANDOVER_MEMO_REQUIRED")) {
+    return {
+      code: "HANDOVER_MEMO_REQUIRED",
+      message: "내일 오픈 전달사항을 입력하거나 특이사항 없음을 체크해 주세요.",
+    };
+  }
+  if (upper.includes("NOT_CLOCKED_IN")) {
+    return {
+      code: "NOT_CLOCKED_IN",
+      message: "동시 퇴근 체크 대상 출근 기록이 없습니다.",
+    };
+  }
+  if (upper.includes("PAYROLL_LOCKED")) {
+    return {
+      code: "PAYROLL_LOCKED",
+      message: "이미 급여가 확정된 월의 기록은 변경할 수 없습니다.",
+    };
+  }
+  if (upper.includes("SHIFT_ALREADY_ATTENDED")) {
+    return {
+      code: "SHIFT_ALREADY_ATTENDED",
+      message: "이미 출근 기록이 있는 직원은 미근무 처리할 수 없습니다.",
+    };
+  }
+  if (upper.includes("INVALID_CLOCK_ORDER")) {
+    return {
+      code: "INVALID_CLOCK_ORDER",
+      message: "퇴근 시각은 출근 시각보다 늦어야 합니다.",
+    };
+  }
+  if (upper.includes("ADJUSTMENT_REASON_REQUIRED")) {
+    return {
+      code: "ADJUSTMENT_REASON_REQUIRED",
+      message: "보정 사유를 입력해 주세요.",
+    };
+  }
+  if (upper.includes("BREAK_MINUTES_REQUIRED")) {
+    return {
+      code: "BREAK_MINUTES_REQUIRED",
+      message: "시급제 직원은 실제 휴게시간(분)을 입력해 주세요.",
+    };
+  }
+  return {
+    code: "OPERATION_ERROR",
+    message: "요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+  };
+}
+
+export async function openStoreAction(input: {
+  prevHandoverConfirmed: boolean;
+  checklist: ChecklistItemInput[];
+  gps?: GpsFixInput | null;
+}): Promise<
+  OperationActionResult<{
+    operationId: string;
+    businessDate: string;
+    linkedAttendanceCount: number;
+  }>
+> {
+  const session = await getAuthSessionState();
+  if (session.status !== "active") {
+    return { ok: false, message: "재직 중인 로그인 계정이 필요합니다." };
+  }
+
+  const { profile, authUserId } = session;
+  const admin = createSupabaseAdminClient();
+
+  // OWNER without today's clock-in must pass server-side GPS verification via shared lib/gps/verify.ts
+  if (profile.role === "OWNER") {
+    const bdate = getKstBusinessDate();
+    const { data: ownerAtt } = await admin
+      .from("attendance_logs")
+      .select("id")
+      .eq("store_id", profile.storeId)
+      .eq("business_date", bdate)
+      .eq("profile_id", profile.id)
+      .not("clock_in_at", "is", null)
+      .limit(1);
+
+    const hasClockedInToday = Boolean(ownerAtt && ownerAtt.length > 0);
+    if (!hasClockedInToday) {
+      if (!input.gps) {
+        return {
+          ok: false,
+          code: "GPS_REQUIRED",
+          message: "사장님 미출근 상태 오픈은 매장 반경 내 GPS 확인이 필요합니다.",
+        };
+      }
+      const { data: store } = await admin
+        .from("stores")
+        .select("latitude, longitude, allowed_radius_m")
+        .eq("id", profile.storeId)
+        .maybeSingle<StoreGpsRow>();
+
+      if (!store) {
+        return { ok: false, message: "매장 위치 정보를 확인하지 못했습니다." };
+      }
+
+      const gpsResult = verifyGpsWithinRadius({
+        userLatitude: input.gps.latitude,
+        userLongitude: input.gps.longitude,
+        storeLatitude: store.latitude,
+        storeLongitude: store.longitude,
+        allowedRadiusM: store.allowed_radius_m,
+      });
+
+      if (!gpsResult.ok) {
+        return {
+          ok: false,
+          code: gpsResult.code,
+          message:
+            gpsResult.code === "OUT_OF_RADIUS" && gpsResult.distanceM !== null
+              ? `매장 허용 반경(${gpsResult.allowedRadiusM}m) 밖에서는 오픈할 수 없습니다 (현재 약 ${gpsResult.distanceM.toFixed(1)}m).`
+              : "유효한 GPS 좌표가 아닙니다.",
+        };
+      }
+    }
+  }
+
+  const { data, error } = await admin.rpc("open_store", {
+    p_actor_auth_user_id: authUserId,
+    p_prev_handover_confirmed: input.prevHandoverConfirmed,
+    p_open_checklist_snapshot: input.checklist,
+  });
+
+  if (error || !data) {
+    const mapped = mapOperationsRpcError(error?.message ?? "");
+    return { ok: false, code: mapped.code, message: mapped.message };
+  }
+
+  const result = data as OpenStoreRpcResponse;
+  const checkedCount = input.checklist.filter((c) => c.checked).length;
+
+  after(() =>
+    notifyDiscord(
+      "OPERATIONS",
+      buildStoreOpenedPayload({
+        businessDate: result.business_date,
+        actorName: profile.name,
+        actorRole: profile.role,
+        openedAt: result.opened_at,
+        checkedCount,
+        totalManuals: input.checklist.length,
+        linkedAttendanceCount: result.linked_attendance_count,
+      }),
+    ),
+  );
+
+  revalidatePath("/");
+  revalidatePath("/operations");
+  revalidatePath("/operations/close");
+
+  return {
+    ok: true,
+    operationId: result.operation_id,
+    businessDate: result.business_date,
+    linkedAttendanceCount: result.linked_attendance_count,
+  };
+}
+
+export async function adjustAttendanceAction(input: {
+  targetProfileId: string;
+  targetName: string;
+  businessDate: string;
+  clockInAt?: string | null;
+  clockOutAt?: string | null;
+  breakMinutes?: number | null;
+  reason?: string | null;
+  noOpenResolution?: "WORKED" | "VOID" | null;
+  breakOnly?: boolean;
+}): Promise<OperationActionResult> {
+  const session = await getAuthSessionState();
+  if (session.status !== "active") {
+    return { ok: false, message: "로그인이 필요합니다." };
+  }
+  if (session.profile.role !== "OWNER" && session.profile.role !== "MANAGER") {
+    return { ok: false, message: "사장 또는 매니저만 근태를 보정할 수 있습니다." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin.rpc("adjust_attendance", {
+    p_actor_auth_user_id: session.authUserId,
+    p_target_profile_id: input.targetProfileId,
+    p_business_date: input.businessDate,
+    p_clock_in_at: input.clockInAt ?? null,
+    p_clock_out_at: input.clockOutAt ?? null,
+    p_break_minutes:
+      input.breakMinutes === undefined ? null : input.breakMinutes,
+    p_reason: input.reason ?? null,
+    p_no_open_resolution: input.noOpenResolution ?? null,
+    p_break_only: Boolean(input.breakOnly),
+  });
+
+  if (error) {
+    const mapped = mapOperationsRpcError(error.message);
+    return { ok: false, code: mapped.code, message: mapped.message };
+  }
+
+  if (!input.breakOnly) {
+    after(() =>
+      notifyDiscord(
+        "ATTENDANCE_SHIFT",
+        buildAttendanceAdjustedPayload({
+          businessDate: input.businessDate,
+          targetName: input.targetName,
+          actorName: session.profile.name,
+          actorRole: session.profile.role,
+          reason: input.reason?.trim() || "관리자 보정",
+          resolution: input.noOpenResolution ?? null,
+          clockInAt: input.clockInAt ?? null,
+          clockOutAt: input.clockOutAt ?? null,
+        }),
+      ),
+    );
+  }
+
+  revalidatePath("/");
+  revalidatePath("/operations");
+  revalidatePath("/operations/close");
+  revalidatePath("/payroll");
+  revalidatePath("/admin");
+
+  return { ok: true };
+}
+
+export async function markShiftAbsentAction(input: {
+  shiftId: string;
+  absentNote: string;
+}): Promise<OperationActionResult> {
+  const session = await getAuthSessionState();
+  if (session.status !== "active") {
+    return { ok: false, message: "로그인이 필요합니다." };
+  }
+  if (session.profile.role !== "OWNER" && session.profile.role !== "MANAGER") {
+    return { ok: false, message: "사장 또는 매니저만 미근무 처리할 수 있습니다." };
+  }
+
+  const note = input.absentNote.trim();
+  if (!note) {
+    return { ok: false, message: "미근무 사유를 입력해 주세요." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin.rpc("mark_shift_absent", {
+    p_actor_auth_user_id: session.authUserId,
+    p_shift_id: input.shiftId,
+    p_absent_note: note,
+  });
+
+  if (error) {
+    const mapped = mapOperationsRpcError(error.message);
+    return { ok: false, code: mapped.code, message: mapped.message };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/operations");
+  revalidatePath("/operations/close");
+  revalidatePath("/shifts");
+
+  return { ok: true };
+}
+
+export async function closeStoreAction(input: {
+  operationId: string;
+  attendanceConfirmed: boolean;
+  breakMinutesMap: Record<string, number>;
+  checklist: ChecklistItemInput[];
+  closingHandoverMemo: string | null;
+  noHandoverIssue: boolean;
+  clockOutSelf: boolean;
+  selfGps?: GpsFixInput | null;
+}): Promise<
+  OperationActionResult<{
+    businessDate: string;
+    closedAt: string;
+    selfClockedOut: boolean;
+  }>
+> {
+  const session = await getAuthSessionState();
+  if (session.status !== "active") {
+    return { ok: false, message: "로그인이 필요합니다." };
+  }
+  if (session.profile.role !== "OWNER" && session.profile.role !== "MANAGER") {
+    return { ok: false, message: "사장 또는 매니저만 일일 마감을 완료할 수 있습니다." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  let selfDistanceM: number | null = null;
+
+  if (input.clockOutSelf) {
+    if (session.profile.role !== "MANAGER") {
+      return {
+        ok: false,
+        code: "SELF_CLOCK_OUT_ONLY_FOR_MANAGER",
+        message: "동시 퇴근 체크는 매니저 단독 마감 시에만 사용할 수 있습니다.",
+      };
+    }
+    if (!input.selfGps) {
+      return {
+        ok: false,
+        code: "GPS_REQUIRED",
+        message: "동시 퇴근 체크를 위해 GPS 위치 확인이 필요합니다.",
+      };
+    }
+
+    const supabase = await createSupabaseServerClient();
+    const { data: store } = await supabase
+      .from("stores")
+      .select("latitude, longitude, allowed_radius_m")
+      .eq("id", session.profile.storeId)
+      .maybeSingle<StoreGpsRow>();
+
+    if (!store) {
+      return { ok: false, message: "매장 위치 정보를 확인하지 못했습니다." };
+    }
+
+    const gpsCheck = verifyGpsWithinRadius({
+      userLatitude: input.selfGps.latitude,
+      userLongitude: input.selfGps.longitude,
+      storeLatitude: store.latitude,
+      storeLongitude: store.longitude,
+      allowedRadiusM: store.allowed_radius_m,
+    });
+
+    if (!gpsCheck.ok) {
+      return {
+        ok: false,
+        code: gpsCheck.code,
+        message:
+          gpsCheck.code === "OUT_OF_RADIUS" && gpsCheck.distanceM !== null
+            ? `동시 퇴근 GPS 반경(${gpsCheck.allowedRadiusM}m)을 초과했습니다 (현재 약 ${gpsCheck.distanceM.toFixed(1)}m).`
+            : "유효한 GPS 좌표가 아닙니다.",
+      };
+    }
+
+    selfDistanceM = gpsCheck.distanceM;
+  }
+
+  const { data, error } = await admin.rpc("close_store", {
+    p_actor_auth_user_id: session.authUserId,
+    p_operation_id: input.operationId,
+    p_attendance_confirmed: input.attendanceConfirmed,
+    p_break_minutes_map: input.breakMinutesMap,
+    p_close_checklist_snapshot: input.checklist,
+    p_closing_handover_memo: input.noHandoverIssue
+      ? null
+      : input.closingHandoverMemo,
+    p_no_handover_issue: input.noHandoverIssue,
+    p_clock_out_self: input.clockOutSelf,
+    p_self_lat: input.selfGps?.latitude ?? null,
+    p_self_lng: input.selfGps?.longitude ?? null,
+    p_self_distance_m: selfDistanceM,
+  });
+
+  if (error || !data) {
+    const mapped = mapOperationsRpcError(error?.message ?? "");
+    return { ok: false, code: mapped.code, message: mapped.message };
+  }
+
+  const result = data as CloseStoreRpcResponse;
+  const checkedCount = input.checklist.filter((c) => c.checked).length;
+
+  after(async () => {
+    await notifyDiscord(
+      "OPERATIONS",
+      buildStoreClosedPayload({
+        businessDate: result.business_date,
+        actorName: session.profile.name,
+        actorRole: session.profile.role,
+        closedAt: result.closed_at,
+        checkedCount,
+        totalManuals: input.checklist.length,
+        handoverMemo: input.noHandoverIssue ? null : input.closingHandoverMemo,
+        noHandoverIssue: input.noHandoverIssue,
+        pendingSuppliesCount: result.pending_supplies_count,
+        urgentSuppliesCount: result.urgent_supplies_count,
+        selfClockedOut: result.self_clocked_out,
+      }),
+    );
+
+    if (result.self_clocked_out && selfDistanceM !== null) {
+      await notifyDiscord(
+        "ATTENDANCE_SHIFT",
+        buildAttendanceCheckPayload({
+          action: "CLOCK_OUT",
+          staffName: session.profile.name,
+          role: session.profile.role,
+          businessDate: result.business_date,
+          recordedAt: result.closed_at,
+          distanceM: selfDistanceM,
+          note: "일일 마감 동시 퇴근 체크",
+        }),
+      );
+    }
+  });
+
+  revalidatePath("/");
+  revalidatePath("/operations");
+  revalidatePath("/operations/close");
+  revalidatePath("/payroll");
+  revalidatePath("/admin");
+
+  return {
+    ok: true,
+    businessDate: result.business_date,
+    closedAt: result.closed_at,
+    selfClockedOut: result.self_clocked_out,
+  };
+}

@@ -1,0 +1,336 @@
+import type { Metadata } from "next";
+import {
+  AdminPanelClient,
+  type AdminTabKey,
+} from "@/components/admin/AdminPanelClient";
+import type {
+  AdminPayrollMonthData,
+  AdminPayrollTargetRow,
+} from "@/components/admin/AdminPayrollTab";
+import type { AdminStoreSettingsData } from "@/components/admin/AdminStoreSettingsTab";
+import {
+  assembleAdminStaffList,
+  type AdminInviteCodeRow,
+  type AdminPayProfileRow,
+  type AdminPayTermRow,
+  type AdminProfileRow,
+  type AdminStaffLoadResult,
+} from "@/lib/admin/staff-list";
+import { requireRole } from "@/lib/auth/session";
+import {
+  calculateEstimatedPayrollForEmployee,
+  getMonthBounds,
+  isEligiblePayrollTarget,
+  isPayrollMonthConfirmable,
+  listRecentYearMonths,
+  type PayTermInput,
+  type QualifyingAttendanceInput,
+} from "@/lib/payroll/calc";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getKstBusinessDate } from "@/lib/time/business-date";
+import { getKstYearMonth } from "@/lib/time/format";
+import type { PayType } from "@/types/auth";
+
+export const metadata: Metadata = {
+  title: "매장 관리",
+};
+
+interface AdminPageProps {
+  searchParams: Promise<{ tab?: string; month?: string }>;
+}
+
+function parseAdminTab(raw: string | undefined): AdminTabKey {
+  if (raw === "pay" || raw === "settings" || raw === "staff") {
+    return raw;
+  }
+  return "staff";
+}
+
+interface SnapshotRow {
+  profile_id: string;
+  pay_type_snapshot: PayType;
+  total_work_minutes: number;
+  base_pay: number;
+  adjustment_amount: number;
+  adjustment_note: string | null;
+  total_pay: number;
+  adjusted_count: number;
+}
+
+interface AttendanceRow {
+  id: string;
+  profile_id: string;
+  business_date: string;
+  clock_in_at: string | null;
+  clock_out_at: string | null;
+  break_minutes: number | null;
+  status: "NORMAL" | "ADJUSTED";
+  operation_id: string | null;
+  no_open_resolution: string | null;
+}
+
+async function loadAdminData(
+  storeId: string,
+  businessDate: string,
+  selectedMonth: string,
+): Promise<{
+  staffResult: AdminStaffLoadResult;
+  payrollData: AdminPayrollMonthData;
+  storeSettings: AdminStoreSettingsData;
+}> {
+  const supabase = await createSupabaseServerClient();
+  const { monthStart, monthEnd } = getMonthBounds(selectedMonth);
+  const currentYearMonth = getKstYearMonth(businessDate);
+  const availableMonths = Array.from(
+    new Set([selectedMonth, ...listRecentYearMonths(currentYearMonth, 12)]),
+  ).sort((a, b) => b.localeCompare(a));
+
+  const [
+    storeRes,
+    profilesRes,
+    payProfilesRes,
+    payTermsRes,
+    invitesRes,
+    payrollRunRes,
+    snapshotsRes,
+    monthAttRes,
+    closedOpsRes,
+  ] = await Promise.all([
+    supabase
+      .from("stores")
+      .select("latitude, longitude, allowed_radius_m")
+      .eq("id", storeId)
+      .maybeSingle<{
+        latitude: number;
+        longitude: number;
+        allowed_radius_m: number;
+      }>(),
+    supabase
+      .from("profiles")
+      .select("id, name, role, is_active, auth_user_id, created_at")
+      .eq("store_id", storeId)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("employee_pay_profiles")
+      // PII(phone, bank_account)는 클라이언트 RSC payload로 직렬화되지 않도록 조회하지 않는다.
+      .select("profile_id, employment_started_on, employment_ended_on")
+      .eq("store_id", storeId),
+    supabase
+      .from("employee_pay_terms")
+      .select(
+        "profile_id, effective_from, pay_type, hourly_wage, monthly_salary, rounding_unit, default_break_minutes",
+      )
+      .eq("store_id", storeId)
+      .order("effective_from", { ascending: false }),
+    supabase
+      .from("invite_codes")
+      .select("profile_id, code, expires_at, used_at, created_at")
+      .eq("store_id", storeId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("payroll_runs")
+      .select("year_month, confirmed_at")
+      .eq("store_id", storeId)
+      .eq("year_month", selectedMonth)
+      .maybeSingle<{ year_month: string; confirmed_at: string }>(),
+    supabase
+      .from("payroll_snapshots")
+      .select(
+        "profile_id, pay_type_snapshot, total_work_minutes, base_pay, adjustment_amount, adjustment_note, total_pay, adjusted_count",
+      )
+      .eq("store_id", storeId)
+      .eq("year_month", selectedMonth),
+    supabase
+      .from("attendance_logs")
+      .select(
+        "id, profile_id, business_date, clock_in_at, clock_out_at, break_minutes, status, operation_id, no_open_resolution",
+      )
+      .eq("store_id", storeId)
+      .gte("business_date", monthStart)
+      .lte("business_date", monthEnd),
+    supabase
+      .from("daily_operations")
+      .select("id")
+      .eq("store_id", storeId)
+      .eq("status", "CLOSED")
+      .gte("business_date", monthStart)
+      .lte("business_date", monthEnd),
+  ]);
+
+  const profiles = (profilesRes.data as AdminProfileRow[] | null) ?? [];
+  const payProfiles = (payProfilesRes.data as AdminPayProfileRow[] | null) ?? [];
+  const payTerms = (payTermsRes.data as AdminPayTermRow[] | null) ?? [];
+
+  const staffResult = assembleAdminStaffList(
+    {
+      profilesRes: { data: profilesRes.data as AdminProfileRow[] | null, error: profilesRes.error },
+      payProfilesRes: {
+        data: payProfilesRes.data as AdminPayProfileRow[] | null,
+        error: payProfilesRes.error,
+      },
+      payTermsRes: { data: payTermsRes.data as AdminPayTermRow[] | null, error: payTermsRes.error },
+      invitesRes: { data: invitesRes.data as AdminInviteCodeRow[] | null, error: invitesRes.error },
+    },
+    Date.now(),
+    businessDate,
+  );
+
+  const payProfileMap = new Map<string, AdminPayProfileRow>();
+  for (const pp of payProfiles) {
+    payProfileMap.set(pp.profile_id, pp);
+  }
+
+  const termsByProfile = new Map<string, PayTermInput[]>();
+  for (const t of payTerms) {
+    const list = termsByProfile.get(t.profile_id) ?? [];
+    list.push({
+      effectiveFrom: t.effective_from,
+      payType: t.pay_type,
+      hourlyWage: t.hourly_wage,
+      monthlySalary: t.monthly_salary,
+      roundingUnit: t.rounding_unit,
+      defaultBreakMinutes: t.default_break_minutes,
+    });
+    termsByProfile.set(t.profile_id, list);
+  }
+
+  const closedOpIds = new Set(
+    ((closedOpsRes.data ?? []) as { id: string }[]).map((r) => r.id),
+  );
+  const attByProfile = new Map<string, QualifyingAttendanceInput[]>();
+  for (const a of (monthAttRes.data ?? []) as AttendanceRow[]) {
+    const isQualifying =
+      Boolean(a.clock_in_at && a.clock_out_at) &&
+      ((a.operation_id !== null && closedOpIds.has(a.operation_id)) ||
+        (a.operation_id === null && a.no_open_resolution === "WORKED"));
+    if (!isQualifying) continue;
+    const list = attByProfile.get(a.profile_id) ?? [];
+    list.push({
+      id: a.id,
+      businessDate: a.business_date,
+      clockInAt: a.clock_in_at!,
+      clockOutAt: a.clock_out_at!,
+      breakMinutes: a.break_minutes,
+      status: a.status,
+    });
+    attByProfile.set(a.profile_id, list);
+  }
+
+  const payrollRun = payrollRunRes.data;
+  const snapshots = (snapshotsRes.data ?? []) as SnapshotRow[];
+  const snapshotByProfile = new Map<string, SnapshotRow>();
+  for (const s of snapshots) {
+    snapshotByProfile.set(s.profile_id, s);
+  }
+
+  const payrollRows: AdminPayrollTargetRow[] = [];
+  for (const p of profiles) {
+    if (p.role === "OWNER") continue;
+    const pp = payProfileMap.get(p.id);
+    const snap = snapshotByProfile.get(p.id);
+    const qAtts = attByProfile.get(p.id) ?? [];
+
+    if (payrollRun) {
+      if (!snap) continue;
+      payrollRows.push({
+        profileId: p.id,
+        name: p.name,
+        role: p.role,
+        isActive: p.is_active,
+        employmentEndedOn: pp?.employment_ended_on ?? null,
+        payType: snap.pay_type_snapshot,
+        totalWorkMinutes: snap.total_work_minutes,
+        workedDays: qAtts.length,
+        adjustedCount: snap.adjusted_count,
+        basePay: snap.base_pay,
+        confirmedAdjustmentAmount: snap.adjustment_amount,
+        confirmedAdjustmentNote: snap.adjustment_note,
+        confirmedTotalPay: snap.total_pay,
+        missingPayTerm: false,
+      });
+      continue;
+    }
+
+    const eligible = isEligiblePayrollTarget({
+      employmentStartedOn: pp?.employment_started_on ?? null,
+      employmentEndedOn: pp?.employment_ended_on ?? null,
+      hasQualifyingAttendance: qAtts.length > 0,
+      monthStart,
+      monthEnd,
+    });
+    if (!eligible) continue;
+
+    const est = calculateEstimatedPayrollForEmployee({
+      yearMonth: selectedMonth,
+      employmentStartedOn: pp?.employment_started_on ?? null,
+      terms: termsByProfile.get(p.id) ?? [],
+      attendances: qAtts,
+    });
+
+    payrollRows.push({
+      profileId: p.id,
+      name: p.name,
+      role: p.role,
+      isActive: p.is_active,
+      employmentEndedOn: pp?.employment_ended_on ?? null,
+      payType: est.payType,
+      totalWorkMinutes: est.totalWorkMinutes,
+      workedDays: est.workedDays,
+      adjustedCount: est.adjustedCount,
+      basePay: est.basePay,
+      confirmedAdjustmentAmount: 0,
+      confirmedAdjustmentNote: null,
+      confirmedTotalPay: null,
+      missingPayTerm: est.missingPayTerm,
+    });
+  }
+
+  payrollRows.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+
+  return {
+    staffResult,
+    payrollData: {
+      selectedMonth,
+      availableMonths,
+      isConfirmable: isPayrollMonthConfirmable(selectedMonth),
+      isConfirmed: Boolean(payrollRun),
+      confirmedAt: payrollRun?.confirmed_at ?? null,
+      rows: payrollRows,
+    },
+    storeSettings: {
+      latitude: storeRes.data?.latitude ?? 37.5085,
+      longitude: storeRes.data?.longitude ?? 127.1066,
+      allowedRadiusM: storeRes.data?.allowed_radius_m ?? 40,
+    },
+  };
+}
+
+export default async function AdminPage({ searchParams }: AdminPageProps) {
+  const session = await requireRole(["OWNER"], "/?notice=forbidden");
+  const params = await searchParams;
+  const initialTab = parseAdminTab(params.tab);
+  const businessDate = getKstBusinessDate();
+  const currentYearMonth = getKstYearMonth(businessDate);
+  const selectedMonth =
+    params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month)
+      ? params.month
+      : currentYearMonth;
+
+  const { staffResult, payrollData, storeSettings } = await loadAdminData(
+    session.profile.storeId,
+    businessDate,
+    selectedMonth,
+  );
+
+  return (
+    <AdminPanelClient
+      storeName={session.storeName}
+      staff={staffResult.ok ? staffResult.staff : []}
+      loadError={staffResult.ok ? null : staffResult.message}
+      defaultStartedOn={businessDate}
+      initialTab={initialTab}
+      payrollData={payrollData}
+      storeSettings={storeSettings}
+    />
+  );
+}

@@ -39,13 +39,54 @@ VALUES
   ('22222222-2222-2222-2222-222222222203', '11111111-1111-1111-1111-111111111111', DATE '2026-11-01', 'HOURLY', 12000, NULL, 10, 0)
 ON CONFLICT (profile_id, effective_from) DO NOTHING;
 
--- Sample invite codes (Day-0 OWNER bootstrap code has created_by = NULL)
-INSERT INTO public.invite_codes (store_id, profile_id, code, expires_at, created_by)
-VALUES
-  ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222201', 'BLKOWN', now() + interval '30 days', NULL),
-  ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222202', 'BLKMGR', now() + interval '30 days', '22222222-2222-2222-2222-222222222201'),
-  ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222203', 'BLKCRW', now() + interval '30 days', '22222222-2222-2222-2222-222222222201')
-ON CONFLICT (code) DO NOTHING;
+-- Sample invite codes (randomized per seed initialization; Day-0 OWNER bootstrap has created_by = NULL)
+DO $$
+DECLARE
+  v_store_id CONSTANT uuid := '11111111-1111-1111-1111-111111111111';
+  v_owner_id CONSTANT uuid := '22222222-2222-2222-2222-222222222201';
+  v_now timestamptz := now();
+  v_target record;
+  v_code char(6);
+BEGIN
+  -- Expire any legacy hardcoded seed codes if still unused
+  UPDATE public.invite_codes
+  SET expires_at = LEAST(expires_at, v_now)
+  WHERE store_id = v_store_id
+    AND used_at IS NULL
+    AND code IN ('BLKOWN', 'BLKMGR', 'BLKCRW');
+
+  -- Issue a fresh random 6-char code for each unlinked active seed profile lacking an active code
+  FOR v_target IN
+    SELECT p.id, p.role
+    FROM public.profiles AS p
+    WHERE p.store_id = v_store_id
+      AND p.id IN (
+        '22222222-2222-2222-2222-222222222201',
+        '22222222-2222-2222-2222-222222222202',
+        '22222222-2222-2222-2222-222222222203'
+      )
+      AND p.is_active = true
+      AND p.auth_user_id IS NULL
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.invite_codes AS ic
+        WHERE ic.profile_id = p.id
+          AND ic.used_at IS NULL
+          AND ic.expires_at > v_now
+      )
+  LOOP
+    v_code := public._generate_invite_code();
+    INSERT INTO public.invite_codes (store_id, profile_id, code, expires_at, created_by)
+    VALUES (
+      v_store_id,
+      v_target.id,
+      v_code,
+      v_now + interval '7 days',
+      CASE WHEN v_target.role = 'OWNER' THEN NULL ELSE v_owner_id END
+    );
+  END LOOP;
+END;
+$$;
 
 -- Sample recipes (4 signature draft beer pours + 1 food item)
 INSERT INTO public.recipes (id, store_id, category, name, ingredients, description, display_order, created_by, updated_by)

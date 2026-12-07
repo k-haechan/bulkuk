@@ -10,13 +10,14 @@
 
 1. [`docs/intent.md`](docs/intent.md) — 왜 만드는가(Why), 매장 현장 특성, 절대 원칙(제로 코스트·소유권 이관·세무 경계)
 2. [`docs/context.md`](docs/context.md) — 전체 시스템 아키텍처, 기술 스택, 디렉터리 구조, 2단계 환경(`dev`/`prod`), 통합 RBAC/RLS, 이관 Runbook
-3. [`docs/plan.md`](docs/plan.md) — 전체 마일스톤 로드맵 및 현재 진행 단계 체크리스트
+3. [`docs/plan.md`](docs/plan.md) — 전체 마일스톤 로드맵 및 GitHub Milestones·Issues 실행 인덱스
 4. 현재 대상 마일스톤 명세 (기본: **M1**)
    - [`docs/milestones/m1/brd.md`](docs/milestones/m1/brd.md) (비즈니스 범위·KPI)
    - [`docs/milestones/m1/prd.md`](docs/milestones/m1/prd.md) (기능·UX·예외·IA)
    - [`docs/milestones/m1/trd.md`](docs/milestones/m1/trd.md) (DB 스키마·RLS·서버 인터페이스·NFR)
    - [`docs/milestones/m1/screen-spec.md`](docs/milestones/m1/screen-spec.md) · [`DESIGN.md`](DESIGN.md) (14개 화면 상태·입력 검증·디자인 토큰 SSOT 및 `design/pages/` 기준 UI)
 5. *(결정 근거 확인 필요 시)* [`docs/adr/README.md`](docs/adr/README.md) — 주요 아키텍처·보안·도메인 결정 배경 및 기각 대안 기록(ADR)
+6. *(인프라·배포·환경변수·CI/CD 작업 시)* [`docs/infra/README.md`](docs/infra/README.md) — Cloudflare Workers, Supabase, GitHub Actions, Kakao OAuth, Discord Webhook 설정·운영 가이드
 
 ---
 
@@ -87,8 +88,24 @@ supabase --workdir backend db push                         # 미적용 마이그
 
 ## 5. 작업 완료 및 문서 동기화 규칙
 
-- 기능·스키마·인프라 작업이 완료될 때마다 [`docs/plan.md`](docs/plan.md)의 체크리스트 상태를 갱신합니다.
+- 세부 Phase 실행 체크리스트·리뷰 후속·QA 버그는 **GitHub Milestones & Issues**를 단일 원본(SSOT)으로 관리하며, PR 본문에 `Closes #N` 또는 `Refs #N`을 연결합니다. 마일스톤/Phase 단위 완료 상태가 바뀔 때만 [`docs/plan.md`](docs/plan.md)의 상태 표를 갱신합니다.
 - 요구사항이나 스키마가 변경되면 코드만 수정하지 말고 해당 마일스톤의 `prd.md` 또는 `trd.md`를 함께 업데이트합니다.
 - 공통 원칙·아키텍처·보안·이관 절차가 바뀌면 `docs/intent.md` 또는 `docs/context.md`의 단일본만 수정하여 중복 불일치를 방지합니다.
 - 중요한 아키텍처·보안·도메인 정책이 새로 결정되거나 변경되면 [`docs/adr/`](docs/adr/README.md)에 새 ADR을 추가하고(기존 결정을 대체하는 경우 기존 ADR 상태를 `Superseded by ADR-XXXX`로 갱신), 기존 ADR 본문은 임의로 덮어쓰지 않습니다.
 - 디스코드 이벤트 포맷·채널·권한 경계가 바뀌면 [`docs/bots/`](docs/bots/README.md)의 해당 봇 페르소나 문서도 함께 동기화합니다.
+- Cloudflare·Supabase·GitHub Actions·Kakao OAuth·Discord Webhook 설정이나 환경 변수 키가 바뀌면 [`docs/infra/`](docs/infra/README.md)의 해당 인프라 문서를 함께 동기화합니다.
+
+---
+
+## 6. PR 리뷰 및 머지 통과 조건 체크리스트 (Merge Gate)
+
+PR을 생성·리뷰·머지할 때는 [`pull_request_template.md`](.github/pull_request_template.md)와 아래 통과 조건 체크리스트를 기준으로 검증하고, 미충족 항목은 머지 전에 해결하거나 명시적으로 합의합니다.
+
+- [ ] **자동 검증:** `typecheck`, `lint`(에러·경고 0), `test`(핵심 변경 단위·회귀 테스트 포함), `build` 및 GitHub PR 체크(`frontend-verify`, `db-verify`, Preview 등) 전체 통과
+- [ ] **시크릿·PII 차단:** 민감 키·토큰 미커밋, `profiles` PII 0% 유지, 미사용 민감 필드(`phone`, `bank_account`, 급여 등)의 클라이언트 RSC payload·API 응답·디스코드 노출 0건
+- [ ] **권한·라우팅 경계:** `OWNER`/`MANAGER`/`CREW` 권한 및 퇴사자(`is_active = false`) 서버·RLS 이중 강제, `/api/*` Route Handler가 `proxy.ts` 리다이렉트에 가로채이지 않음, OAuth/리다이렉트 오픈 리다이렉트 차단 및 Supabase Redirect URL allowlist 호환
+- [ ] **DB·마이그레이션:** 모든 스키마·RLS·RPC 변경이 `backend/supabase/migrations/*.sql`에 포함되고 도메인 테이블 RLS 활성화 유지 (`backend/supabase/tests/` 회귀 검증 포함)
+- [ ] **도메인·장애 비차단:** 서버 타임스탬프(`now()`)·오전 06:00 KST `business_date` 귀속·불변 급여 스냅샷·감사 로그 준수, 외부 연동(디스코드 `after()`, Gemini 폴백) 장애 시 핵심 흐름 정상 완료
+- [ ] **범위·용어·문서·이슈 동기화:** 대상 마일스톤/Phase 범위 준수, 도메인 표준 용어(`출퇴근 체크`, `근무표` 등) 준수, GitHub Issue(`Closes #N`/`Refs #N`) 및 관련 명세/ADR/인프라 문서 동기화 완료
+
+
