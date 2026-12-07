@@ -32,10 +32,10 @@
 | **Phase 0** | 프로젝트 부트스트랩 & 2단계 환경(`dev` / `prod`) · CI/CD 세팅 | [#10](https://github.com/k-haechan/bulkuk/issues/10) | PR #3, #4, #5 | ✅ 완료 |
 | **Phase 1** | M1 DB 스키마 · RLS · 원자적 RPC · 정합성 보강 & PG17 회귀 CI | [#11](https://github.com/k-haechan/bulkuk/issues/11) | PR #4, #9 | ✅ 완료 |
 | **Phase 2** | 카카오 OAuth 인증 & 6자리 초대 코드 온보딩(`M1-F1`), 직원 관리, 역할별 탭 셸 | [#12](https://github.com/k-haechan/bulkuk/issues/12) | PR #5 | ✅ 완료 |
-| **Phase 3** | GPS 출퇴근 체크(`POST /api/attendance/verify-gps`), 디스코드 내부 발송 모듈(`after()`), 홈 퀵카드 (`M1-F2`, `M1-F6`) | [#13](https://github.com/k-haechan/bulkuk/issues/13) | — | ⚪ 대기 |
-| **Phase 4** | 일일 매장 오픈 & 관리자 2단계 일일 마감 사이클, 휴게 프리필·동시 퇴근·근태 보정 (`M1-F3`, `M1-F4`, `M1-F6`, `M1-F9`) | [#14](https://github.com/k-haechan/bulkuk/issues/14) | — | ⚪ 대기 |
-| **Phase 5** | 근무표·대타 결재 & 맞춤형 급여(시급제/월급제) 정산·월말 불변 스냅샷 (`M1-F5`, `M1-F6`) | [#15](https://github.com/k-haechan/bulkuk/issues/15) | — | ⚪ 대기 |
-| **Phase 6** | 매장 허브(`레시피`·`매뉴얼`·`필요 물품`), 개발자 문의(`M1-F7`), `/admin` 완성, 실기기 QA & 이관 준비 | [#16](https://github.com/k-haechan/bulkuk/issues/16) | — | ⚪ 대기 |
+| **Phase 3** | GPS 출퇴근 체크(`POST /api/attendance/verify-gps`), 디스코드 내부 발송 모듈(`after()`), 홈 퀵카드 (`M1-F2`, `M1-F6`) | [#13](https://github.com/k-haechan/bulkuk/issues/13) | PR #22 | ✅ 완료 |
+| **Phase 4** | 일일 매장 오픈 & 관리자 2단계 일일 마감 사이클, 휴게 프리필·동시 퇴근·근태 보정 (`M1-F3`, `M1-F4`, `M1-F6`, `M1-F9`) | [#14](https://github.com/k-haechan/bulkuk/issues/14) | PR #23 | ✅ 완료 |
+| **Phase 5** | 근무표·대타 결재 & 맞춤형 급여(시급제/월급제) 정산·월말 불변 스냅샷 (`M1-F5`, `M1-F6`) | [#15](https://github.com/k-haechan/bulkuk/issues/15) | PR #24 | ✅ 완료 |
+| **Phase 6** | 매장 허브(`레시피`·`매뉴얼`·`필요 물품`), 개발자 문의(`M1-F7`), `/admin` 완성, 실기기 QA & 이관 준비 | [#16](https://github.com/k-haechan/bulkuk/issues/16) | PR #25 | 🟡 앱 구현 완료 · 실기기 QA 대기 |
 
 ---
 

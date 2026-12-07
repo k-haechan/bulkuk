@@ -5,13 +5,13 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import {
   AlertTriangle,
   Check,
-  Clock3,
   Copy,
   KeyRound,
   Lock,
   Plus,
   RefreshCw,
   Shield,
+  UserCog,
   UserPlus,
   X,
 } from "lucide-react";
@@ -23,6 +23,11 @@ import {
   AdminPayrollTab,
   type AdminPayrollMonthData,
 } from "@/components/admin/AdminPayrollTab";
+import { AdminStaffEditModal } from "@/components/admin/AdminStaffEditModal";
+import {
+  AdminStoreSettingsTab,
+  type AdminStoreSettingsData,
+} from "@/components/admin/AdminStoreSettingsTab";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import { buildKakaoInviteShareText } from "@/lib/auth/invite";
 import type { AdminStaffItem } from "@/lib/admin/staff-list";
@@ -37,6 +42,7 @@ interface AdminPanelClientProps {
   defaultStartedOn: string;
   initialTab: AdminTabKey;
   payrollData: AdminPayrollMonthData;
+  storeSettings: AdminStoreSettingsData;
 }
 
 function formatWon(amount: number | null): string {
@@ -85,9 +91,11 @@ export function AdminPanelClient({
   defaultStartedOn,
   initialTab,
   payrollData,
+  storeSettings,
 }: AdminPanelClientProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<AdminTabKey>(initialTab);
+  const [editingStaff, setEditingStaff] = useState<AdminStaffItem | null>(null);
 
   // Toast state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -498,12 +506,23 @@ export function AdminPanelClient({
                     </div>
                   )}
 
-                  {isOwner && (
+                  {isOwner ? (
                     <p className="flex items-center gap-1.5 text-xs text-ink-muted">
                       <Lock className="h-3.5 w-3.5 shrink-0" />
                       사장(OWNER) 계정은 급여 프로필을 생성하지 않으며 본인
                       비활성화가 차단됩니다.
                     </p>
+                  ) : (
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingStaff(member)}
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[8px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-semibold text-ink-primary transition-colors hover:bg-[#34392f]"
+                      >
+                        <UserCog className="h-3.5 w-3.5 text-accent-amber" />
+                        급여 · 정보 · 퇴사 관리
+                      </button>
+                    </div>
                   )}
                 </div>
               );
@@ -527,24 +546,18 @@ export function AdminPanelClient({
         </div>
       )}
 
-      {/* Tab 3: Store GPS Settings (Phase 6 Placeholder) */}
+      {/* Tab 3: Store GPS Settings */}
       {activeTab === "settings" && (
-        <section className="max-w-[880px] rounded-[15px] border border-border-line bg-bg-surface p-5 md:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold text-ink-primary">
-              매장 기준 좌표 및 GPS 허용 반경
-            </h2>
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-[#473b25] px-2.5 py-1 text-xs font-semibold text-status-gold">
-              <Clock3 className="h-3.5 w-3.5" />
-              Phase 6 예정
-            </span>
-          </div>
-          <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-            현재 내 위치로 매장 기준 좌표 보정 및 GPS 허용 반경(30~50m, 기본
-            40m) 설정 기능은 Phase 6에서 연결됩니다.
-          </p>
-        </section>
+        <AdminStoreSettingsTab settings={storeSettings} onToast={showToast} />
       )}
+
+      {/* M1-B07: Staff Edit / Deactivate Modal */}
+      <AdminStaffEditModal
+        member={editingStaff}
+        todayBusinessDate={defaultStartedOn}
+        onClose={() => setEditingStaff(null)}
+        onSuccess={showToast}
+      />
 
       {/* Staff Registration Modal / Bottom Sheet */}
       {isModalOpen && (
