@@ -1,31 +1,220 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { PlaceholderSection } from "@/components/shell/PlaceholderSection";
+import {
+  PayrollClient,
+  type PayrollEstimateView,
+  type PayrollSnapshotView,
+} from "@/components/payroll/PayrollClient";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import { requireActiveSession } from "@/lib/auth/session";
+import {
+  calculateEstimatedPayrollForEmployee,
+  getMonthBounds,
+  listRecentYearMonths,
+  type PayTermInput,
+  type QualifyingAttendanceInput,
+} from "@/lib/payroll/calc";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getKstBusinessDate } from "@/lib/time/business-date";
+import { getKstYearMonth } from "@/lib/time/format";
+import type { PayType } from "@/types/auth";
 
 export const metadata: Metadata = {
   title: "내 급여",
 };
 
-export default async function PayrollPage() {
-  const session = await requireActiveSession();
+interface PayrollPageProps {
+  searchParams: Promise<{ month?: string }>;
+}
 
-  if (session.profile.role === "OWNER") {
+interface SnapshotRow {
+  year_month: string;
+  pay_type_snapshot: PayType;
+  total_work_minutes: number;
+  rounding_unit_snapshot: number | null;
+  monthly_salary_snapshot: number;
+  base_pay: number;
+  allowances_json: {
+    hourly_breakdown?: {
+      business_date: string;
+      worked_seconds: number;
+      break_minutes: number;
+      hourly_wage: number;
+    }[];
+  } | null;
+  adjustment_amount: number;
+  adjustment_note: string | null;
+  total_pay: number;
+  adjusted_count: number;
+  confirmed_at: string;
+}
+
+interface PayTermRow {
+  effective_from: string;
+  pay_type: PayType;
+  hourly_wage: number | null;
+  monthly_salary: number | null;
+  rounding_unit: number;
+  default_break_minutes: number;
+}
+
+interface AttendanceRow {
+  id: string;
+  business_date: string;
+  clock_in_at: string | null;
+  clock_out_at: string | null;
+  break_minutes: number | null;
+  status: "NORMAL" | "ADJUSTED";
+  operation_id: string | null;
+  no_open_resolution: string | null;
+}
+
+export default async function PayrollPage({ searchParams }: PayrollPageProps) {
+  const session = await requireActiveSession();
+  const { profile } = session;
+
+  if (profile.role === "OWNER") {
     redirect("/admin?tab=pay");
   }
 
+  const params = await searchParams;
+  const currentYearMonth = getKstYearMonth(getKstBusinessDate());
+  const selectedMonth =
+    params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month)
+      ? params.month
+      : currentYearMonth;
+
+  const availableMonths = Array.from(
+    new Set([selectedMonth, ...listRecentYearMonths(currentYearMonth, 12)]),
+  ).sort((a, b) => b.localeCompare(a));
+
+  const { monthStart, monthEnd } = getMonthBounds(selectedMonth);
+  const supabase = await createSupabaseServerClient();
+
+  const [snapshotRes, payProfileRes, payTermsRes, attRes, closedOpsRes] =
+    await Promise.all([
+      supabase
+        .from("payroll_snapshots")
+        .select(
+          "year_month, pay_type_snapshot, total_work_minutes, rounding_unit_snapshot, monthly_salary_snapshot, base_pay, allowances_json, adjustment_amount, adjustment_note, total_pay, adjusted_count, confirmed_at",
+        )
+        .eq("store_id", profile.storeId)
+        .eq("profile_id", profile.id)
+        .eq("year_month", selectedMonth)
+        .maybeSingle<SnapshotRow>(),
+      supabase
+        .from("employee_pay_profiles")
+        .select("employment_started_on")
+        .eq("store_id", profile.storeId)
+        .eq("profile_id", profile.id)
+        .maybeSingle<{ employment_started_on: string }>(),
+      supabase
+        .from("employee_pay_terms")
+        .select(
+          "effective_from, pay_type, hourly_wage, monthly_salary, rounding_unit, default_break_minutes",
+        )
+        .eq("store_id", profile.storeId)
+        .eq("profile_id", profile.id)
+        .order("effective_from", { ascending: false }),
+      supabase
+        .from("attendance_logs")
+        .select(
+          "id, business_date, clock_in_at, clock_out_at, break_minutes, status, operation_id, no_open_resolution",
+        )
+        .eq("store_id", profile.storeId)
+        .eq("profile_id", profile.id)
+        .gte("business_date", monthStart)
+        .lte("business_date", monthEnd)
+        .order("business_date", { ascending: true }),
+      supabase
+        .from("daily_operations")
+        .select("id")
+        .eq("store_id", profile.storeId)
+        .eq("status", "CLOSED")
+        .gte("business_date", monthStart)
+        .lte("business_date", monthEnd),
+    ]);
+
+  const snapRow = snapshotRes.data;
+  const snapshot: PayrollSnapshotView | null = snapRow
+    ? {
+        yearMonth: snapRow.year_month,
+        payType: snapRow.pay_type_snapshot,
+        totalWorkMinutes: snapRow.total_work_minutes,
+        roundingUnit: snapRow.rounding_unit_snapshot,
+        monthlySalary: snapRow.monthly_salary_snapshot,
+        basePay: snapRow.base_pay,
+        adjustmentAmount: snapRow.adjustment_amount,
+        adjustmentNote: snapRow.adjustment_note,
+        totalPay: snapRow.total_pay,
+        adjustedCount: snapRow.adjusted_count,
+        confirmedAt: snapRow.confirmed_at,
+        hourlyBreakdown: Array.isArray(snapRow.allowances_json?.hourly_breakdown)
+          ? snapRow.allowances_json.hourly_breakdown
+          : [],
+      }
+    : null;
+
+  const closedOpIds = new Set(
+    ((closedOpsRes.data ?? []) as { id: string }[]).map((r) => r.id),
+  );
+  const qualifyingAttendances: QualifyingAttendanceInput[] = (
+    (attRes.data ?? []) as AttendanceRow[]
+  )
+    .filter(
+      (a) =>
+        Boolean(a.clock_in_at && a.clock_out_at) &&
+        ((a.operation_id !== null && closedOpIds.has(a.operation_id)) ||
+          (a.operation_id === null && a.no_open_resolution === "WORKED")),
+    )
+    .map((a) => ({
+      id: a.id,
+      businessDate: a.business_date,
+      clockInAt: a.clock_in_at!,
+      clockOutAt: a.clock_out_at!,
+      breakMinutes: a.break_minutes,
+      status: a.status,
+    }));
+
+  const terms: PayTermInput[] = ((payTermsRes.data ?? []) as PayTermRow[]).map(
+    (t) => ({
+      effectiveFrom: t.effective_from,
+      payType: t.pay_type,
+      hourlyWage: t.hourly_wage,
+      monthlySalary: t.monthly_salary,
+      roundingUnit: t.rounding_unit,
+      defaultBreakMinutes: t.default_break_minutes,
+    }),
+  );
+
+  const calc = calculateEstimatedPayrollForEmployee({
+    yearMonth: selectedMonth,
+    employmentStartedOn: payProfileRes.data?.employment_started_on ?? null,
+    terms,
+    attendances: qualifyingAttendances,
+  });
+
+  const estimate: PayrollEstimateView = {
+    payType: calc.payType,
+    roundingUnit: calc.roundingUnit,
+    monthlySalary: calc.monthlySalary,
+    totalWorkMinutes: calc.totalWorkMinutes,
+    workedDays: calc.workedDays,
+    adjustedCount: calc.adjustedCount,
+    basePay: calc.basePay,
+    totalPay: calc.totalPay,
+    breakdown: calc.breakdown,
+    missingPayTerm: calc.missingPayTerm,
+  };
+
   return (
-    <PlaceholderSection
-      title="내 급여"
-      subtitle={`${session.profile.name}님 (${ROLE_LABELS[session.profile.role]}) · 본인 급여 전용`}
-      phaseLabel="Phase 5 예정"
-      summary="본인 출퇴근 기록 기준 실시간 예상 급여(시급제/월급제)와 월말 확정 불변 급여 스냅샷 조회 기능이 Phase 5에서 연결됩니다."
-      highlights={[
-        "시급제: 근무일별 유효 시급과 실제 휴게시간을 반영해 월 합계에서 1회 절사",
-        "월급제: 고정 월급과 실제 근무일수·총 근무시간 및 월말 조정 내역 확인",
-        "확정 완료 월은 불변 스냅샷(payroll_snapshots)으로 영구 보관",
-      ]}
+    <PayrollClient
+      staffName={profile.name}
+      roleLabel={ROLE_LABELS[profile.role]}
+      selectedMonth={selectedMonth}
+      availableMonths={availableMonths}
+      snapshot={snapshot}
+      estimate={estimate}
     />
   );
 }
