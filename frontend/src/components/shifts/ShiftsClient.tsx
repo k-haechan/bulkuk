@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   Lock,
   Pencil,
   Plus,
@@ -171,11 +172,15 @@ export function ShiftsClient({
     [requestShifts],
   );
 
+  const [isNavigatingWeek, startWeekNavigation] = useTransition();
+
   function navigateWeek(targetWeekStart: string) {
     const params = new URLSearchParams();
     params.set("tab", activeTab);
     params.set("week", targetWeekStart);
-    router.push(`/shifts?${params.toString()}`);
+    startWeekNavigation(() => {
+      router.push(`/shifts?${params.toString()}`);
+    });
   }
 
   function switchTab(tab: "schedule" | "requests") {
@@ -509,14 +514,21 @@ export function ShiftsClient({
             <div className="flex items-center justify-between gap-1.5 sm:gap-2">
               <button
                 type="button"
+                disabled={isNavigatingWeek}
                 onClick={() => navigateWeek(addDays(weekStartDate, -7))}
-                className="inline-flex min-h-[36px] shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[8px] border border-[#454a40] bg-[#2a2e27] px-2.5 text-xs font-semibold text-ink-primary hover:bg-[#34392f] sm:gap-1 sm:px-3"
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[8px] border border-[#454a40] bg-[#2a2e27] px-2.5 text-xs font-semibold text-ink-primary hover:bg-[#34392f] disabled:opacity-55 sm:gap-1 sm:px-3"
               >
                 <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
                 이전 주
               </button>
 
               <div className="flex min-w-0 items-center justify-center gap-1.5 sm:gap-2">
+                {isNavigatingWeek && (
+                  <Loader2
+                    className="h-3.5 w-3.5 shrink-0 animate-spin text-accent-amber"
+                    aria-label="주간 근무표 불러오는 중"
+                  />
+                )}
                 <span className="whitespace-nowrap text-xs font-bold tabular-nums text-ink-primary sm:hidden">
                   {(weekDates[0] ?? "").slice(5).replace("-", ".")} ~{" "}
                   {(weekDates[6] ?? "").slice(5).replace("-", ".")}
@@ -526,11 +538,14 @@ export function ShiftsClient({
                 </span>
                 <button
                   type="button"
+                  disabled={isNavigatingWeek}
                   onClick={() => {
                     setSelectedDate(todayBusinessDate);
-                    router.push("/shifts?tab=schedule");
+                    startWeekNavigation(() => {
+                      router.push("/shifts?tab=schedule");
+                    });
                   }}
-                  className="shrink-0 whitespace-nowrap rounded-md bg-[#33362f] px-2 py-1 text-[11px] font-bold text-accent-amber hover:bg-[#3f433a]"
+                  className="shrink-0 whitespace-nowrap rounded-md bg-[#33362f] px-2 py-1 text-[11px] font-bold text-accent-amber hover:bg-[#3f433a] disabled:opacity-55"
                 >
                   오늘
                 </button>
@@ -538,8 +553,9 @@ export function ShiftsClient({
 
               <button
                 type="button"
+                disabled={isNavigatingWeek}
                 onClick={() => navigateWeek(addDays(weekStartDate, 7))}
-                className="inline-flex min-h-[36px] shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[8px] border border-[#454a40] bg-[#2a2e27] px-2.5 text-xs font-semibold text-ink-primary hover:bg-[#34392f] sm:gap-1 sm:px-3"
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[8px] border border-[#454a40] bg-[#2a2e27] px-2.5 text-xs font-semibold text-ink-primary hover:bg-[#34392f] disabled:opacity-55 sm:gap-1 sm:px-3"
               >
                 다음 주
                 <ChevronRight className="h-3.5 w-3.5 shrink-0" />

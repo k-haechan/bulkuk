@@ -396,6 +396,7 @@ export function SupportClient({
                   <li key={item.id}>
                     <Link
                       href={`/support/${item.id}`}
+                      prefetch={false}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-border-line bg-bg-elevated p-4 transition-colors hover:border-[#5b5138]"
                     >
                       <div className="space-y-1">

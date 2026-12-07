@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   CalendarRange,
   CheckCircle2,
+  Loader2,
   Lock,
   ShieldCheck,
   SlidersHorizontal,
@@ -154,6 +155,8 @@ export function AdminPayrollTab({ data, onToast }: AdminPayrollTabProps) {
     });
   }
 
+  const [isMonthSwitching, startMonthSwitch] = useTransition();
+
   const previewAdjustedTotal = editingRow
     ? Math.max(0, editingRow.basePay + (Math.trunc(Number(adjAmountInput)) || 0))
     : 0;
@@ -165,14 +168,25 @@ export function AdminPayrollTab({ data, onToast }: AdminPayrollTabProps) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <label className="flex items-center gap-2 rounded-[10px] border border-[#454a40] bg-[#1a1d19] px-3 py-2">
-              <CalendarRange className="h-4 w-4 text-accent-amber" />
+              {isMonthSwitching ? (
+                <Loader2
+                  className="h-4 w-4 animate-spin text-accent-amber"
+                  aria-label="정산월 불러오는 중"
+                />
+              ) : (
+                <CalendarRange className="h-4 w-4 text-accent-amber" />
+              )}
               <select
                 aria-label="정산월 선택"
+                disabled={isMonthSwitching}
                 value={data.selectedMonth}
-                onChange={(e) =>
-                  router.push(`/admin?tab=pay&month=${e.target.value}`)
-                }
-                className="bg-transparent text-sm font-bold tabular-nums text-ink-primary focus:outline-none"
+                onChange={(e) => {
+                  const nextMonth = e.target.value;
+                  startMonthSwitch(() => {
+                    router.push(`/admin?tab=pay&month=${nextMonth}`);
+                  });
+                }}
+                className="bg-transparent text-sm font-bold tabular-nums text-ink-primary focus:outline-none disabled:opacity-60"
               >
                 {data.availableMonths.map((ym) => (
                   <option key={ym} value={ym} className="bg-[#20221f] text-ink-primary">
