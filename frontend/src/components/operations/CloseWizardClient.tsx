@@ -18,6 +18,7 @@ import {
   PackagePlus,
 } from "lucide-react";
 import { closeStoreAction } from "@/app/actions/operations";
+import { runAction } from "@/lib/actions/run-action";
 import {
   AdjustAttendanceSheet,
   type AdjustAttendanceTarget,
@@ -34,6 +35,10 @@ import {
   measureHighAccuracyGps,
   type BrowserGpsFix,
 } from "@/lib/gps/browser";
+import {
+  breakInputKey,
+  buildBreakMinutesMap,
+} from "@/lib/operations/break-minutes";
 import { formatBusinessDateKr, formatKstTime } from "@/lib/time/format";
 
 export interface CloseWorkerRow {
@@ -178,14 +183,13 @@ export function CloseWizardClient({
     (noHandoverIssue || handoverMemo.trim().length > 0);
 
   function getBreakValue(row: CloseWorkerRow): string {
-    const key = row.attendanceId ?? row.profileId;
-    if (breakInputs[key] !== undefined) return breakInputs[key];
+    const edited = breakInputs[breakInputKey(row)];
+    if (edited !== undefined) return edited;
     return String(row.breakMinutes ?? row.defaultBreakMinutes ?? 0);
   }
 
   function setBreakValue(row: CloseWorkerRow, value: string) {
-    const key = row.attendanceId ?? row.profileId;
-    setBreakInputs((prev) => ({ ...prev, [key]: value }));
+    setBreakInputs((prev) => ({ ...prev, [breakInputKey(row)]: value }));
   }
 
   function showToastAndRefresh(message: string) {
@@ -198,27 +202,23 @@ export function CloseWizardClient({
     setPendingFix(null);
     setGpsPhase("idle");
 
-    const breakMinutesMap: Record<string, number> = {};
-    for (const row of workerRows) {
-      if (row.payType !== "HOURLY") continue;
-      const isSelfCovered =
-        clockOutSelf &&
-        selfOpenRow !== null &&
-        row.profileId === actorProfileId;
-      if (!(row.clockInAt && row.clockOutAt) && !isSelfCovered) continue;
-
-      const raw = getBreakValue(row);
-      const parsed = Number(raw);
-      if (!Number.isInteger(parsed) || parsed < 0) {
-        setErrorMsg(
-          `${row.staffName}님의 휴게시간(분)은 0 이상의 정수로 입력해 주세요.`,
-        );
-        setStep(1);
-        return;
-      }
-      const key = row.attendanceId ?? row.profileId;
-      breakMinutesMap[key] = parsed;
+    // Only rows the user edited are sent; the server keeps the recorded break
+    // or the pay term's default for the rest, so an unloaded prefill cannot
+    // overwrite the real default with 0.
+    const breakResult = buildBreakMinutesMap({
+      rows: workerRows,
+      breakInputs,
+      selfCoveredProfileId:
+        clockOutSelf && selfOpenRow !== null ? actorProfileId : null,
+    });
+    if (!breakResult.ok) {
+      setErrorMsg(
+        `${breakResult.staffName}님의 휴게시간(분)은 0 이상의 정수로 입력해 주세요.`,
+      );
+      setStep(1);
+      return;
     }
+    const breakMinutesMap = breakResult.map;
 
     const checklist = closeManuals.map((m) => ({
       manual_id: m.id,
@@ -226,7 +226,7 @@ export function CloseWizardClient({
     }));
 
     startTransition(async () => {
-      const res = await closeStoreAction({
+      const res = await runAction(() => closeStoreAction({
         operationId,
         attendanceConfirmed,
         breakMinutesMap,
@@ -237,7 +237,7 @@ export function CloseWizardClient({
         selfGps: selfFix
           ? { latitude: selfFix.latitude, longitude: selfFix.longitude }
           : null,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);

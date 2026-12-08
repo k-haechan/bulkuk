@@ -18,6 +18,7 @@ import {
   type InquiryCategory,
   type InquiryStatus,
 } from "@/app/actions/support";
+import { runAction } from "@/lib/actions/run-action";
 import { uploadImageToPrivateBucket } from "@/lib/storage/images";
 import { formatKstDateTime } from "@/lib/time/format";
 
@@ -145,13 +146,13 @@ export function SupportClient({
     };
 
     startTransition(async () => {
-      const res = await createSupportInquiryAction({
+      const res = await runAction(() => createSupportInquiryAction({
         category,
         title,
         description,
         screenshotPath,
         deviceContext,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { AlertTriangle, Clock, X } from "lucide-react";
 import { adjustAttendanceAction } from "@/app/actions/operations";
+import { runAction } from "@/lib/actions/run-action";
 import {
   buildKstTimestamp,
   extractKstTimeParts,
@@ -146,7 +147,7 @@ function AdjustAttendanceSheetInner({
     }
 
     startTransition(async () => {
-      const res = await adjustAttendanceAction({
+      const res = await runAction(() => adjustAttendanceAction({
         targetProfileId: target.targetProfileId,
         targetName: target.targetName,
         businessDate: target.businessDate,
@@ -155,7 +156,7 @@ function AdjustAttendanceSheetInner({
         breakMinutes: showBreakInput ? parsedBreak : null,
         reason: trimmedReason,
         noOpenResolution: isNoOpen ? resolution : null,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);

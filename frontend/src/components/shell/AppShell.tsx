@@ -15,6 +15,9 @@ import {
   Wallet,
 } from "lucide-react";
 import { signOutAction } from "@/app/actions/auth";
+import { runAction } from "@/lib/actions/run-action";
+import { OfflineBanner } from "@/components/shell/OfflineBanner";
+import { useForegroundRefresh } from "@/components/shell/useForegroundRefresh";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import { formatAvatarInitials } from "@/lib/format/avatar";
 import {
@@ -93,6 +96,8 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
   } | null>(null);
   const navTimerRef = useRef<number | null>(null);
 
+  useForegroundRefresh();
+
   useEffect(() => {
     return () => {
       if (errorTimerRef.current !== null) {
@@ -131,7 +136,7 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
     if (isSigningOut) return;
     setSignOutError(null);
     startSignOut(async () => {
-      const res = await signOutAction();
+      const res = await runAction(() => signOutAction());
       if (!res.ok) {
         setSignOutError(res.message);
         if (errorTimerRef.current !== null) {
@@ -305,6 +310,7 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
             </button>
           </div>
           </div>
+          <OfflineBanner />
           {isNavigating && (
             <div
               role="progressbar"

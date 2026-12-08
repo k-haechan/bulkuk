@@ -24,6 +24,9 @@ done
 echo "==> 3. Running M1 RPC regression test suite..."
 psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_rpc_regression.sql"
 
+echo "==> 3b. Running M1 server-only read lookup test suite..."
+psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_server_read_lookups.sql"
+
 echo "==> 4. Running 2-session concurrency test (deactivate_staff vs record_attendance)..."
 psql "${PSQL_ARGS[@]}" <<'SQL'
 INSERT INTO auth.users (id, email) VALUES

@@ -13,6 +13,11 @@ import {
 import { canAccessRouteForRole } from "@/lib/auth/guards";
 import type { UserRole } from "@/types/auth";
 import { hasTodayOpenShift, requireActiveSession } from "@/lib/auth/session";
+import { resolveEffectiveBreakDefault } from "@/lib/operations/break-minutes";
+import {
+  loadStaffBreakDefaults,
+  loadStoreOperationStates,
+} from "@/lib/operations/server-lookups";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import { getKstYearMonth } from "@/lib/time/format";
@@ -67,13 +72,6 @@ interface AttendanceRow {
   status: "NORMAL" | "ADJUSTED";
 }
 
-interface PayTermRow {
-  profile_id: string;
-  effective_from: string;
-  pay_type: "HOURLY" | "MONTHLY";
-  default_break_minutes: number;
-}
-
 export default async function OperationsPage() {
   const session = await requireActiveSession();
   const { profile } = session;
@@ -98,7 +96,7 @@ export default async function OperationsPage() {
   const [
     storeRes,
     profilesRes,
-    prevOpenRes,
+    operationStates,
     todayOpRes,
     prevClosedRes,
     openManualsRes,
@@ -117,15 +115,15 @@ export default async function OperationsPage() {
       .from("profiles")
       .select("id, name, role")
       .eq("store_id", profile.storeId),
-    supabase
-      .from("daily_operations")
-      .select("id, business_date")
-      .eq("store_id", profile.storeId)
-      .eq("status", "OPENED")
-      .lt("business_date", todayBusinessDate)
-      .order("business_date", { ascending: false })
-      .limit(1)
-      .maybeSingle<{ id: string; business_date: string }>(),
+    // An open-duty CREW cannot read a previous day's OPENED row through RLS,
+    // so the unclosed-day warning uses the server-only state lookup.
+    loadStoreOperationStates({
+      sessionClient: supabase,
+      actorAuthUserId: session.authUserId,
+      storeId: profile.storeId,
+      from: todayBusinessDate,
+      to: todayBusinessDate,
+    }),
     supabase
       .from("daily_operations")
       .select(
@@ -305,23 +303,26 @@ export default async function OperationsPage() {
     ),
   );
 
-  let payTerms: PayTermRow[] = [];
-  if (isAdmin && rawUnlinked.length > 0) {
-    const targetIds = Array.from(new Set(rawUnlinked.map((a) => a.profile_id)));
-    const { data: termsData } = await supabase
-      .from("employee_pay_terms")
-      .select("profile_id, effective_from, pay_type, default_break_minutes")
-      .eq("store_id", profile.storeId)
-      .in("profile_id", targetIds)
-      .order("effective_from", { ascending: false });
-    payTerms = (termsData ?? []) as PayTermRow[];
-  }
+  const breakDefaults =
+    isAdmin && rawUnlinked.length > 0
+      ? await loadStaffBreakDefaults({
+          sessionClient: supabase,
+          actorAuthUserId: session.authUserId,
+          storeId: profile.storeId,
+        })
+      : [];
+
+  const prevUnclosedDate =
+    operationStates.find(
+      (op) => op.status === "OPENED" && op.businessDate < todayBusinessDate,
+    )?.businessDate ?? null;
 
   const unlinkedNoOpenAttendances: UnlinkedAttendanceItem[] = rawUnlinked.map(
     (a) => {
-      const effectiveTerm = payTerms.find(
-        (t) =>
-          t.profile_id === a.profile_id && t.effective_from <= a.business_date,
+      const effectiveTerm = resolveEffectiveBreakDefault(
+        breakDefaults,
+        a.profile_id,
+        a.business_date,
       );
       return {
         id: a.id,
@@ -330,8 +331,8 @@ export default async function OperationsPage() {
         businessDate: a.business_date,
         clockInAt: a.clock_in_at,
         clockOutAt: a.clock_out_at,
-        payType: effectiveTerm?.pay_type ?? "HOURLY",
-        defaultBreakMinutes: effectiveTerm?.default_break_minutes ?? 0,
+        payType: effectiveTerm?.payType ?? "HOURLY",
+        defaultBreakMinutes: effectiveTerm?.defaultBreakMinutes ?? 0,
         isPayrollLocked: lockedMonths.has(getKstYearMonth(a.business_date)),
       };
     },
@@ -343,7 +344,7 @@ export default async function OperationsPage() {
       storeName={session.storeName}
       allowedRadiusM={storeRes.data?.allowed_radius_m ?? 40}
       currentBusinessDate={todayBusinessDate}
-      prevUnclosedDate={prevOpenRes.data?.business_date ?? null}
+      prevUnclosedDate={prevUnclosedDate}
       prevHandover={prevHandover}
       todayOp={todayOp}
       openManuals={openManuals}

@@ -26,3 +26,4 @@
 | [ADR-0008](0008-시급제-월급제-혼합-정산-및-불변-급여-스냅샷.md) | 시급제(`HOURLY`)·월급제(`MONTHLY`) 혼합 정산 및 불변 급여 스냅샷 | Superseded by [ADR-0010](0010-m1-영업일-급여-쓰기-권한.md) | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
 | [ADR-0009](0009-주휴-야간수당-자동-계산-제외-및-단순-시급제-정산.md) | 주휴·야간수당 자동 계산 제외 및 단순 시급제 정산 | Superseded by [ADR-0010](0010-m1-영업일-급여-쓰기-권한.md) | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) · [`m1/trd.md`](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |
 | [ADR-0010](0010-m1-영업일-급여-쓰기-권한.md) | M1 영업일 경계, 급여 확정, 쓰기 권한 | Accepted | 2026-12-02 | [M1 PRD](../milestones/m1/prd.md) · [M1 TRD](../milestones/m1/trd.md) |
+| [ADR-0011](0011-m1-서버-전용-읽기-조회.md) | M1 서버 전용 읽기 조회 (컬럼 고정 `service_role` 함수) | Accepted | 2026-12-08 | [`context.md`](../context.md) · [M1 TRD](../milestones/m1/trd.md) |

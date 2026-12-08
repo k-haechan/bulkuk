@@ -17,6 +17,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { openStoreAction } from "@/app/actions/operations";
+import { runAction } from "@/lib/actions/run-action";
 import {
   AttendanceSheet,
   type ActiveAttendanceSummary,
@@ -165,13 +166,13 @@ export function OperationsClient({
     }));
 
     startTransition(async () => {
-      const res = await openStoreAction({
+      const res = await runAction(() => openStoreAction({
         prevHandoverConfirmed,
         checklist,
         gps: ownerGps
           ? { latitude: ownerGps.latitude, longitude: ownerGps.longitude }
           : null,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);

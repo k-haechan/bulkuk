@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { deleteRecipeAction } from "@/app/actions/recipes";
+import { runAction } from "@/lib/actions/run-action";
 import { ImageLightbox } from "@/components/store/ImageLightbox";
 import {
   RecipeEditorSheet,
@@ -46,7 +47,7 @@ export function RecipeDetailClient({
     }
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await deleteRecipeAction(recipe.id);
+      const res = await runAction(() => deleteRecipeAction(recipe.id));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;

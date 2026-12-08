@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
@@ -28,8 +28,15 @@ vi.mock("next/server", () => ({
   after: mockAfter,
 }));
 
+// 요청 헤더는 호출자가 조작할 수 있다. 링크 기준 URL이 헤더를 다시 읽기 시작하면
+// 아래 M-1 회귀 테스트가 실패하도록 위조 값을 돌려준다.
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ host: "bulkuk.pages.dev" }),
+  headers: async () =>
+    new Headers({
+      host: "evil.example",
+      "x-forwarded-host": "evil.example",
+      "x-forwarded-proto": "https",
+    }),
 }));
 
 vi.mock("@/lib/auth/session", () => ({
@@ -71,6 +78,75 @@ import {
 describe("support Server Actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function arrangeManagerInquiry() {
+    mockGetAuthSessionState.mockResolvedValue({
+      status: "active",
+      authUserId: "u-mgr",
+      profile: { id: "p-mgr", storeId: "s-1", name: "이매니저", role: "MANAGER" },
+    });
+    mockInsertSingle.mockResolvedValue({
+      data: { id: "inq-123" },
+      error: null,
+    });
+  }
+
+  function sentDiscordPayloadJson(): string {
+    return JSON.stringify(mockNotifyDiscord.mock.calls[0]?.[1]);
+  }
+
+  const INQUIRY_INPUT = {
+    category: "BUG",
+    title: "GPS 오류",
+    description: "출근 버튼이 반응하지 않아요",
+  } as const;
+
+  it("builds the Discord detail link from NEXT_PUBLIC_APP_URL", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://bulkuk.example.com/");
+    arrangeManagerInquiry();
+
+    const res = await createSupportInquiryAction(INQUIRY_INPUT);
+
+    expect(res.ok).toBe(true);
+    expect(sentDiscordPayloadJson()).toContain(
+      "https://bulkuk.example.com/support/inq-123",
+    );
+    expect(sentDiscordPayloadJson()).not.toContain("evil.example");
+  });
+
+  it("never falls back to spoofable request headers when NEXT_PUBLIC_APP_URL is unset", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "");
+    arrangeManagerInquiry();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await createSupportInquiryAction(INQUIRY_INPUT);
+
+    expect(res).toEqual({ ok: true, id: "inq-123" });
+    expect(mockNotifyDiscord).toHaveBeenCalledTimes(1);
+    expect(sentDiscordPayloadJson()).not.toContain("evil.example");
+    expect(sentDiscordPayloadJson()).toContain("/support/inq-123");
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining("NEXT_PUBLIC_APP_URL"),
+    );
+    consoleError.mockRestore();
+  });
+
+  it("still saves the inquiry when NEXT_PUBLIC_APP_URL is malformed", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "javascript:alert(1)");
+    arrangeManagerInquiry();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await createSupportInquiryAction(INQUIRY_INPUT);
+
+    expect(res).toEqual({ ok: true, id: "inq-123" });
+    expect(sentDiscordPayloadJson()).not.toContain("javascript:");
+    expect(sentDiscordPayloadJson()).not.toContain("evil.example");
+    consoleError.mockRestore();
   });
 
   it("rejects screenshot paths outside caller store/profile prefix", async () => {

@@ -14,9 +14,14 @@ import {
 } from "lucide-react";
 import {
   confirmPayrollAction,
-  type PayrollAdjustmentInput,
   type PayrollUnresolvedIssue,
 } from "@/app/actions/payroll";
+import { runAction } from "@/lib/actions/run-action";
+import { usePayrollAdjustmentDraft } from "@/components/admin/usePayrollAdjustmentDraft";
+import {
+  formatAdjustmentSummary,
+  summarizeAdjustments,
+} from "@/lib/admin/payroll-adjustment-draft";
 import {
   formatDurationMinutes,
   formatKstDateTime,
@@ -51,6 +56,8 @@ export interface AdminPayrollMonthData {
 }
 
 interface AdminPayrollTabProps {
+  /** Profile id of the signed-in OWNER; scopes the adjustment draft. */
+  actorProfileId: string;
   data: AdminPayrollMonthData;
   onToast: (message: string) => void;
 }
@@ -69,11 +76,24 @@ function formatYearMonthKr(ym: string): string {
   return `${y}년 ${Number(m)}월`;
 }
 
-export function AdminPayrollTab({ data, onToast }: AdminPayrollTabProps) {
+export function AdminPayrollTab({
+  actorProfileId,
+  data,
+  onToast,
+}: AdminPayrollTabProps) {
   const router = useRouter();
-  const [adjustments, setAdjustments] = useState<
-    Record<string, PayrollAdjustmentInput>
-  >({});
+  // The draft is stored per owner and payroll month outside this component, so switching
+  // tabs (which unmounts the payroll tab) no longer drops entered adjustments.
+  const profileIds = useMemo(
+    () => data.rows.map((row) => row.profileId),
+    [data.rows],
+  );
+  const { adjustments, saveAdjustment, clearAdjustments } =
+    usePayrollAdjustmentDraft(actorProfileId, data.selectedMonth, profileIds);
+  const adjustmentSummary = useMemo(
+    () => summarizeAdjustments(adjustments),
+    [adjustments],
+  );
   const [editingRow, setEditingRow] = useState<AdminPayrollTargetRow | null>(
     null,
   );
@@ -108,13 +128,10 @@ export function AdminPayrollTab({ data, onToast }: AdminPayrollTabProps) {
     const parsed = Math.trunc(Number(adjAmountInput || "0"));
     if (!Number.isFinite(parsed)) return;
 
-    setAdjustments((prev) => ({
-      ...prev,
-      [editingRow.profileId]: {
-        adjustment_amount: parsed,
-        adjustment_note: adjNoteInput.trim().slice(0, 120) || null,
-      },
-    }));
+    saveAdjustment(editingRow.profileId, {
+      adjustment_amount: parsed,
+      adjustment_note: adjNoteInput.trim().slice(0, 120) || null,
+    });
     setEditingRow(null);
   }
 
@@ -123,7 +140,7 @@ export function AdminPayrollTab({ data, onToast }: AdminPayrollTabProps) {
     if (
       typeof window !== "undefined" &&
       !window.confirm(
-        `${formatYearMonthKr(data.selectedMonth)} 급여를 확정하시겠습니까? 확정 후에는 불변 스냅샷으로 저장되며 해당 월 근태·급여 수정이 잠깁니다.`,
+        `${formatYearMonthKr(data.selectedMonth)} 급여를 확정하시겠습니까?\n\n반영할 급여 ${formatAdjustmentSummary(adjustmentSummary)}\n\n확정 후에는 불변 스냅샷으로 저장되며 해당 월 근태·급여 수정이 잠깁니다.`,
       )
     ) {
       return;
@@ -133,10 +150,10 @@ export function AdminPayrollTab({ data, onToast }: AdminPayrollTabProps) {
     setUnresolvedIssues([]);
 
     startTransition(async () => {
-      const res = await confirmPayrollAction({
+      const res = await runAction(() => confirmPayrollAction({
         yearMonth: data.selectedMonth,
         adjustments,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);
@@ -151,6 +168,7 @@ export function AdminPayrollTab({ data, onToast }: AdminPayrollTabProps) {
           ? `${formatYearMonthKr(data.selectedMonth)}은 이미 확정된 정산월입니다.`
           : `${formatYearMonthKr(data.selectedMonth)} 급여 확정 및 불변 스냅샷(${res.snapshotCount}명) 생성을 완료했어요.`,
       );
+      clearAdjustments();
       router.refresh();
     });
   }
@@ -271,7 +289,19 @@ export function AdminPayrollTab({ data, onToast }: AdminPayrollTabProps) {
 
         {/* Confirm CTA */}
         {!data.isConfirmed && (
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+            <p className="text-xs tabular-nums text-ink-muted">
+              확정 시 반영할 급여{" "}
+              <span
+                className={
+                  adjustmentSummary.count > 0
+                    ? "font-bold text-ink-primary"
+                    : undefined
+                }
+              >
+                {formatAdjustmentSummary(adjustmentSummary)}
+              </span>
+            </p>
             <button
               type="button"
               disabled={!data.isConfirmable || isPending}

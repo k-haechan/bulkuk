@@ -8,6 +8,7 @@ import {
   type RecipeCategory,
   type RecipeIngredientInput,
 } from "@/app/actions/recipes";
+import { runAction } from "@/lib/actions/run-action";
 import { uploadImageToPrivateBucket } from "@/lib/storage/images";
 
 export interface EditableRecipe {
@@ -137,8 +138,8 @@ function RecipeEditorSheetInner({
         imagePath,
       };
       const res = editingRecipe
-        ? await updateRecipeAction({ id: editingRecipe.id, ...payload })
-        : await createRecipeAction(payload);
+        ? await runAction(() => updateRecipeAction({ id: editingRecipe.id, ...payload }))
+        : await runAction(() => createRecipeAction(payload));
 
       if (!res.ok) {
         setErrorMsg(res.message);

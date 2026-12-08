@@ -19,6 +19,7 @@ import {
   updateSupplyRequestAction,
   type SupplyUrgency,
 } from "@/app/actions/supplies";
+import { runAction } from "@/lib/actions/run-action";
 import { StoreHubNav } from "@/components/store/StoreHubNav";
 import { QuickSupplySheet } from "@/components/supplies/QuickSupplySheet";
 import { formatKstDateTime } from "@/lib/time/format";
@@ -88,7 +89,7 @@ export function SuppliesClient({
     if (isPending) return;
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await markSupplyPurchasedAction(item.id);
+      const res = await runAction(() => markSupplyPurchasedAction(item.id));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;
@@ -102,7 +103,7 @@ export function SuppliesClient({
     if (isPending) return;
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await reopenSupplyRequestAction(item.id);
+      const res = await runAction(() => reopenSupplyRequestAction(item.id));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;
@@ -122,7 +123,7 @@ export function SuppliesClient({
     }
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await deleteSupplyRequestAction(item.id);
+      const res = await runAction(() => deleteSupplyRequestAction(item.id));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;
@@ -137,12 +138,12 @@ export function SuppliesClient({
     if (!editingItem || isPending) return;
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await updateSupplyRequestAction({
+      const res = await runAction(() => updateSupplyRequestAction({
         id: editingItem.id,
         itemName: editName,
         quantityNote: editNote.trim() || null,
         urgency: editUrgency,
-      });
+      }));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;

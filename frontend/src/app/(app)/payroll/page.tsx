@@ -14,6 +14,7 @@ import {
   type PayTermInput,
   type QualifyingAttendanceInput,
 } from "@/lib/payroll/calc";
+import { loadStoreOperationStates } from "@/lib/operations/server-lookups";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import { getKstYearMonth } from "@/lib/time/format";
@@ -91,7 +92,7 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
   const { monthStart, monthEnd } = getMonthBounds(selectedMonth);
   const supabase = await createSupabaseServerClient();
 
-  const [snapshotRes, payProfileRes, payTermsRes, attRes, closedOpsRes] =
+  const [snapshotRes, payProfileRes, payTermsRes, attRes, operationStates] =
     await Promise.all([
       supabase
         .from("payroll_snapshots")
@@ -126,13 +127,15 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
         .gte("business_date", monthStart)
         .lte("business_date", monthEnd)
         .order("business_date", { ascending: true }),
-      supabase
-        .from("daily_operations")
-        .select("id")
-        .eq("store_id", profile.storeId)
-        .eq("status", "CLOSED")
-        .gte("business_date", monthStart)
-        .lte("business_date", monthEnd),
+      // CREW cannot read CLOSED daily_operations through RLS; without this
+      // server-only state lookup every closed day looked unqualified (0원).
+      loadStoreOperationStates({
+        sessionClient: supabase,
+        actorAuthUserId: session.authUserId,
+        storeId: profile.storeId,
+        from: monthStart,
+        to: monthEnd,
+      }),
     ]);
 
   const snapRow = snapshotRes.data;
@@ -156,7 +159,7 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
     : null;
 
   const closedOpIds = new Set(
-    ((closedOpsRes.data ?? []) as { id: string }[]).map((r) => r.id),
+    operationStates.filter((op) => op.status === "CLOSED").map((op) => op.id),
   );
   const qualifyingAttendances: QualifyingAttendanceInput[] = (
     (attRes.data ?? []) as AttendanceRow[]

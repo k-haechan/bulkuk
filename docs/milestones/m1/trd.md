@@ -294,16 +294,25 @@
 
 * **서버 전용 쓰기.** 아래 권한 표에서 서버 경유 쓰기로 표시한 테이블(`profiles`, `employee_pay_profiles`, `employee_pay_terms`, `invite_codes`, `shifts`)과 `daily_operations`, `attendance_logs`, `payroll_runs`, `payroll_snapshots`는 로그인 세션의 직접 DML 권한을 회수하고 읽기 정책만 유지한다. 서버 전용 상태 전이·관리자 쓰기 RPC(`create_staff_profile`, `review_shift`, `record_attendance`, `open_store`, `close_store`, `adjust_attendance`, `confirm_payroll` 및 관련 관리자 쓰기)는 `PUBLIC`, `anon`, `authenticated`의 `EXECUTE`를 회수하고 `service_role`에만 부여한다. Next.js는 세션에서 얻은 `auth_user_id`를 서버 전용 클라이언트로 전달한다. RPC는 해당 계정의 활성 프로필·매장·역할과 대상 매장을 잠금 안에서 재확인한다.
 
+* **서버 전용 읽기 조회([ADR-0011](../../adr/0011-m1-서버-전용-읽기-조회.md)).** RLS 세션으로는 해당 역할에 보이지 않지만 화면에 필요한 최소 값은 반환 컬럼을 고정한 `service_role` 전용 함수(`SECURITY DEFINER STABLE SET search_path = public`, `PUBLIC`·`anon`·`authenticated` `EXECUTE` 회수)로 읽는다. 호출 계약은 서버 전용 쓰기 RPC와 같고(`p_actor_auth_user_id` 전달 → 함수 안에서 `is_active = true` 프로필·역할 재확인), 읽기 전용이므로 매장 잠금은 걸지 않는다. 금액·연락처·계좌·마감 전달사항·체크리스트·담당자 식별자는 싣지 않는다.
+
+  | 함수 | 호출 가능 역할 | 반환 컬럼 | 사용 화면 (`frontend/src/lib/operations/server-lookups.ts` 경유) |
+  | :--- | :--- | :--- | :--- |
+  | `get_staff_break_defaults(p_actor_auth_user_id)` | `OWNER`, `MANAGER` (`CREW`는 `FORBIDDEN_ROLE`) | 소속 매장 직원(사장 제외)의 `profile_id`, `effective_from`, `pay_type`, `default_break_minutes` | 일일 마감 STEP 1 휴게 프리필, 오픈 없이 지난 근태 보정 프리필 |
+  | `get_store_operation_states(p_actor_auth_user_id, p_from, p_to)` | 소속 매장 재직자 전원 | 기간 안의 영업일과 현재 `OPENED` 영업일의 `id`, `business_date`, `status`, `opened_at`, `closed_at` | 홈 매장 상태·이전 영업일 미마감 경고, 내 급여 인정 근태 판정, 오픈·마감 화면 미마감 경고, 근무표 마감일 표시 |
+
+  함수 호출이 실패하면 페이지는 기존 RLS 세션 조회로 대체한다. 컬럼 계약과 역할·매장 격리는 `backend/supabase/tests/m1_server_read_lookups.sql`이 검증한다.
+
 ### 2.2 테이블별 RLS 매트릭스
 
 | 테이블 | `OWNER` | `MANAGER` | `CREW` |
 | :--- | :--- | :--- | :--- |
 | `stores` | 소속 매장 SELECT / UPDATE | 소속 매장 SELECT | 소속 매장 SELECT |
 | `profiles` | 소속 매장 SELECT (등록·비활성화는 서버 경유) | 소속 매장 SELECT (이름·역할·재직여부만, PII 0%) | 소속 매장 SELECT (이름·역할·재직여부만, PII 0%) |
-| `employee_pay_profiles`, `employee_pay_terms` | 소속 매장 SELECT (등록·급여 변경은 서버 경유) | **본인 행만 SELECT** | **본인 행만 SELECT** |
+| `employee_pay_profiles`, `employee_pay_terms` | 소속 매장 SELECT (등록·급여 변경은 서버 경유) | **본인 행만 SELECT** (다른 직원의 급여 형태·기본 휴게 분은 서버 전용 `get_staff_break_defaults` 경유, 금액 제외) | **본인 행만 SELECT** |
 | `invite_codes` | 소속 매장 SELECT (발급·재발급·만료는 서버 경유) | 접근 불가 | 코드 검증·바인딩은 `redeem_invite_code` RPC 경유 |
 | `shifts` | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 본인 행 SELECT (변경 신청은 `request_shift_change` RPC 경유) |
-| `daily_operations` | 소속 매장 SELECT | 소속 매장 SELECT | 해당 영업일 오픈 담당인 경우 직전 마감 전달사항과 해당 영업일 `OPENED` 상태 SELECT 허용 |
+| `daily_operations` | 소속 매장 SELECT | 소속 매장 SELECT | 해당 영업일 오픈 담당인 경우 직전 마감 전달사항과 해당 영업일 `OPENED` 상태 SELECT 허용 (영업일 상태·오픈/마감 시각은 서버 전용 `get_store_operation_states` 경유, 전달사항·체크리스트 제외) |
 | `attendance_logs` | 소속 매장 SELECT | 소속 매장 SELECT | 본인 행 SELECT |
 | `payroll_runs` | 소속 매장 SELECT | 접근 불가 | 접근 불가 |
 | `payroll_snapshots` | 소속 매장 SELECT | 본인 행 SELECT | 본인 행 SELECT |
@@ -362,7 +371,7 @@
 * **M1 전송 구현:**
   * Cloudflare 런타임 Secrets: `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, 선택 `DISCORD_DEVELOPER_USER_ID` (`dev`는 테스트 채널, `prod`는 실제 매장 관제실 채널 분리).
   * 요청 페이로드에 채널별 `username`(`벌컥 근태봇` / `벌컥 운영봇` / `벌컥 서포트봇`), `avatar_url`, 구조화된 `embeds[]`를 담아 Discord Webhook API로 `POST` 전송한다. 추후 M3~M4에서 Bot REST API로 교체할 때도 호출부 수정 없이 이 단일 내부 모듈만 교체한다.
-  * `INQUIRY_CREATED` 발송 시 `category === "URGENT"`이고 `DISCORD_DEVELOPER_USER_ID`가 설정되어 있으면 `content`에 `<@DISCORD_DEVELOPER_USER_ID>` 멘션을 포함한다. 스크린샷이 첨부된 경우 만료되는 Signed URL 대신 **앱 내 상세 확인 링크(`https://<app-domain>/support/<inquiry_id>`)**를 Embed에 포함한다.
+  * `INQUIRY_CREATED` 발송 시 `category === "URGENT"`이고 `DISCORD_DEVELOPER_USER_ID`가 설정되어 있으면 `content`에 `<@DISCORD_DEVELOPER_USER_ID>` 멘션을 포함한다. 스크린샷이 첨부된 경우 만료되는 Signed URL 대신 **앱 내 상세 확인 링크(`https://<app-domain>/support/<inquiry_id>`)**를 Embed에 포함한다. `<app-domain>`은 환경 변수 `NEXT_PUBLIC_APP_URL`(`lib/config/app-url.ts`에서 `http(s)` origin만 허용)로만 결정하며, 호출자가 조작할 수 있는 요청 헤더(`Host` / `X-Forwarded-Host`)로 대체하지 않는다. 값이 없거나 잘못되면 서버 로그를 남기고 상대 경로(`/support/<inquiry_id>`)만 싣되 문의 저장은 정상 완료한다.
 * **장애 격리 (Non-Blocking):**
   * 호출부에서는 반드시 Next.js `after(() => notifyDiscord(...))` (Cloudflare Workers `ctx.waitUntil` 자동 연동)로 실행해 응답 지연과 조기 종료를 모두 방지한다.
   * `AbortController` 기반 **최대 3초 타임아웃** 적용. HTTP 429 · 5xx · 네트워크 오류 시 예외를 전파하지 않고 구조화된 오류 로그만 남긴 뒤 정상 종료한다.
@@ -380,7 +389,7 @@
 | `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 담당 `CREW` | 미출근 `OWNER` GPS 검증 후 `open_store` 호출. 오전 6시 영업일 기준으로 이전 미마감·동일 영업일 마감 여부, 출근·배정 권한, 전달사항과 필수 매뉴얼 확인을 검증한다. `OPENED` 생성과 동일 매장·영업일 미연결 근태를 한 번에 연결한다 | `STORE_OPENED` (`#오픈-마감`) |
 | `adjustAttendance` | `OWNER`, `MANAGER` | `adjust_attendance`에서 정산월 잠금과 실제 출퇴근 순서를 검증하고 `ADJUSTED`, `adjusted_by`, `adjusted_at`, `adjustment_reason`을 기록한다. 마감 후 정상 근태의 휴게 분만 사후 수정할 때는 기존 GPS 기록의 상태를 유지한다. 지난 영업일의 미연결 기록은 해당 날짜에 오픈 행이 없을 때만 `WORKED` 또는 `VOID`로 종결한다. `VOID`가 아닌 실제 근무 보정 시 동일 영업일 `shifts.is_absent`는 자동 해제된다 | `ATTENDANCE_ADJUSTED` (`#출퇴근-근무표`, 근태를 보정한 경우) |
 | `markShiftAbsent` | `OWNER`, `MANAGER` | 영업일과 `payroll_runs`를 확인한다. 잠긴 월은 `409 PAYROLL_LOCKED`를 반환한다. 미출근 예정자만 `shifts.is_absent = true`와 사유를 저장한다(마감 전 지각 출근 또는 비-`VOID` 보정 시 `is_absent` 자동 해제; 급여·근무일수는 `attendance_logs` 단일 기준) | *(없음)* |
-| `closeStore` | `OWNER`, `MANAGER` | 동시 퇴근 선택 시 GPS 검증 후 `close_store` 호출. 기존 `OPENED` 영업일과 정산월 잠금을 확인한다. 동시 퇴근은 서버 시각으로 같은 트랜잭션에서 먼저 기록한다. STEP 1에서 전달받은 시급제 `break_minutes` 맵(미수정 행은 해당 영업일 유효 조건의 `default_break_minutes`, 기본 `0분`)을 동일 트랜잭션에서 일괄 저장하고, 사장을 제외한 미해결 출퇴근·근무 예정자, 시급제 휴게 분(`0 <= break_minutes <= 경과 시간`), 관리자 확인, 필수 매뉴얼·전달사항을 검사해 하나라도 실패하면 동시 퇴근을 포함한 전체 쓰기를 되돌린다. 통과 시 마감 확인 시각·서버 조립 체크리스트 스냅샷·전달사항·마감자·시각을 저장해 `CLOSED`로 종결하고 미처리 필요 물품 건수를 요약한다 | `STORE_CLOSED` (`#오픈-마감`) *(동시 퇴근 시 `CLOCK_OUT` 병행)* |
+| `closeStore` | `OWNER`, `MANAGER` | 동시 퇴근 선택 시 GPS 검증 후 `close_store` 호출. 기존 `OPENED` 영업일과 정산월 잠금을 확인한다. 동시 퇴근은 서버 시각으로 같은 트랜잭션에서 먼저 기록한다. STEP 1에서 전달받은 시급제 `break_minutes` 맵(화면은 관리자가 직접 수정한 행만 전송하며, 미수정 행은 서버가 기록된 휴게 분 또는 해당 영업일 유효 조건의 `default_break_minutes`, 기본 `0분`으로 확정)을 동일 트랜잭션에서 일괄 저장하고, 사장을 제외한 미해결 출퇴근·근무 예정자, 시급제 휴게 분(`0 <= break_minutes <= 경과 시간`), 관리자 확인, 필수 매뉴얼·전달사항을 검사해 하나라도 실패하면 동시 퇴근을 포함한 전체 쓰기를 되돌린다. 통과 시 마감 확인 시각·서버 조립 체크리스트 스냅샷·전달사항·마감자·시각을 저장해 `CLOSED`로 종결하고 미처리 필요 물품 건수를 요약한다 | `STORE_CLOSED` (`#오픈-마감`) *(동시 퇴근 시 `CLOCK_OUT` 병행)* |
 | `createShift` / `updateShift` / `deleteShift` | `OWNER`, `MANAGER` | 소속 `store_id`의 재직자 대상 `shifts` 등록·수정·삭제 (`scheduled_start_at < scheduled_end_at`, 이미 `CLOSED`된 영업일 변경 차단, 이미 출근 기록(`attendance_logs`)이 존재하는 일정 삭제 차단) | *(없음)* |
 | `requestShiftChange` | 본인 `CREW` / `MANAGER` | `request_shift_change` RPC(`SECURITY DEFINER`): 본인 소유·당일(미마감·미출근·미결근) 및 미래 영업일·`request_status !== 'PENDING'`·자기 자신 대타 금지·동일 매장 재직자(`is_active = true`, `OWNER` 제외) 대타 검증·`requested_start_at < requested_end_at` 검증 후 허용 컬럼만 제한 수정 | `SHIFT_REQUESTED` (`#출퇴근-근무표`) |
 | `reviewShift` | `OWNER`, `MANAGER` | `service_role` 전용 `review_shift` RPC: `request_status`(`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 + `APPROVED` 시 마감 여부와 **원래 담당자 미출근·미결근 상태 재검사** 후 대타(`original_profile_id` 보존 후 `profile_id` 갱신) 및 변경 시각(`scheduled_start_at`/`scheduled_end_at`) 원자 반영 | `SHIFT_REVIEWED` (`#출퇴근-근무표`) |
