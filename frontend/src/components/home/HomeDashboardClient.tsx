@@ -576,7 +576,11 @@ export function HomeDashboardClient({
           )}
         </section>
 
-        <HandoverPaperCard handover={prevHandover} />
+        {/* RLS lets a CREW read the handover memo only on an open-duty day.
+            Hiding the card avoids showing "no issues" for a memo they cannot read. */}
+        {(isManagerOrOwner || isCrewOpenShiftToday) && (
+          <HandoverPaperCard handover={prevHandover} />
+        )}
       </div>
 
       {/* Modals */}

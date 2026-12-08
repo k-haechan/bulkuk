@@ -5,6 +5,7 @@ import {
   type ShiftStaffOption,
 } from "@/components/shifts/ShiftsClient";
 import { requireActiveSession } from "@/lib/auth/session";
+import { loadStoreOperationStates } from "@/lib/operations/server-lookups";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import type { UserRole } from "@/types/auth";
@@ -86,7 +87,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
     weekShiftsRes,
     requestShiftsRes,
     myUpcomingShiftsRes,
-    closedOpsRes,
+    operationStates,
     attRes,
     payrollRunsRes,
   ] = await Promise.all([
@@ -135,12 +136,15 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
           .order("business_date", { ascending: true })
           .limit(30)
       : Promise.resolve({ data: [] as ShiftRow[] }),
-    supabase
-      .from("daily_operations")
-      .select("business_date")
-      .eq("store_id", profile.storeId)
-      .eq("status", "CLOSED")
-      .gte("business_date", minLookupDate),
+    // CREW cannot read CLOSED daily_operations through RLS, so closed days come
+    // from the server-only state lookup. A closed day is never in the future.
+    loadStoreOperationStates({
+      sessionClient: supabase,
+      actorAuthUserId: session.authUserId,
+      storeId: profile.storeId,
+      from: minLookupDate,
+      to: todayBusinessDate,
+    }),
     supabase
       .from("attendance_logs")
       .select("profile_id, business_date, no_open_resolution")
@@ -165,9 +169,9 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
   }
 
   const closedDateSet = new Set(
-    ((closedOpsRes.data ?? []) as { business_date: string }[]).map(
-      (r) => r.business_date,
-    ),
+    operationStates
+      .filter((op) => op.status === "CLOSED")
+      .map((op) => op.businessDate),
   );
   const lockedMonthSet = new Set(
     ((payrollRunsRes.data ?? []) as { year_month: string }[]).map(

@@ -6,6 +6,7 @@ import {
 import type { ActiveAttendanceSummary } from "@/components/attendance/AttendanceSheet";
 import type { HandoverMemoData } from "@/components/operations/HandoverPaperCard";
 import { requireActiveSession } from "@/lib/auth/session";
+import { loadStoreOperationStates } from "@/lib/operations/server-lookups";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import type { UserRole } from "@/types/auth";
@@ -18,12 +19,8 @@ interface StoreRow {
   allowed_radius_m: number;
 }
 
-interface OperationRow {
-  id: string;
+interface HandoverRow {
   business_date: string;
-  status: "OPENED" | "CLOSED";
-  opened_at: string;
-  closed_at: string | null;
   closing_handover_memo: string | null;
   no_handover_issue: boolean;
   closed_by: string | null;
@@ -68,8 +65,7 @@ export default async function HomePage() {
 
   const [
     storeRes,
-    openOpsRes,
-    todayOpRes,
+    operationStates,
     prevClosedOpRes,
     myUnclosedAttRes,
     todayShiftsRes,
@@ -83,26 +79,22 @@ export default async function HomePage() {
       .select("allowed_radius_m")
       .eq("id", storeId)
       .maybeSingle<StoreRow>(),
+    // CREW cannot read daily_operations through RLS (except the open-duty
+    // window), so the store status comes from a server-only lookup that only
+    // carries the status and open/close times.
+    loadStoreOperationStates({
+      sessionClient: supabase,
+      actorAuthUserId: session.authUserId,
+      storeId,
+      from: businessDate,
+      to: businessDate,
+    }),
+    // The handover memo stays on the RLS session: only OWNER / MANAGER and the
+    // open-duty CREW are allowed to read it.
     supabase
       .from("daily_operations")
       .select(
-        "id, business_date, status, opened_at, closed_at, closing_handover_memo, no_handover_issue, closed_by",
-      )
-      .eq("store_id", storeId)
-      .eq("status", "OPENED")
-      .limit(1),
-    supabase
-      .from("daily_operations")
-      .select(
-        "id, business_date, status, opened_at, closed_at, closing_handover_memo, no_handover_issue, closed_by",
-      )
-      .eq("store_id", storeId)
-      .eq("business_date", businessDate)
-      .maybeSingle<OperationRow>(),
-    supabase
-      .from("daily_operations")
-      .select(
-        "id, business_date, status, opened_at, closed_at, closing_handover_memo, no_handover_issue, closed_by",
+        "business_date, closing_handover_memo, no_handover_issue, closed_by",
       )
       .eq("store_id", storeId)
       .eq("status", "CLOSED")
@@ -154,15 +146,16 @@ export default async function HomePage() {
   ]);
 
   const allowedRadiusM = storeRes.data?.allowed_radius_m ?? 40;
-  const openOp = ((openOpsRes.data as OperationRow[] | null) ?? [])[0] ?? null;
-  const todayOp = todayOpRes.data ?? null;
+  const openOp = operationStates.find((op) => op.status === "OPENED") ?? null;
+  const todayOp =
+    operationStates.find((op) => op.businessDate === businessDate) ?? null;
 
   const prevUnclosedOp =
-    openOp && openOp.business_date !== businessDate
+    openOp && openOp.businessDate !== businessDate
       ? {
           id: openOp.id,
-          businessDate: openOp.business_date,
-          openedAt: openOp.opened_at,
+          businessDate: openOp.businessDate,
+          openedAt: openOp.openedAt,
         }
       : null;
 
@@ -172,7 +165,7 @@ export default async function HomePage() {
   }
 
   const prevClosedRow =
-    ((prevClosedOpRes.data as OperationRow[] | null) ?? [])[0] ?? null;
+    ((prevClosedOpRes.data as HandoverRow[] | null) ?? [])[0] ?? null;
   const prevHandover: HandoverMemoData | null = prevClosedRow
     ? {
         businessDate: prevClosedRow.business_date,
@@ -274,10 +267,10 @@ export default async function HomePage() {
         todayOp
           ? {
               id: todayOp.id,
-              businessDate: todayOp.business_date,
+              businessDate: todayOp.businessDate,
               status: todayOp.status,
-              openedAt: todayOp.opened_at,
-              closedAt: todayOp.closed_at,
+              openedAt: todayOp.openedAt,
+              closedAt: todayOp.closedAt,
             }
           : null
       }

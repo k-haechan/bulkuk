@@ -7,6 +7,8 @@ import {
 import type { OperationManualItem } from "@/components/operations/OperationsClient";
 import type { UserRole } from "@/types/auth";
 import { requireRole } from "@/lib/auth/session";
+import { resolveEffectiveBreakDefault } from "@/lib/operations/break-minutes";
+import { loadStaffBreakDefaults } from "@/lib/operations/server-lookups";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstYearMonth } from "@/lib/time/format";
 
@@ -44,13 +46,6 @@ interface ShiftRow {
   scheduled_end_at: string;
   is_absent: boolean;
   absent_note: string | null;
-}
-
-interface PayTermRow {
-  profile_id: string;
-  effective_from: string;
-  pay_type: "HOURLY" | "MONTHLY";
-  default_break_minutes: number;
 }
 
 interface ManualRow {
@@ -105,7 +100,7 @@ export default async function OperationsClosePage() {
     profilesRes,
     attRes,
     shiftsRes,
-    payTermsRes,
+    breakDefaults,
     manualsRes,
     suppliesRes,
     payrollRunRes,
@@ -133,12 +128,13 @@ export default async function OperationsClosePage() {
       )
       .eq("store_id", profile.storeId)
       .eq("business_date", openOp.business_date),
-    supabase
-      .from("employee_pay_terms")
-      .select("profile_id, effective_from, pay_type, default_break_minutes")
-      .eq("store_id", profile.storeId)
-      .lte("effective_from", openOp.business_date)
-      .order("effective_from", { ascending: false }),
+    // MANAGER cannot read other employees' pay terms through RLS, so the pay
+    // form and default break come from a server-only lookup (no amounts).
+    loadStaffBreakDefaults({
+      sessionClient: supabase,
+      actorAuthUserId: session.authUserId,
+      storeId: profile.storeId,
+    }),
     supabase
       .from("operation_manuals")
       .select("id, title, description, is_required, display_order")
@@ -153,22 +149,15 @@ export default async function OperationsClosePage() {
       .eq("status", "NEEDED"),
     supabase
       .from("payroll_runs")
-      .select("id")
+      .select("year_month")
       .eq("store_id", profile.storeId)
       .eq("year_month", targetMonth)
-      .maybeSingle<{ id: string }>(),
+      .maybeSingle<{ year_month: string }>(),
   ]);
 
   const profileMap = new Map<string, ProfileRow>();
   for (const row of (profilesRes.data ?? []) as ProfileRow[]) {
     profileMap.set(row.id, row);
-  }
-
-  const effectiveTermByProfile = new Map<string, PayTermRow>();
-  for (const term of (payTermsRes.data ?? []) as PayTermRow[]) {
-    if (!effectiveTermByProfile.has(term.profile_id)) {
-      effectiveTermByProfile.set(term.profile_id, term);
-    }
   }
 
   const validAttendances = ((attRes.data ?? []) as AttendanceRow[]).filter(
@@ -201,15 +190,19 @@ export default async function OperationsClosePage() {
     const staff = profileMap.get(pid);
     const att = attByProfile.get(pid) ?? null;
     const shift = shiftByProfile.get(pid) ?? null;
-    const term = effectiveTermByProfile.get(pid);
+    const term = resolveEffectiveBreakDefault(
+      breakDefaults,
+      pid,
+      openOp.business_date,
+    );
 
     return {
       key: `${pid}-${att?.id ?? shift?.id ?? "row"}`,
       profileId: pid,
       staffName: staff?.name ?? "직원",
       role: staff?.role ?? "CREW",
-      payType: term?.pay_type ?? "HOURLY",
-      defaultBreakMinutes: term?.default_break_minutes ?? 0,
+      payType: term?.payType ?? "HOURLY",
+      defaultBreakMinutes: term?.defaultBreakMinutes ?? 0,
       attendanceId: att?.id ?? null,
       clockInAt: att?.clock_in_at ?? null,
       clockOutAt: att?.clock_out_at ?? null,
