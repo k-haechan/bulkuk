@@ -420,7 +420,7 @@ export function AdminPanelClient({
                             <span
                               className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                                 displayTerm.payType === "MONTHLY"
-                                  ? "bg-[#28363e] text-status-blue"
+                                  ? "bg-[#273742] text-status-blue"
                                   : "bg-[#33362f] text-[#c0c3b7]"
                               }`}
                             >

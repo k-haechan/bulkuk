@@ -77,6 +77,14 @@ const STATUS_BADGES: Record<
   RESOLVED: { label: "해결됨", className: "bg-[#2e4033] text-status-green" },
 };
 
+// DESIGN.md "Functional Status States"의 문의 유형별 배지 색.
+const CATEGORY_BADGE_CLASSES: Record<InquiryCategory, string> = {
+  BUG: "bg-[#46332f] text-status-rose",
+  FEATURE: "bg-[#473b25] text-status-gold",
+  HOWTO: "bg-[#33362f] text-[#c0c3b7]",
+  URGENT: "bg-[#383542] text-status-violet",
+};
+
 export function SupportClient({
   storeName,
   storeId,
@@ -402,7 +410,9 @@ export function SupportClient({
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded bg-[#33362f] px-2 py-0.5 text-[10px] font-bold text-accent-amber">
+                          <span
+                            className={`rounded px-2 py-0.5 text-[10px] font-bold ${CATEGORY_BADGE_CLASSES[item.category]}`}
+                          >
                             {item.category}
                           </span>
                           <span className="text-sm font-extrabold text-ink-primary">
