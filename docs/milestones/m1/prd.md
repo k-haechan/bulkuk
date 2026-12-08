@@ -151,7 +151,7 @@
 | `SUPPLY_URGENT_REQUESTED` | `#오픈-마감` | 테라코타 (`#E9A78E`) | 긴급 필요 물품명, 수량·규격 메모, 등록자명·역할, 등록 시각(Embed 타임스탬프) *(일반 `NORMAL` 물품은 알림 미발송)* |
 | `INQUIRY_CREATED` | `#개발자-문의` | 유형별 색상 (`BUG` 테라코타 / `FEATURE` 앰버 / `HOWTO` 아이스 블루 / `URGENT` 바이올렛+개발자 멘션) | 문의 유형, 제목·내용, 작성자 이름·역할, 화면 경로, 스크린샷 첨부 여부, 앱 내 상세 링크(`/support/<id>`, 항상 포함) |
 
-> 색상은 [`DESIGN.md`](../../../DESIGN.md) 상태 팔레트와 같은 값을 쓴다(`lib/discord/notify.ts`의 `DISCORD_COLORS`). 처음 명세에 있던 허용 반경, 총 근무 시간, 전일 전달사항 확인 시각, 근무 인원·보정 건수, 기기/OS·앱 버전 항목은 현재 페이로드에 없으며, 추가 여부는 [#39](https://github.com/k-haechan/bulkuk/issues/39)에서 다룬다.
+> 색상은 [`DESIGN.md`](../../../DESIGN.md) 상태 팔레트와 같은 값을 쓴다(`lib/discord/notify.ts`의 `DISCORD_COLORS`).
 
 #### 보안 및 인수 기준 (Acceptance Criteria)
 * **PII 및 급여 정보 제외:** 시급, 월급여액, 계좌번호, 연락처, JWT 토큰 등 민감정보(PII)는 디스코드 어떤 채널에도 포함하지 않는다.
@@ -230,7 +230,6 @@
 * **조회 · 등록 (`OWNER` / `MANAGER` / `CREW`):** 소속 매장 재직 직원 전원 열람(중복 등록 방지) 및 등록 가능.
 * **구매 완료 처리 (`OWNER` / `MANAGER`):** 장보기·주문이 끝난 항목을 원터치로 `구매 완료(PURCHASED)` 처리(또는 `필요함`으로 되돌리기).
 * **수정 · 삭제:** `OWNER`는 전체 항목, `MANAGER`는 미완료(`NEEDED`) 항목이면 타인 등록 건도 **수정**할 수 있고 **삭제**는 본인 등록 미완료 건만 가능하다. `CREW`는 본인 등록 미완료 건만 수정·삭제할 수 있다(`PURCHASED` 완료 이력 삭제는 `OWNER` 전용).
-  * 매니저의 타인 건 수정은 현재 구현·RLS 기준의 서술이다. 처음 명세는 본인 등록 건만 허용했으며, 어느 쪽으로 확정할지는 [#33](https://github.com/k-haechan/bulkuk/issues/33) M-3 · [#39](https://github.com/k-haechan/bulkuk/issues/39)에서 정한다.
 
 #### 사용자 시나리오
 1. **빠른 등록 (홈 퀵카드 또는 `/store/supplies`):**
