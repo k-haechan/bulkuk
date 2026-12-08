@@ -69,7 +69,9 @@ bash backend/supabase/tests/run_db_tests.sh
   - `dev` 테스트 환경 초기화가 필요할 때만 `seed.sql`을 `dev` DB에 수동 실행합니다(테스트 매장·3개 역할 프로필·초기화 시 무작위 발급되는 6자리 초대 코드·샘플 레시피/매뉴얼/필요 물품). 발급된 무작위 초대 코드는 `dev` Supabase SQL Editor에서 `invite_codes` 테이블을 직접 조회해 확인합니다.
 - **`prod` (Day-0 `OWNER` 선물 부트스트랩):**
   - `seed.sql`을 절대 `prod`에 실행하지 않습니다.
-  - 선물 전달 전 송리단길 매장 실좌표(`stores`) + 친구용 `OWNER` 프로필(`auth_user_id = NULL`) + 1회용 선물 초대 코드(`invite_codes.created_by = NULL`)만 별도 시딩하여, 선물 당일 친구 폰에서 카카오 로그인 후 직접 바인딩합니다([ADR-0002](../adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)).
+  - 선물 전달 전 매장 1행(`stores`, 매장명 + 임시 좌표) + 친구용 `OWNER` 프로필(`auth_user_id = NULL`) + 1회용 선물 초대 코드(`invite_codes.created_by = NULL`)만 별도 시딩하여, 선물 당일 친구 폰에서 카카오 로그인 후 직접 바인딩합니다([ADR-0002](../adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)).
+  - `stores.latitude`·`longitude`는 `NOT NULL`이라 부트스트랩 때 임시 값을 넣고, 실제 좌표는 인계 당일 매장에서 관리자 화면(`/admin?tab=settings`)으로 측정해 저장합니다. `seed.sql`의 좌표는 `prod`에 쓰지 않습니다.
+  - SQL 템플릿, 선물 코드 재발급, `prod` 현황 확인과 테스트 기록 초기화 절차는 [`handover-data.md`](handover-data.md)를 따릅니다.
 
 ---
 
@@ -126,7 +128,7 @@ Supabase 무료 플랜은 7일간 활동이 없으면 프로젝트가 자동 일
 ## 6. 소유권 무중단 이관 체크리스트 & 트러블슈팅
 
 ### 6.1 선물 전달 시점 조직 소유권 이관 (`prod` 전용)
-상위 정책은 [`docs/context.md` 8절](../context.md#8-소유권-무중단-이관-runbook)을 따릅니다.
+상위 정책은 [`docs/context.md` 8절](../context.md#8-소유권-무중단-이관-runbook)을 따릅니다. 이관 전에 `prod` 데이터를 실제 매장 값으로 채우는 절차는 [`handover-data.md`](handover-data.md)에 있습니다.
 1. 친구(사장님) Supabase 계정을 생성하고 무료 조직 프로젝트 슬롯 여유를 확인합니다.
 2. **‘벌컥(Bulkuk)’ 전용 조직** → Team Settings에서 친구를 초대합니다.
 3. 친구 역할을 **`Owner`**로 승격합니다.
