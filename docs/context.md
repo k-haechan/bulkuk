@@ -129,7 +129,7 @@ bulkuk/
 │   │   │   └── (admin, payroll, time, storage, network, navigation, cron, format ...)  # 도메인별 순수 로직·유틸
 │   │   ├── types/                   # 공용 타입
 │   │   └── proxy.ts                 # 세션 갱신·역할별 페이지 접근 제어 (`/api/*` 제외)
-│   ├── public/                      # PWA 정적 자산 (Next.js 규약 경로)
+│   ├── public/                      # PWA 정적 자산 (Next.js 규약 경로). 하위 폴더를 추가하면 `proxy.ts` 매처 제외 목록에도 추가
 │   │   ├── brand/                   # 벌컥(Bulkuk) 원본 및 다크 모드용 SVG 로고 자산
 │   │   ├── images/                  # 송리단길 매장 외관·생맥주 푸어·메뉴판 맥주잔 WebP 실사 자산
 │   │   ├── manifest.json            # PWA 매니페스트

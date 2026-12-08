@@ -323,7 +323,7 @@
 | `support_inquiries` | 소속 매장 SELECT / INSERT / UPDATE(상태·답변 메모) | 본인 행 SELECT / INSERT | 본인 행 SELECT / INSERT |
 | `recipes` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
 | `operation_manuals` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
-| `supply_requests` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(구매 완료·재오픈·본인 미완료 수정) / 본인 미완료(`NEEDED`) 건 DELETE | 소속 매장 SELECT / INSERT / 본인 미완료(`NEEDED`) 건 UPDATE(`WITH CHECK (status = 'NEEDED' AND purchased_by IS NULL AND purchased_at IS NULL)`) · DELETE |
+| `supply_requests` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(구매 완료·재오픈·수정 — RLS는 행 상태·등록자를 구분하지 않으며, 완료(`PURCHASED`) 건의 내용 수정 차단은 `updateSupplyRequest` Server Action이 강제) / 본인 미완료(`NEEDED`) 건 DELETE | 소속 매장 SELECT / INSERT / 본인 미완료(`NEEDED`) 건 UPDATE(`WITH CHECK (status = 'NEEDED' AND purchased_by IS NULL AND purchased_at IS NULL)`) · DELETE |
 
 * **개발자(`DEVELOPER`) 문의 상태 갱신:** M1에서는 개발자가 Supabase `Developer` 권한(대시보드/SQL 또는 추후 운영 도구)으로 `support_inquiries`의 `status`·`resolution_note`·`resolved_at`을 갱신하며, `OWNER`도 앱 내에서 상태·메모를 갱신할 수 있다.
 
@@ -349,6 +349,8 @@
   1. 인증 사용자 재직 `profiles` 및 소속 `stores` 조회.
   2. `lib/gps/verify.ts` Haversine 공식으로 매장 기준 좌표와의 거리(`distance_m`) 산출.
   3. `distance_m > stores.allowed_radius_m`이면 `403` + `{ "ok": false, "code": "OUT_OF_RADIUS", "distance_m": 78.4, "allowed_radius_m": 40 }` 반환.
+     * 본문이 JSON 객체가 아니면(`null`·배열·문자열·파싱 실패 포함) `400 INVALID_PAYLOAD`, `action`·좌표가 잘못되면 `400 INVALID_ACTION` / `INVALID_COORDINATES`를 JSON으로 반환한다.
+     * `accuracy`는 요청 계약에 포함되지만 서버 판정에는 쓰지 않는다. 정확도 불량 시 재측정 유도는 클라이언트(`M1-B01`) 책임이며, 서버는 거리만으로 통과·거절을 결정한다.
   4. GPS를 통과하면 서버 전용 `record_attendance` RPC를 호출한다. RPC는 매장 잠금을 획득하고 시각·권한·영업일 상태를 검증한다.
      * **`CLOCK_IN`**은 오전 6시 기준 `business_date`를 사용한다. 이전 영업일이 열려 있으면 `409 PREV_OPERATION_UNCLOSED`, 해당 영업일이 마감됐으면 `409 OPERATION_CLOSED`를 반환한다. 같은 영업일에 출근 기록이 있거나 기존 미퇴근 행이 있으면 `409 ALREADY_CLOCKED_IN`을 반환한다. 같은 영업일이 `OPENED`이면 연결하고 오픈 전이면 `operation_id = NULL`로 저장한다.
      * **`CLOCK_OUT`**은 같은 매장·직원의 미퇴근 행을 찾는다. 없으면 `409 NOT_CLOCKED_IN`을 반환한다. 기존 영업일과 `operation_id`는 유지하고 서버 시각·좌표·거리만 갱신한다.
@@ -376,6 +378,7 @@
   * Cloudflare 런타임 Secrets: `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, 선택 `DISCORD_DEVELOPER_USER_ID` (`dev`는 테스트 채널, `prod`는 실제 매장 관제실 채널 분리).
   * 요청 페이로드에 채널별 `username`(`벌컥 근태봇` / `벌컥 운영봇` / `벌컥 서포트봇`)과 구조화된 `embeds[]`를 담아(아바타는 페이로드로 보내지 않고 Discord 채널 Webhook 설정값을 따른다) Discord Webhook API로 `POST` 전송한다. 추후 M3~M4에서 Bot REST API로 교체할 때도 호출부 수정 없이 이 단일 내부 모듈만 교체한다.
   * `INQUIRY_CREATED` 발송 시 `category === "URGENT"`이고 `DISCORD_DEVELOPER_USER_ID`가 설정되어 있으면 `content`에 `<@DISCORD_DEVELOPER_USER_ID>` 멘션을 포함한다. Embed에는 스크린샷 첨부 여부와 관계없이 **앱 내 상세 확인 링크(`https://<app-domain>/support/<inquiry_id>`)**를 항상 포함하며, 스크린샷은 만료되는 Signed URL을 싣지 않고 이 링크로 확인한다. `<app-domain>`은 환경 변수 `NEXT_PUBLIC_APP_URL`(`lib/config/app-url.ts`에서 `http(s)` origin만 허용)로만 결정하며, 호출자가 조작할 수 있는 요청 헤더(`Host` / `X-Forwarded-Host`)로 대체하지 않는다. 값이 없거나 잘못되면 서버 로그를 남기고 상대 경로(`/support/<inquiry_id>`)만 싣되 문의 저장은 정상 완료한다.
+  * 모든 발송에 `allowed_mentions: { "parse": [] }`를 넣어 `@everyone`·`@here`·역할·사용자 멘션 파싱을 끈다(직원 입력 텍스트가 누군가를 호출하지 못하게 함). `URGENT` 문의의 개발자 멘션만 `allowed_mentions.users = [DISCORD_DEVELOPER_USER_ID]`로 허용한다. `DISCORD_DEVELOPER_USER_ID`가 숫자 ID(snowflake) 형식이 아니면 멘션 없이 알림만 발송한다(잘못된 ID를 `users`에 넣으면 Discord가 메시지 전체를 거부함).
 * **장애 격리 (Non-Blocking):**
   * 호출부에서는 반드시 Next.js `after(() => notifyDiscord(...))` (Cloudflare Workers `ctx.waitUntil` 자동 연동)로 실행해 응답 지연과 조기 종료를 모두 방지한다.
   * `AbortController` 기반 **최대 3초 타임아웃** 적용. HTTP 429 · 5xx · 네트워크 오류 시 예외를 전파하지 않고 구조화된 오류 로그만 남긴 뒤 정상 종료한다.
@@ -403,7 +406,7 @@
 | `createRecipe` / `updateRecipe` / `deleteRecipe` | **`OWNER` 단독** | `recipes` INSERT/UPDATE/DELETE(`image_path` 소속 `store_id` 접두사 검증, `ingredients` 정형 JSON 검증, DB 커밋 후 `old !== new`일 때 이전 `recipe-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
 | `createManual` / `updateManual` / `deleteManual` | **`OWNER` 단독** | `operation_manuals` INSERT/UPDATE/DELETE(`phase`·`is_required`·`display_order` 반영, `image_path` 소속 `store_id` 접두사 검증, DB 커밋 후 `old !== new`일 때 이전 `manual-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
 | `createSupplyRequest` | `OWNER`, `MANAGER`, `CREW` | `supply_requests` INSERT(`status = 'NEEDED'`, `requested_by = current_profile_id()`, `urgency`) | **`urgency === 'URGENT'` 시에만** `SUPPLY_URGENT_REQUESTED` (`#오픈-마감`) |
-| `markSupplyPurchased` / `reopenSupplyRequest` / `updateSupplyRequest` / `deleteSupplyRequest` | 구매 완료·재오픈: `OWNER`, `MANAGER` / 수정·삭제: `OWNER` 전체, `MANAGER`·`CREW` 본인 `NEEDED` 건 | `markSupplyPurchased`: `status = 'PURCHASED'`, `purchased_by`, `purchased_at = now()` 기록 / `reopenSupplyRequest`: `status = 'NEEDED'`, `purchased_by = NULL`, `purchased_at = NULL` 복원 / `updateSupplyRequest`·`deleteSupplyRequest`: 소유권·`NEEDED` 상태 검증 후 처리 | *(피로도 방지 — 디스코드 미발송)* |
+| `markSupplyPurchased` / `reopenSupplyRequest` / `updateSupplyRequest` / `deleteSupplyRequest` | 구매 완료·재오픈: `OWNER`, `MANAGER` / 수정: `OWNER` 전체, `MANAGER` 미완료(`NEEDED`) 건 전체(타인 등록 건 포함), `CREW` 본인 `NEEDED` 건 / 삭제: `OWNER` 전체, `MANAGER`·`CREW` 본인 `NEEDED` 건 | `markSupplyPurchased`: `status = 'PURCHASED'`, `purchased_by`, `purchased_at = now()` 기록 / `reopenSupplyRequest`: `status = 'NEEDED'`, `purchased_by = NULL`, `purchased_at = NULL` 복원 / `updateSupplyRequest`: `OWNER`가 아니면 `status = 'NEEDED'` 조건을 걸어 완료 건 수정을 차단(등록자 범위는 RLS가 판정) / `deleteSupplyRequest`: RLS(등록자·`NEEDED`)가 판정 / 네 액션 모두 `.select("id")`로 반영된 행을 확인해 **0행이면 실패 응답**(PostgREST는 조건·RLS에 걸려 0행이 처리돼도 오류를 내지 않음) | *(피로도 방지 — 디스코드 미발송)* |
 
 ### 3.4 `POST /api/cron/daily-sync` (정기 배치 · Keep-Alive Route Handler)
 * **인증:** 요청 헤더 `X-Cron-Secret`과 Cloudflare 런타임 시크릿 `CRON_SECRET`을 상수 시간 비교(timing-safe compare) 검증 (`401` 차단).
