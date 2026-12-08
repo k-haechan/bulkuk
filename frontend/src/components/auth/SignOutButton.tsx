@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { AlertTriangle, LogOut } from "lucide-react";
 import { signOutAction } from "@/app/actions/auth";
+import { runAction } from "@/lib/actions/run-action";
 
 export function SignOutButton() {
   const router = useRouter();
@@ -15,7 +16,7 @@ export function SignOutButton() {
     setErrorMessage(null);
 
     startTransition(async () => {
-      const res = await signOutAction();
+      const res = await runAction(() => signOutAction());
       if (!res.ok) {
         setErrorMessage(res.message);
         return;

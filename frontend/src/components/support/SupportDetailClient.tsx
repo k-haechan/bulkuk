@@ -16,6 +16,7 @@ import {
   type InquiryStatus,
   type SanitizedDeviceContext,
 } from "@/app/actions/support";
+import { runAction } from "@/lib/actions/run-action";
 import { ImageLightbox } from "@/components/store/ImageLightbox";
 import { formatKstDateTime } from "@/lib/time/format";
 
@@ -68,11 +69,11 @@ export function SupportDetailClient({
     if (isPending) return;
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await updateInquiryStatusAction({
+      const res = await runAction(() => updateInquiryStatusAction({
         id: inquiry.id,
         status,
         resolutionNote,
-      });
+      }));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;

@@ -24,6 +24,7 @@ import {
   reviewShiftAction,
   updateShiftAction,
 } from "@/app/actions/shifts";
+import { runAction } from "@/lib/actions/run-action";
 import {
   buildKstTimestamp,
   extractKstTimeParts,
@@ -262,20 +263,20 @@ export function ShiftsClient({
     startTransition(async () => {
       const res =
         editorMode === "edit" && editingShift
-          ? await updateShiftAction({
+          ? await runAction(() => updateShiftAction({
               shiftId: editingShift.id,
               profileId: formProfileId,
               scheduledStartAt: startIso,
               scheduledEndAt: endIso,
               isOpenShift: formIsOpenShift,
-            })
-          : await createShiftAction({
+            }))
+          : await runAction(() => createShiftAction({
               profileId: formProfileId,
               businessDate: formDate,
               scheduledStartAt: startIso,
               scheduledEndAt: endIso,
               isOpenShift: formIsOpenShift,
-            });
+            }));
 
       if (!res.ok) {
         setModalError(res.message);
@@ -302,7 +303,7 @@ export function ShiftsClient({
     }
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await deleteShiftAction(shift.id);
+      const res = await runAction(() => deleteShiftAction(shift.id));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;
@@ -356,14 +357,14 @@ export function ShiftsClient({
       substituteCandidates.find((s) => s.id === reqSubId)?.name ?? null;
 
     startTransition(async () => {
-      const res = await requestShiftChangeAction({
+      const res = await runAction(() => requestShiftChangeAction({
         shiftId: targetShift.id,
         requestedSubstituteId: reqSubId || null,
         requestedSubstituteName: subName,
         requestedStartAt: reqStartIso,
         requestedEndAt: reqEndIso,
         requestNote: reqNote.trim() || null,
-      });
+      }));
 
       if (!res.ok) {
         setReqError(res.message);
@@ -383,13 +384,13 @@ export function ShiftsClient({
     if (isPending) return;
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await reviewShiftAction({
+      const res = await runAction(() => reviewShiftAction({
         shiftId: shift.id,
         decision,
         businessDate: shift.businessDate,
         targetName: shift.staffName,
         substituteName: shift.requestedSubstituteName,
-      });
+      }));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;

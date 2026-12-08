@@ -19,6 +19,7 @@ import {
   createStaffProfileAction,
   reissueInviteCodeAction,
 } from "@/app/actions/staff";
+import { runAction } from "@/lib/actions/run-action";
 import {
   AdminPayrollTab,
   type AdminPayrollMonthData,
@@ -200,7 +201,7 @@ export function AdminPanelClient({
     setReissuingId(member.id);
 
     startReissueTransition(async () => {
-      const res = await reissueInviteCodeAction(member.id, 72);
+      const res = await runAction(() => reissueInviteCodeAction(member.id, 72));
       setReissuingId(null);
       if (!res.ok) {
         showToast(res.message);
@@ -217,7 +218,7 @@ export function AdminPanelClient({
     setFormError(null);
 
     startCreateTransition(async () => {
-      const res = await createStaffProfileAction({
+      const res = await runAction(() => createStaffProfileAction({
         name,
         role,
         payType,
@@ -230,7 +231,7 @@ export function AdminPanelClient({
         phone: phone.trim() || null,
         bankAccount: bankAccount.trim() || null,
         inviteExpiresHours: 72,
-      });
+      }));
 
       if (!res.ok) {
         setFormError(res.message);

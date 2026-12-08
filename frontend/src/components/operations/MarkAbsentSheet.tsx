@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { AlertTriangle, UserX, X } from "lucide-react";
 import { markShiftAbsentAction } from "@/app/actions/operations";
+import { runAction } from "@/lib/actions/run-action";
 import { formatBusinessDateKr } from "@/lib/time/format";
 
 export interface MarkAbsentTarget {
@@ -54,10 +55,10 @@ export function MarkAbsentSheet({
     setErrorMsg(null);
 
     startTransition(async () => {
-      const res = await markShiftAbsentAction({
+      const res = await runAction(() => markShiftAbsentAction({
         shiftId: target.shiftId,
         absentNote: trimmed,
-      });
+      }));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;

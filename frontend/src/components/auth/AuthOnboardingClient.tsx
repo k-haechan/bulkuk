@@ -10,6 +10,7 @@ import {
   redeemInviteCode,
   signOutAction,
 } from "@/app/actions/auth";
+import { runAction, type ActionTransportFailure } from "@/lib/actions/run-action";
 import {
   AUTH_NEXT_COOKIE_NAME,
   ROLE_LABELS,
@@ -53,7 +54,7 @@ export function AuthOnboardingClient({
 
   const [codeInput, setCodeInput] = useState("");
   const [inviteError, setInviteError] = useState<{
-    code: InviteErrorCode;
+    code: InviteErrorCode | ActionTransportFailure["code"];
     message: string;
   } | null>(null);
   const [preview, setPreview] = useState<InvitePreview | null>(null);
@@ -114,7 +115,7 @@ export function AuthOnboardingClient({
 
     setInviteError(null);
     startLookup(async () => {
-      const res = await previewInviteCode(normalized);
+      const res = await runAction(() => previewInviteCode(normalized));
       if (!res.ok) {
         setPreview(null);
         setInviteError({ code: res.code, message: res.message });
@@ -129,7 +130,7 @@ export function AuthOnboardingClient({
     setInviteError(null);
 
     startRedeem(async () => {
-      const res = await redeemInviteCode(preview.code);
+      const res = await runAction(() => redeemInviteCode(preview.code));
       if (!res.ok) {
         setInviteError({ code: res.code, message: res.message });
         if (
@@ -151,7 +152,7 @@ export function AuthOnboardingClient({
     if (isSigningOut) return;
     setOauthError(null);
     startSignOut(async () => {
-      const res = await signOutAction();
+      const res = await runAction(() => signOutAction());
       if (!res.ok) {
         setOauthError(res.message);
         return;

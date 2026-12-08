@@ -20,6 +20,7 @@ import {
   updateManualAction,
   type ManualPhase,
 } from "@/app/actions/manuals";
+import { runAction } from "@/lib/actions/run-action";
 import { ImageLightbox } from "@/components/store/ImageLightbox";
 import { StoreHubNav } from "@/components/store/StoreHubNav";
 import { uploadImageToPrivateBucket } from "@/lib/storage/images";
@@ -136,8 +137,8 @@ export function ManualsClient({
         imagePath: formImagePath,
       };
       const res = editing
-        ? await updateManualAction({ id: editing.id, ...payload })
-        : await createManualAction(payload);
+        ? await runAction(() => updateManualAction({ id: editing.id, ...payload }))
+        : await runAction(() => createManualAction(payload));
 
       if (!res.ok) {
         setModalError(res.message);
@@ -164,7 +165,7 @@ export function ManualsClient({
     }
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await deleteManualAction(m.id);
+      const res = await runAction(() => deleteManualAction(m.id));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;

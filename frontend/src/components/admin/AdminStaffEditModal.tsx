@@ -7,6 +7,7 @@ import {
   deactivateStaffAction,
   updateStaffPayProfileAction,
 } from "@/app/actions/staff";
+import { runAction } from "@/lib/actions/run-action";
 import {
   DEFAULT_HOURLY_WAGE,
   DEFAULT_MONTHLY_SALARY,
@@ -88,7 +89,7 @@ function AdminStaffEditModalInner({
     setErrorMsg(null);
 
     startTransition(async () => {
-      const res = await updateStaffPayProfileAction({
+      const res = await runAction(() => updateStaffPayProfileAction({
         targetProfileId: member.id,
         effectiveFrom: updatePayTerm ? effectiveFrom : null,
         payType: updatePayTerm ? payType : null,
@@ -108,7 +109,7 @@ function AdminStaffEditModalInner({
             : null,
         phone: phone.trim() || null,
         bankAccount: bankAccount.trim() || null,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);
@@ -134,10 +135,10 @@ function AdminStaffEditModalInner({
     setErrorMsg(null);
 
     startTransition(async () => {
-      const res = await deactivateStaffAction({
+      const res = await runAction(() => deactivateStaffAction({
         targetProfileId: member.id,
         employmentEndedOn: deactivateDate,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);

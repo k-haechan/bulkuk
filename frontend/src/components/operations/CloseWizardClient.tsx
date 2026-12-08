@@ -18,6 +18,7 @@ import {
   PackagePlus,
 } from "lucide-react";
 import { closeStoreAction } from "@/app/actions/operations";
+import { runAction } from "@/lib/actions/run-action";
 import {
   AdjustAttendanceSheet,
   type AdjustAttendanceTarget,
@@ -225,7 +226,7 @@ export function CloseWizardClient({
     }));
 
     startTransition(async () => {
-      const res = await closeStoreAction({
+      const res = await runAction(() => closeStoreAction({
         operationId,
         attendanceConfirmed,
         breakMinutesMap,
@@ -236,7 +237,7 @@ export function CloseWizardClient({
         selfGps: selfFix
           ? { latitude: selfFix.latitude, longitude: selfFix.longitude }
           : null,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);

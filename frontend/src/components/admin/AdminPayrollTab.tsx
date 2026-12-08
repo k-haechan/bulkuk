@@ -16,6 +16,7 @@ import {
   confirmPayrollAction,
   type PayrollUnresolvedIssue,
 } from "@/app/actions/payroll";
+import { runAction } from "@/lib/actions/run-action";
 import { usePayrollAdjustmentDraft } from "@/components/admin/usePayrollAdjustmentDraft";
 import {
   formatAdjustmentSummary,
@@ -143,10 +144,10 @@ export function AdminPayrollTab({ data, onToast }: AdminPayrollTabProps) {
     setUnresolvedIssues([]);
 
     startTransition(async () => {
-      const res = await confirmPayrollAction({
+      const res = await runAction(() => confirmPayrollAction({
         yearMonth: data.selectedMonth,
         adjustments,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);
