@@ -22,6 +22,7 @@ import {
   formatAdjustmentSummary,
   summarizeAdjustments,
 } from "@/lib/admin/payroll-adjustment-draft";
+import { isMidMonthResignationOnMonthlyPay } from "@/lib/payroll/calc";
 import {
   formatDurationMinutes,
   formatKstDateTime,
@@ -115,6 +116,35 @@ export function AdminPayrollTab({
     }, 0);
   }, [adjustments, data.isConfirmed, data.rows]);
 
+  // 월급제는 일할 계산이 없어(ADR-0008 · ADR-0010) 퇴사월에도 월급 전액이 기본급으로 잡힌다.
+  // 사장이 조정 없이 확정해 과지급 스냅샷을 만들지 않도록, 조정이 비어 있는 대상을 따로 짚는다.
+  const resignationMonthIds = useMemo(() => {
+    if (data.isConfirmed) return new Set<string>();
+    return new Set(
+      data.rows
+        .filter((row) =>
+          isMidMonthResignationOnMonthlyPay({
+            payType: row.payType,
+            employmentEndedOn: row.employmentEndedOn,
+            yearMonth: data.selectedMonth,
+          }),
+        )
+        .map((row) => row.profileId),
+    );
+  }, [data.isConfirmed, data.rows, data.selectedMonth]);
+  const unadjustedResignationRows = useMemo(
+    () =>
+      data.rows.filter(
+        (row) =>
+          resignationMonthIds.has(row.profileId) &&
+          (adjustments[row.profileId]?.adjustment_amount ?? 0) === 0,
+      ),
+    [adjustments, data.rows, resignationMonthIds],
+  );
+  const unadjustedResignationNames = unadjustedResignationRows
+    .map((row) => row.name)
+    .join(", ");
+
   function openAdjustmentModal(row: AdminPayrollTargetRow) {
     const existing = adjustments[row.profileId];
     setEditingRow(row);
@@ -137,10 +167,14 @@ export function AdminPayrollTab({
 
   function handleConfirmPayroll() {
     if (isPending || data.isConfirmed || !data.isConfirmable) return;
+    const resignationNotice =
+      unadjustedResignationRows.length > 0
+        ? `\n\n⚠ 퇴사월 월급제 ${unadjustedResignationRows.length}명(${unadjustedResignationNames})은 일할 조정 없이 월급 전액으로 확정됩니다.`
+        : "";
     if (
       typeof window !== "undefined" &&
       !window.confirm(
-        `${formatYearMonthKr(data.selectedMonth)} 급여를 확정하시겠습니까?\n\n반영할 급여 ${formatAdjustmentSummary(adjustmentSummary)}\n\n확정 후에는 불변 스냅샷으로 저장되며 해당 월 근태·급여 수정이 잠깁니다.`,
+        `${formatYearMonthKr(data.selectedMonth)} 급여를 확정하시겠습니까?\n\n반영할 급여 ${formatAdjustmentSummary(adjustmentSummary)}${resignationNotice}\n\n확정 후에는 불변 스냅샷으로 저장되며 해당 월 근태·급여 수정이 잠깁니다.`,
       )
     ) {
       return;
@@ -292,6 +326,23 @@ export function AdminPayrollTab({
           </div>
         )}
 
+        {unadjustedResignationRows.length > 0 && (
+          <div
+            role="status"
+            className="mt-4 flex items-start gap-2 rounded-[10px] border border-[#6b5732] bg-[#2c2519] p-3 text-xs leading-relaxed text-status-gold"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              <strong className="font-extrabold">
+                퇴사월 월급제 {unadjustedResignationRows.length}명(
+                {unadjustedResignationNames})
+              </strong>
+              은 일할 계산 없이 월급 전액이 잡혀 있습니다. 일할 지급이면 해당
+              직원의 [조정 (+/-)]에 차감 금액을 입력한 뒤 확정해 주세요.
+            </span>
+          </div>
+        )}
+
         {/* Confirm CTA */}
         {!data.isConfirmed && (
           <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
@@ -348,6 +399,7 @@ export function AdminPayrollTab({
                 data.isConfirmed && row.confirmedTotalPay !== null
                   ? row.confirmedTotalPay
                   : Math.max(0, row.basePay + adjAmount);
+              const isResignationMonth = resignationMonthIds.has(row.profileId);
 
               return (
                 <li
@@ -377,6 +429,13 @@ export function AdminPayrollTab({
                         {row.missingPayTerm && (
                           <span className="rounded bg-[#46332f] px-2 py-0.5 text-[10px] font-bold text-status-rose">
                             급여 조건 누락
+                          </span>
+                        )}
+                        {isResignationMonth && (
+                          <span className="rounded bg-[#473b25] px-2 py-0.5 text-[10px] font-bold text-status-gold">
+                            {adjAmount === 0
+                              ? "퇴사월 · 월급 전액"
+                              : "퇴사월 · 조정 반영"}
                           </span>
                         )}
                       </div>

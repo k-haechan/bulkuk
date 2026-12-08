@@ -117,6 +117,25 @@ export function isEligiblePayrollTarget(params: {
   return true;
 }
 
+/**
+ * 월급제는 일할 계산 없이 정산월의 월급 전액을 기본급으로 잡는다 (ADR-0008 · ADR-0010).
+ * 퇴사일(마지막 근무 영업일)이 정산월 말일보다 앞선 월급제 직원은 사장이 조정 금액으로
+ * 일할 금액을 직접 넣어야 하므로, 퇴사 처리와 급여 확정 화면이 이 조건으로 안내를 띄운다.
+ * 말일까지 근무한 경우는 한 달을 채웠으므로 해당하지 않는다.
+ */
+export function isMidMonthResignationOnMonthlyPay(params: {
+  payType: PayType | null;
+  employmentEndedOn: string | null;
+  yearMonth: string;
+}): boolean {
+  if (params.payType !== "MONTHLY" || !params.employmentEndedOn) return false;
+  const { monthStart, monthEnd } = getMonthBounds(params.yearMonth);
+  return (
+    params.employmentEndedOn >= monthStart &&
+    params.employmentEndedOn < monthEnd
+  );
+}
+
 const MICROS_PER_SECOND = BigInt(1_000_000);
 
 function toBigInt(value: number): bigint {
