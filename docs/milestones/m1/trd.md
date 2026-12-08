@@ -219,7 +219,7 @@
 | `id` | `uuid` | PK, `gen_random_uuid()` | 레시피 ID |
 | `store_id` | `uuid` | FK → `stores(id)`, NOT NULL | 소속 매장 |
 | `category` | `recipe_category` | NOT NULL | `'DRINK'`(주류: 생맥주 푸어링 4종·사케) / `'FOOD'`(음식: 안주) |
-| `name` | `text` | NOT NULL | 메뉴명 (예: `생맥주 - 퍼펙트`, `생맥주 - 밀코`, `명란 구이`) |
+| `name` | `text` | NOT NULL | 메뉴명 (예: `생맥주 - 퍼펙트`, `생맥주 - 밀코`, `가라아게`) |
 | `image_path` | `text` | NULLABLE | Supabase Storage `recipe-images` 경로 (선택) |
 | `ingredients` | `jsonb` | NOT NULL, DEFAULT `'[]'::jsonb` | 정형 재료·준비물 리스트 `[{ "name": string, "amount": string }]` (빈 배열 `[]` 허용) |
 | `description` | `text` | NOT NULL | 푸어링 각도·따르는 방법 / 사케 서빙 / 안주 조리·플레이팅 설명 |
