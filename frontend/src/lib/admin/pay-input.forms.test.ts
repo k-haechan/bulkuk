@@ -186,9 +186,12 @@ function resolveNumber(expression: string | undefined): number | undefined {
  * With `min`, valid values are `min + n * step` (the C-1 shape). Without `min`
  * the grid is anchored at the input's `value` attribute, which React keeps equal
  * to the current value of a controlled input, so no step mismatch can occur.
- * Checked in Chrome against React 19.3.1 on 2026-12-09: typing 10030 into the
- * `step={1000}` adjustment field left `validity.stepMismatch === false` while
- * still focused and Enter submitted the form.
+ * This relies on react-dom syncing the attribute on every update (`updateInput`
+ * calls `setDefaultValue` with no focus guard in 19.3.1). Checked in Chrome on
+ * 2026-12-09: typing 10030 into the `step={1000}` adjustment field left
+ * `validity.stepMismatch === false` while still focused and Enter submitted
+ * the form. If a React upgrade stops syncing the attribute, the grid anchors
+ * at 0 and this rule must treat a missing `min` as `min = 0`.
  */
 function isAcceptedAsWritten(
   amount: number,
