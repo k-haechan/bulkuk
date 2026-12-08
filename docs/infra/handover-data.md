@@ -239,6 +239,7 @@ RETURNING name, role;
 ```sql
 -- [초기화 A] 전체 초기화 — 끝난 뒤 3절 부트스트랩을 다시 실행
 BEGIN;
+-- 주의: 급여 스냅샷 불변성 트리거(이슈 #33)가 prod에 적용된 뒤에는 아래 두 줄이 거부될 수 있음 → 4.5절
 DELETE FROM public.payroll_snapshots;
 DELETE FROM public.payroll_runs;
 DELETE FROM public.attendance_logs;
@@ -257,6 +258,7 @@ COMMIT;
 ```sql
 -- [초기화 B] 운영 기록만 삭제 — 매장·프로필·급여 조건·초대 코드·레시피·매뉴얼은 유지
 BEGIN;
+-- 주의: 급여 스냅샷 불변성 트리거(이슈 #33)가 prod에 적용된 뒤에는 아래 두 줄이 거부될 수 있음 → 4.5절
 DELETE FROM public.payroll_snapshots;
 DELETE FROM public.payroll_runs;
 DELETE FROM public.attendance_logs;
