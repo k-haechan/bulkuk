@@ -36,7 +36,7 @@ function recipeFormSheet(ctx, editId = "") {
     '<label class="field">카테고리<select name="category"><option value="DRINK" ' + ((r?.category || "DRINK") === "DRINK" ? "selected" : "") + '>주류 (DRINK)</option><option value="FOOD" ' + (r?.category === "FOOD" ? "selected" : "") + '>음식 (FOOD)</option></select></label>' +
     inputText("정렬 순서", "order", 'type="number" min="0" max="999" value="' + (r?.order ?? (ctx.st.recipes.length + 1)) + '"') +
     '</div>' +
-    inputText("메뉴명 (필수)", "name", 'required maxlength="60" value="' + e(r?.name || "") + '" placeholder="예: 생맥주 - 퍼펙트, 명란 버터 구이"') +
+    inputText("메뉴명 (필수)", "name", 'required maxlength="60" value="' + e(r?.name || "") + '" placeholder="예: 생맥주 - 퍼펙트, 가라아게"') +
     '<label class="field">대표 사진 (선택 · recipe-images 직통 업로드)<select name="image">' +
     '<option value="" ' + (!r?.image ? "selected" : "") + '>사진 없음 (카테고리 기본 아이콘)</option>' +
     '<option value="pour" ' + (r?.image === "pour" ? "selected" : "") + '>생맥주 푸어링 실사 (pour.webp)</option>' +
@@ -83,7 +83,7 @@ BKShell.mount({
       storeHubTabs(ctx, "recipes") +
       '<div class="search-row">' +
       tabsBar([["ALL", "전체 (" + ctx.st.recipes.length + ")"], ["DRINK", "주류"], ["FOOD", "음식"]], catFilter, "cat") +
-      '<input type="search" id="recipe-search" class="search-input" placeholder="메뉴명 · 재료 검색 (예: 밀코, 사케, 명란)" value="' + e(searchQuery) + '">' +
+      '<input type="search" id="recipe-search" class="search-input" placeholder="메뉴명 · 재료 검색 (예: 밀코, 사케, 가라아게)" value="' + e(searchQuery) + '">' +
       '</div>' +
       cards;
   },
