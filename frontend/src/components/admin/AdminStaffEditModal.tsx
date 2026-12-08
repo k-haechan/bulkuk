@@ -176,7 +176,7 @@ function AdminStaffEditModalInner({
       aria-labelledby="staff-edit-modal-title"
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#070907bb] backdrop-blur-[2px] sm:items-center sm:p-4"
     >
-      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
+      <div className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
         <div className="flex items-center justify-between border-b border-border-line px-5 py-4">
           <h2
             id="staff-edit-modal-title"

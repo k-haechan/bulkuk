@@ -503,7 +503,7 @@ export function AdminPayrollTab({
           aria-labelledby="payroll-adjust-title"
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
         >
-          <div className="w-full max-w-[440px] rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+          <div className="max-h-[88dvh] w-full max-w-[440px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
             <div className="flex items-center justify-between gap-2">
               <h3
                 id="payroll-adjust-title"

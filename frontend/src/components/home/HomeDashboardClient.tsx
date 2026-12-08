@@ -612,7 +612,7 @@ export function HomeDashboardClient({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-[76px] left-1/2 z-50 w-max max-w-[92vw] -translate-x-1/2 rounded-[10px] bg-[#f1e8d1] px-4 py-2.5 text-sm font-bold text-[#28251e] shadow-xl md:bottom-6"
+          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[92vw] -translate-x-1/2 rounded-[10px] bg-[#f1e8d1] px-4 py-2.5 text-sm font-bold text-[#28251e] shadow-xl md:bottom-6"
         >
           {toast}
         </div>

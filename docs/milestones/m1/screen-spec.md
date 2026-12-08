@@ -68,7 +68,7 @@
 
 ### 2.2 모바일 PWA & 인터랙션 공통 규칙
 - **영업일 표시.** 신규 출근·오픈은 한국시간 오전 6시 기준 영업일을 사용한다. 퇴근과 마감 화면에는 현재 날짜와 달라도 연결된 기록의 영업일을 표시한다.
-- **Safe Area & 5탭 fit:** 모바일 하단 탭 바는 `padding-bottom: max(6px, env(safe-area-inset-bottom))`, 최대 5탭(`MANAGER`/`OWNER`)이 `390px` 폭에서 텍스트 줄바꿈 없이 균등 분배(`flex: 1; min-width: 0;`)되도록 배치하고, 메인 콘텐츠 하단은 `88px` 여백을 확보한다.
+- **Safe Area & 5탭 fit:** 모바일 하단 탭 바는 `padding-bottom: max(6px, env(safe-area-inset-bottom))`, 최대 5탭(`MANAGER`/`OWNER`)이 `390px` 폭에서 텍스트 줄바꿈 없이 균등 분배(`flex: 1; min-width: 0;`)되도록 배치하고, 메인 콘텐츠 하단은 `88px` 여백을 확보한다. 하단 플로팅 토스트는 모바일에서 `bottom: calc(76px + env(safe-area-inset-bottom))`으로 탭 바 위에 띄운다(홈 인디케이터가 있는 iOS PWA에서 탭 바를 덮지 않도록).
 - **중복 제출 방지 (Double-Submit Guard):** 모든 쓰기 버튼(`출근 체크`, `매장 오픈`, `일일 마감`, `급여 확정`, `문의 접수`, `필요 물품 등록` 등)은 요청 진행 중 `disabled` + 로딩 텍스트로 전환.
 - **오프라인 / 네트워크 단절:** `navigator.onLine === false`이면 앱 셸 헤더에 상단 경고 배너를 노출하고(`online` 이벤트로 자동 해제), 오프라인 출퇴근 체크·오픈/마감 저장을 차단한다 (서버 시각·GPS 검증 필수).
 - **저장 요청 실패 시 입력 보존:** 모든 Server Action 호출은 클라이언트 공용 래퍼(`lib/actions/run-action.ts`의 `runAction`)를 경유한다. 오프라인이면 요청을 보내지 않고, 요청 도중 연결이 끊기거나 서버가 예외로 응답하면 라우트 오류 화면(`error.tsx`)으로 전환하지 않고 해당 화면의 인라인 오류·토스트로 안내한다. 마감 위저드·폼의 입력값과 진행 단계는 그대로 유지되어 재시도할 수 있어야 한다.
