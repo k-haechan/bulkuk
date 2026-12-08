@@ -104,8 +104,8 @@
 | 항목 | 이 문서 기준 | 현재 값 | 위치 |
 | :--- | :--- | :--- | :--- |
 | 급여 `확정 완료` 배지 | Violet (`#bab0df` on `#383542`) | Sage Green (`text-status-green` on `#2e4033`) | 앱 `PayrollClient.tsx`, `AdminPayrollTab.tsx` (목업은 Violet) |
-| 고정 월급제(`MONTHLY`)·문의 `IN_PROGRESS` 배지 | Ice Blue (`#b7d2e0` on `#273742`) | `#93c5fd` on `#203044` (`--color-status-blue` 미사용) | 앱 급여·문의 화면 |
-| Gold 배지 배경 | `#473b25` | 대부분 `#423522` (홈 화면만 `#473b25`) | 앱 전반 |
+| 고정 월급제(`MONTHLY`) 배지 | Ice Blue (`#b7d2e0` on `#273742`) | `#93c5fd` on `#203044` (`--color-status-blue` 미사용). 문의 `확인 중` 배지도 같은 색을 쓴다 | 앱 급여·문의 화면 |
+| Gold 배지 배경 | `#473b25` | `#423522`(13곳)와 `#473b25`(8곳)가 섞여 있음 | 앱 전반 |
 | `시급제 · HOURLY` 배지 글자색 | `#c0c3b7` | `#d2d5c9` | 앱 `PayrollClient.tsx`, `AdminPayrollTab.tsx` |
 | 상태 글자색 (green / rose / violet) | `#a0c9a5` / `#e9a78e` / `#bab0df` | `#a8d7ad` / `#efac96` / `#cbc2eb` | 목업 `design/shared/base.css` |
 | Ice Blue 배경 | `#273742` | `#28363e` | 목업 `design/shared/base.css` |

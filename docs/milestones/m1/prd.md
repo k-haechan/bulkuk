@@ -230,6 +230,7 @@
 * **조회 · 등록 (`OWNER` / `MANAGER` / `CREW`):** 소속 매장 재직 직원 전원 열람(중복 등록 방지) 및 등록 가능.
 * **구매 완료 처리 (`OWNER` / `MANAGER`):** 장보기·주문이 끝난 항목을 원터치로 `구매 완료(PURCHASED)` 처리(또는 `필요함`으로 되돌리기).
 * **수정 · 삭제:** `OWNER`는 전체 항목, `MANAGER`는 미완료(`NEEDED`) 항목이면 타인 등록 건도 **수정**할 수 있고 **삭제**는 본인 등록 미완료 건만 가능하다. `CREW`는 본인 등록 미완료 건만 수정·삭제할 수 있다(`PURCHASED` 완료 이력 삭제는 `OWNER` 전용).
+  * 매니저의 타인 건 수정은 현재 구현·RLS 기준의 서술이다. 처음 명세는 본인 등록 건만 허용했으며, 어느 쪽으로 확정할지는 [#33](https://github.com/k-haechan/bulkuk/issues/33) M-3 · [#39](https://github.com/k-haechan/bulkuk/issues/39)에서 정한다.
 
 #### 사용자 시나리오
 1. **빠른 등록 (홈 퀵카드 또는 `/store/supplies`):**
