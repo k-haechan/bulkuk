@@ -221,19 +221,24 @@ export function AdminPayrollTab({
               </span>
             ) : (
               <span className="rounded-md bg-[#423522] px-2.5 py-1 text-xs font-bold text-status-gold">
-                미확정 · 예상 집계
+                확정 전 집계
               </span>
             )}
           </div>
 
           <div className="text-right">
             <p className="text-[11px] font-semibold text-ink-muted">
-              {data.isConfirmed ? "총 확정 정산액" : "총 예상 정산액"} (
+              {data.isConfirmed ? "총 확정 정산액" : "확정 전 합계"} (
               {data.rows.length}명)
             </p>
             <p className="text-xl font-extrabold tabular-nums text-accent-amber">
               {formatWon(totalPayout)}
             </p>
+            {!data.isConfirmed && (
+              <p className="mt-0.5 text-[11px] text-ink-muted">
+                시급제는 마감된 근무까지, 월급제는 월급 전액 기준
+              </p>
+            )}
           </div>
         </div>
 
