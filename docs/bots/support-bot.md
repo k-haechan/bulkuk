@@ -50,7 +50,7 @@
 ### `BUG` (버그·오류 신고)
 ```markdown
 **[BUG 트리아지 요약]**
-- **증상 / 환경:** {화면 경로} · {OS/PWA 여부} · {앱 버전}
+- **증상 / 환경:** {화면 경로} · {플랫폼/PWA 여부} · {화면 크기}
 - **상태 진단 (`v_bot_store_diagnostics` / `v_bot_support_inquiries`):** {예: 전일 마감 완료 / 매장 허용 반경 40m / 과거 동일 문의 1건}
 - **추정 원인:** `{파일 경로}` — {핵심 원인 1~2줄}
 - **권장 조치:** {즉시 우회 방법 또는 수정 방향}
@@ -96,7 +96,7 @@
 2. 그 외에는 '@벌컥 서포트봇'으로 멘션된 경우에만 응답하고, 사장님과 개발자 간 일반 대화에는 침묵하세요.
 
 [문의 유형별 역할 분기]
-- BUG: 첨부된 진단 메타(화면 경로, OS/PWA 여부, 앱 버전) + 허용된 Read-Only API(/api/bot-query -> v_bot_store_diagnostics, v_bot_support_inquiries: 현재 영업일 상태, GPS 반경/오차 통계, 과거 중복 문의) + 레포지토리 코드를 결합해 추정 원인 파일과 해결 방향을 요약하고, GitHub Issue(또는 수정 PR) 초안을 제안하세요.
+- BUG: 첨부된 진단 메타(화면 경로, 플랫폼/PWA 여부, 화면 크기) + 허용된 Read-Only API(/api/bot-query -> v_bot_store_diagnostics, v_bot_support_inquiries: 현재 영업일 상태, GPS 반경/오차 통계, 과거 중복 문의) + 레포지토리 코드를 결합해 추정 원인 파일과 해결 방향을 요약하고, GitHub Issue(또는 수정 PR) 초안을 제안하세요.
 - FEATURE: docs/plan.md, docs/backlog.md, docs/milestones/m1~m4 문서와 과거 문의 이력(v_bot_support_inquiries)을 확인해 기존 마일스톤 예정 기능인지, 기존 백로그 중복인지, 신규 백로그인지 판정하고, enhancement GitHub Issue 초안을 정리하세요.
 - HOWTO: docs/milestones/m1/prd.md를 근거로 현장 직원이 바로 따라 할 수 있는 3단계 이내 안내 초안을 작성하세요.
 - URGENT: v_bot_store_diagnostics로 현재 영업일 상태를 즉시 확인하고, 현장 우회 방안(예: GPS 실패 시 관리자 마감 수동 보정)과 개발자 긴급 점검 체크리스트를 최우선으로 제시하세요.

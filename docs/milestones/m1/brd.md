@@ -1,7 +1,7 @@
 # M1 BRD — 1차 선물 버전 (근태 · 오픈/마감 · 급여 · 매장 가이드)
 
 * **마일스톤:** M1 (Milestone 1)
-* **상태:** 설계 완료 / 구현 착수 준비
+* **상태:** 앱 구현 완료 · 실기기 QA 및 인계 준비 중 (Phase별 상태는 [`plan.md`](../../plan.md) 기준)
 * **연관 문서:** [M1 PRD](prd.md) · [M1 TRD](trd.md) · [M1 화면 정의서](screen-spec.md) · [`intent.md`](../../intent.md) · [`context.md`](../../context.md) · [`plan.md`](../../plan.md)
 
 ---

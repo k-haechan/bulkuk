@@ -107,21 +107,21 @@ export function PayrollClient({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {payType === "MONTHLY" ? (
-              <span className="rounded-md bg-[#203044] px-2.5 py-1 text-xs font-bold text-[#93c5fd]">
+              <span className="rounded-md bg-[#273742] px-2.5 py-1 text-xs font-bold text-status-blue">
                 고정 월급제 · MONTHLY
               </span>
             ) : (
-              <span className="rounded-md bg-[#33362f] px-2.5 py-1 text-xs font-bold text-[#d2d5c9]">
+              <span className="rounded-md bg-[#33362f] px-2.5 py-1 text-xs font-bold text-[#c0c3b7]">
                 시급제 · HOURLY
               </span>
             )}
             {isConfirmed ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-[#2e4033] px-2.5 py-1 text-xs font-bold text-status-green">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#383542] px-2.5 py-1 text-xs font-bold text-status-violet">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 확정 완료 · 불변 스냅샷
               </span>
             ) : (
-              <span className="rounded-md bg-[#423522] px-2.5 py-1 text-xs font-bold text-status-gold">
+              <span className="rounded-md bg-[#473b25] px-2.5 py-1 text-xs font-bold text-status-gold">
                 확정 전 집계
               </span>
             )}
@@ -272,7 +272,7 @@ export function PayrollClient({
                       {formatBusinessDateKr(item.businessDate)}
                     </span>
                     {item.status === "ADJUSTED" ? (
-                      <span className="rounded bg-[#423522] px-1.5 py-0.5 text-[10px] font-bold text-status-gold">
+                      <span className="rounded bg-[#473b25] px-1.5 py-0.5 text-[10px] font-bold text-status-gold">
                         관리자 보정
                       </span>
                     ) : (

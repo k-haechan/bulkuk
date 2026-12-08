@@ -215,12 +215,12 @@ export function AdminPayrollTab({
             </label>
 
             {data.isConfirmed ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-[#2e4033] px-2.5 py-1 text-xs font-bold text-status-green">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#383542] px-2.5 py-1 text-xs font-bold text-status-violet">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 확정 완료 (잠금)
               </span>
             ) : (
-              <span className="rounded-md bg-[#423522] px-2.5 py-1 text-xs font-bold text-status-gold">
+              <span className="rounded-md bg-[#473b25] px-2.5 py-1 text-xs font-bold text-status-gold">
                 확정 전 집계
               </span>
             )}
@@ -361,11 +361,11 @@ export function AdminPayrollTab({
                           {row.name}
                         </span>
                         {row.payType === "MONTHLY" ? (
-                          <span className="rounded bg-[#203044] px-2 py-0.5 text-[10px] font-bold text-[#93c5fd]">
+                          <span className="rounded bg-[#273742] px-2 py-0.5 text-[10px] font-bold text-status-blue">
                             월급제
                           </span>
                         ) : (
-                          <span className="rounded bg-[#33362f] px-2 py-0.5 text-[10px] font-bold text-[#d2d5c9]">
+                          <span className="rounded bg-[#33362f] px-2 py-0.5 text-[10px] font-bold text-[#c0c3b7]">
                             시급제
                           </span>
                         )}

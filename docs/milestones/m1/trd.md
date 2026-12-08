@@ -75,7 +75,8 @@
 | `pay_type` | `pay_type` | NOT NULL | `HOURLY` / `MONTHLY` |
 | `hourly_wage` / `monthly_salary` | `integer` | 해당 급여 형태의 값만 양수, 나머지는 NULL | 영업일 시급 또는 고정 월급(원) |
 | `rounding_unit` | `integer` | NOT NULL, DEFAULT `10`, CHECK (`rounding_unit IN (1, 10)`) | 월간 시급 기본급 절사 단위 |
-| `default_break_minutes` | `integer` | NOT NULL, DEFAULT `0`, CHECK (`default_break_minutes >= 0`) | 시급제 일일 마감 기본 프리필 휴게 분 (벌컥 기본 `0분`, 추후 직원별 설정 가능; 월급제는 `0`) |
+| `default_break_minutes` | `integer` | NOT NULL, DEFAULT `0`, CHECK (`default_break_minutes >= 0`) | 시급제 일일 마감 기본 프리필 휴게 분 (벌컥 기본 `0분`, 직원별 설정; 월급제는 `0`). 등록·수정 Server Action이 `0~480` 정수만 허용한다(DB 제약은 `>= 0`) |
+| `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 (`set_updated_at` 트리거) |
 
 * `OWNER`는 급여 정산 제외 대상이므로 `employee_pay_terms` 행을 생성하지 않는다(`create_staff_profile` 및 `employee_pay_terms`는 `MANAGER`/`CREW` 전용).
 * 직원 등록 시 입사일을 첫 적용일로 저장한다. 시급 변경은 지정 영업일부터 적용하며, 시급(`hourly_wage`)만 월중 변경하거나 같은 달 이전 날짜에 조건을 소급 등록·수정할 때는 같은 정산월의 앞·뒤 조건 모두와 `pay_type = 'HOURLY'` 및 `rounding_unit`이 동일해야 한다(`default_break_minutes` 변경은 이후 마감 프리필부터 반영). 이후 급여 형태·월급액·절사 단위가 바뀌는 경우 적용일은 정산월 첫날이다. 해당 날짜까지 시작된 조건 중 가장 최근 행을 선택한다.
@@ -113,6 +114,7 @@
 | `request_note` | `text` | NULLABLE | 변경/대타 사유 |
 | `reviewed_by` | `uuid` | FK → `profiles(id)`, NULLABLE | 결재자 (`OWNER`/`MANAGER`) |
 | `reviewed_at` | `timestamptz` | NULLABLE | 결재 시각 |
+| `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 (`set_updated_at` 트리거) |
 
 #### `daily_operations` — 영업일 단위 오픈·마감 통합 마스터
 | 컬럼 | 타입 | 제약 / 기본값 | 설명 |
@@ -131,6 +133,7 @@
 | `no_handover_issue` | `boolean` | NOT NULL, DEFAULT `false` | [전달할 특이사항 없음] 체크 여부 |
 | `closed_by` | `uuid` | FK → `profiles(id)`, NULLABLE | 마감 담당 관리자 |
 | `closed_at` | `timestamptz` | NULLABLE | 서버 기준 실제 마감 시각 |
+| `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 (`set_updated_at` 트리거) |
 
 * **부분 유니크 인덱스:** `CREATE UNIQUE INDEX uq_daily_operations_single_open ON daily_operations (store_id) WHERE status = 'OPENED';` — 매장당 동시에 1개의 영업일만 `OPENED` 상태를 유지하도록 DB 레벨에서 중복 오픈을 원천 차단한다.
 * **체크리스트 스냅샷 계약 (`open_checklist_snapshot` / `close_checklist_snapshot`):** 추후 `operation_manuals` 항목이 수정·삭제되더라도 과거 영업일 확인 이력이 보존되도록 DB RPC(`open_store`/`close_store`)가 `operation_manuals` 현재 행과 클라이언트의 체크 결과를 결합해 아래 4필드 배열을 서버에서 직접 조립·저장한다.
@@ -163,6 +166,7 @@
 | `adjusted_by` | `uuid` | FK → `profiles(id)`, NULLABLE | 보정 관리자 (`OWNER`/`MANAGER`) |
 | `adjusted_at` | `timestamptz` | NULLABLE | 보정 시각 |
 | `adjustment_reason` | `text` | NULLABLE | 보정 사유 (감사 로그) |
+| `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 (`set_updated_at` 트리거) |
 
 * **유니크 제약:** `UNIQUE (store_id, business_date, profile_id)` (1영업일 1인 1레코드 기본; 분할 근무 필요 시 추후 확장)
 * 같은 매장·직원의 미퇴근 행은 최대 한 건으로 제한한다. `VOID`는 미퇴근 판단에서 제외한다. 퇴근 시각은 출근 시각보다 늦어야 하며 휴게 분은 실제 경과 시간을 넘을 수 없다.
@@ -207,7 +211,7 @@
 | `title` | `text` | NOT NULL | 문의 제목 |
 | `description` | `text` | NOT NULL | 문의 상세 내용 |
 | `screenshot_path` | `text` | NULLABLE | Supabase Storage `inquiry-screenshots` 경로 |
-| `device_context` | `jsonb` | NOT NULL, DEFAULT `'{}'::jsonb` | 비식별 진단 정보 (`route`, `user_agent`, `is_pwa`, `app_version`, `last_gps_accuracy`) — PII·토큰 제외 |
+| `device_context` | `jsonb` | NOT NULL, DEFAULT `'{}'::jsonb` | 비식별 진단 정보 (`routePath`, `viewport`, `platform`, `appMode`(`standalone`/`browser`), `online`) — 서버에서 허용 키만 정제해 저장, PII·토큰 제외 |
 | `status` | `inquiry_status` | NOT NULL, DEFAULT `'OPEN'` | `OPEN` / `IN_PROGRESS` / `RESOLVED` |
 | `resolution_note` | `text` | NULLABLE | 처리 답변 메모 |
 | `resolved_at` | `timestamptz` | NULLABLE | 해결 완료 시각 |
@@ -276,7 +280,7 @@
 * **`manual-images` (오픈·마감 매뉴얼 참고 사진):**
   * 경로 규칙: `{store_id}/{file_uuid}.{ext}`
   * Storage RLS: `(storage.foldername(name))[1] = current_store_id()::text` 기준 소속 매장 재직자 전원(`OWNER`/`MANAGER`/`CREW`) `SELECT` 허용(신선한 단기 Signed URL), `INSERT`/`UPDATE`/`DELETE`는 **`OWNER` 단독** 허용.
-  * **고아 파일 정리:** `updateManualItem`(이미지 교체·제거) 및 `deleteManualItem` 시 DB 커밋 성공 후 이전 `image_path`(`old !== new`)를 서버에서 Best-Effort 삭제해 무료 티어 1GB 스토리지 누수를 방지한다.
+  * **고아 파일 정리:** `updateManual`(이미지 교체·제거) 및 `deleteManual` 시 DB 커밋 성공 후 이전 `image_path`(`old !== new`)를 서버에서 Best-Effort 삭제해 무료 티어 1GB 스토리지 누수를 방지한다.
 
 ---
 
@@ -370,8 +374,8 @@
   ```
 * **M1 전송 구현:**
   * Cloudflare 런타임 Secrets: `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, 선택 `DISCORD_DEVELOPER_USER_ID` (`dev`는 테스트 채널, `prod`는 실제 매장 관제실 채널 분리).
-  * 요청 페이로드에 채널별 `username`(`벌컥 근태봇` / `벌컥 운영봇` / `벌컥 서포트봇`), `avatar_url`, 구조화된 `embeds[]`를 담아 Discord Webhook API로 `POST` 전송한다. 추후 M3~M4에서 Bot REST API로 교체할 때도 호출부 수정 없이 이 단일 내부 모듈만 교체한다.
-  * `INQUIRY_CREATED` 발송 시 `category === "URGENT"`이고 `DISCORD_DEVELOPER_USER_ID`가 설정되어 있으면 `content`에 `<@DISCORD_DEVELOPER_USER_ID>` 멘션을 포함한다. 스크린샷이 첨부된 경우 만료되는 Signed URL 대신 **앱 내 상세 확인 링크(`https://<app-domain>/support/<inquiry_id>`)**를 Embed에 포함한다. `<app-domain>`은 환경 변수 `NEXT_PUBLIC_APP_URL`(`lib/config/app-url.ts`에서 `http(s)` origin만 허용)로만 결정하며, 호출자가 조작할 수 있는 요청 헤더(`Host` / `X-Forwarded-Host`)로 대체하지 않는다. 값이 없거나 잘못되면 서버 로그를 남기고 상대 경로(`/support/<inquiry_id>`)만 싣되 문의 저장은 정상 완료한다.
+  * 요청 페이로드에 채널별 `username`(`벌컥 근태봇` / `벌컥 운영봇` / `벌컥 서포트봇`)과 구조화된 `embeds[]`를 담아(아바타는 페이로드로 보내지 않고 Discord 채널 Webhook 설정값을 따른다) Discord Webhook API로 `POST` 전송한다. 추후 M3~M4에서 Bot REST API로 교체할 때도 호출부 수정 없이 이 단일 내부 모듈만 교체한다.
+  * `INQUIRY_CREATED` 발송 시 `category === "URGENT"`이고 `DISCORD_DEVELOPER_USER_ID`가 설정되어 있으면 `content`에 `<@DISCORD_DEVELOPER_USER_ID>` 멘션을 포함한다. Embed에는 스크린샷 첨부 여부와 관계없이 **앱 내 상세 확인 링크(`https://<app-domain>/support/<inquiry_id>`)**를 항상 포함하며, 스크린샷은 만료되는 Signed URL을 싣지 않고 이 링크로 확인한다. `<app-domain>`은 환경 변수 `NEXT_PUBLIC_APP_URL`(`lib/config/app-url.ts`에서 `http(s)` origin만 허용)로만 결정하며, 호출자가 조작할 수 있는 요청 헤더(`Host` / `X-Forwarded-Host`)로 대체하지 않는다. 값이 없거나 잘못되면 서버 로그를 남기고 상대 경로(`/support/<inquiry_id>`)만 싣되 문의 저장은 정상 완료한다.
 * **장애 격리 (Non-Blocking):**
   * 호출부에서는 반드시 Next.js `after(() => notifyDiscord(...))` (Cloudflare Workers `ctx.waitUntil` 자동 연동)로 실행해 응답 지연과 조기 종료를 모두 방지한다.
   * `AbortController` 기반 **최대 3초 타임아웃** 적용. HTTP 429 · 5xx · 네트워크 오류 시 예외를 전파하지 않고 구조화된 오류 로그만 남긴 뒤 정상 종료한다.
@@ -380,7 +384,7 @@
 ### 3.3 도메인 상태 전이 서버 경계 (Next.js Server Actions + 원자적 PG RPC)
 오픈·마감·출퇴근·근태 보정·급여 확정은 서버 전용 RPC를 경유한다. 해당 상태와 정산 입력을 변경하는 트랜잭션(근무 일정·미근무 처리·급여 조건·입퇴사일 포함)은 매장 행의 `FOR UPDATE` 잠금을 먼저 얻고, 서버 시각을 한 번 읽어 상태·권한·월 잠금을 재검사한 후 커밋한다. 근태 쓰기와 월 확정도 같은 잠금을 사용한다. 알림은 커밋 완료 후 `after()`에서 실행한다.
 
-| Server Action (`frontend/src/app/actions/`) | 권한 검증 | 핵심 트랜잭션 처리 (서버 `now()` 기준) | 후속 비동기 알림 (`after`) |
+| Server Action (`frontend/src/app/actions/`, 접미사 `Action` 생략 표기) | 권한 검증 | 핵심 트랜잭션 처리 (서버 `now()` 기준) | 후속 비동기 알림 (`after`) |
 | :--- | :--- | :--- | :--- |
 | `redeemInviteCode` | 로그인 완료(`auth.uid()` 존재) | `redeem_invite_code` RPC(`SECURITY DEFINER`): `used_at IS NULL AND expires_at > now()` 검증 → `profiles.auth_user_id = auth.uid()` + `invite_codes.used_at = now()` 원자적 갱신 (Day-0 `OWNER` 선물 코드 포함) | *(없음)* |
 | `createStaffProfile` | `OWNER` | `service_role` 전용 `create_staff_profile` RPC(`MANAGER`/`CREW` 전용): `profiles`, 입사일이 담긴 `employee_pay_profiles`, 입사일에 시작하는 `employee_pay_terms`(`default_break_minutes` 기본 `0` 포함), `invite_codes`를 함께 생성 | *(없음)* |
@@ -397,7 +401,7 @@
 | `createSupportInquiry` | `OWNER`, `MANAGER`, `CREW` | `support_inquiries` INSERT(`status = 'OPEN'`, `screenshot_path` 소속 `store_id/profile_id` 접두사 검증, `device_context` 비식별 검증) | `INQUIRY_CREATED` (`#개발자-문의`) |
 | `updateInquiryStatus` | `OWNER` | 소속 매장 `support_inquiries`의 `status`, `resolution_note`, `resolved_at` 갱신 | *(없음)* |
 | `createRecipe` / `updateRecipe` / `deleteRecipe` | **`OWNER` 단독** | `recipes` INSERT/UPDATE/DELETE(`image_path` 소속 `store_id` 접두사 검증, `ingredients` 정형 JSON 검증, DB 커밋 후 `old !== new`일 때 이전 `recipe-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
-| `createManualItem` / `updateManualItem` / `deleteManualItem` | **`OWNER` 단독** | `operation_manuals` INSERT/UPDATE/DELETE(`phase`·`is_required`·`display_order` 반영, `image_path` 소속 `store_id` 접두사 검증, DB 커밋 후 `old !== new`일 때 이전 `manual-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
+| `createManual` / `updateManual` / `deleteManual` | **`OWNER` 단독** | `operation_manuals` INSERT/UPDATE/DELETE(`phase`·`is_required`·`display_order` 반영, `image_path` 소속 `store_id` 접두사 검증, DB 커밋 후 `old !== new`일 때 이전 `manual-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
 | `createSupplyRequest` | `OWNER`, `MANAGER`, `CREW` | `supply_requests` INSERT(`status = 'NEEDED'`, `requested_by = current_profile_id()`, `urgency`) | **`urgency === 'URGENT'` 시에만** `SUPPLY_URGENT_REQUESTED` (`#오픈-마감`) |
 | `markSupplyPurchased` / `reopenSupplyRequest` / `updateSupplyRequest` / `deleteSupplyRequest` | 구매 완료·재오픈: `OWNER`, `MANAGER` / 수정·삭제: `OWNER` 전체, `MANAGER`·`CREW` 본인 `NEEDED` 건 | `markSupplyPurchased`: `status = 'PURCHASED'`, `purchased_by`, `purchased_at = now()` 기록 / `reopenSupplyRequest`: `status = 'NEEDED'`, `purchased_by = NULL`, `purchased_at = NULL` 복원 / `updateSupplyRequest`·`deleteSupplyRequest`: 소유권·`NEEDED` 상태 검증 후 처리 | *(피로도 방지 — 디스코드 미발송)* |
 
@@ -419,8 +423,9 @@
 
 ### 4.2 배포 및 GitHub Actions 워크플로우
 * **앱·서버 호스팅 (Cloudflare Workers/Pages + `@opennextjs/cloudflare`):** `wrangler.jsonc`에 `compatibility_flags: ["nodejs_compat"]`를 필수 설정한다. `dev` 브랜치 푸시 시 Preview/Dev 환경, `main` 브랜치 머지 시 Prod 환경 자동 배포(상업 이용 무료 허용).
-* `deploy-dev.yml` (`dev` 브랜치 푸시): `supabase --workdir backend db push` (`dev` 프로젝트 대상 DB 마이그레이션 동기화).
-* `deploy-prod.yml` (`main` 브랜치 머지): `supabase --workdir backend db push` (`prod` 프로젝트 대상 DB 마이그레이션 동기화).
+* `ci.yml` (PR 및 `main`·`dev` 푸시): `frontend-verify`(`typecheck` → `lint` → `test` → `build`)와 `db-verify`(PostgreSQL 17에서 `backend/supabase/tests/run_db_tests.sh` — 마이그레이션 적용 + SQL 회귀·동시성·권한 테스트).
+* `deploy-dev.yml` (`dev` 브랜치 푸시, 마이그레이션 변경 시): `supabase --workdir backend link` 후 `db push --remote --yes` (`dev` 프로젝트 대상 DB 마이그레이션 동기화).
+* `deploy-prod.yml` (`main` 브랜치 머지, 마이그레이션 변경 시): `supabase --workdir backend link` 후 `db push --remote --yes` (`prod` 프로젝트 대상 DB 마이그레이션 동기화).
 * `daily-maintenance-sync.yml` (`cron: '0 21 * * *'` UTC = **매일 06:00 KST**): `POST https://<prod-domain>/api/cron/daily-sync` (`X-Cron-Secret` 헤더 포함) 호출로 Supabase `prod` 7일 휴면 원천 방지.
 
 ---

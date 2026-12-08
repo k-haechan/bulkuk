@@ -294,7 +294,7 @@ function AdminStaffEditModalInner({
                           <input
                             type="number"
                             min={0}
-                            max={240}
+                            max={480}
                             value={defaultBreakMinutes}
                             onChange={(e) =>
                               setDefaultBreakMinutes(e.target.value)

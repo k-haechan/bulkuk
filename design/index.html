@@ -754,7 +754,7 @@ const PAGES = {
       {
         id: "recipes-grid", label: "주류·음식 레시피 검색 & 사장 바텀시트 CRUD (M1-B08)", kind: "core",
         img: "captures/15_store_recipes_grid.png", target: "pages/store-recipes.html?role=owner",
-        summary: "[매장] 허브에서 생맥주 푸어링 4종·사케·안주를 카테고리 필터와 실시간 검색으로 조회하고 사장이 편집합니다.",
+        summary: "[매장] 허브에서 생맥주 푸어링 4종·사케와 음식 레시피를 카테고리 필터와 실시간 검색으로 조회하고 사장이 편집합니다.",
         guard: "전 재직자 SELECT · OWNER 단독 CRUD(recipes RLS) · 디스코드 알림 미발송"
       }
     ]
@@ -823,9 +823,9 @@ const PAGES = {
         guard: "RLS 본인 행 격리 · 출근 0건이어도 월 기본급 산출 · OWNER 접근 시 /admin?tab=pay 이동"
       },
       {
-        id: "payroll-hourly", label: "시급제 (HOURLY) · CLOSED 확정 기준 실시간 예상", kind: "core",
+        id: "payroll-hourly", label: "시급제 (HOURLY) · 마감된 근무까지의 확정 전 집계", kind: "core",
         img: "captures/20b_payroll_hourly_crew.png", target: "pages/payroll.html?role=crew",
-        summary: "마감 완료(CLOSED)된 출퇴근 기록과 적용 시급·급여 규칙(pay_rules) 기반 당월 예상 금액과 확정 스냅샷을 조회합니다.",
+        summary: "마감 완료(CLOSED)된 출퇴근 기록과 적용일별 급여 조건(employee_pay_terms) 기반으로 마감된 근무까지의 확정 전 금액과 확정 스냅샷을 조회합니다.",
         guard: "daily_operations.business_date 월 귀속 · 확정 월은 payroll_snapshots 불변 고정"
       }
     ]
@@ -904,7 +904,7 @@ const ROLE_PROFILES = {
   crew: {
     id: "crew", label: "크루 (CREW)", badge: "4탭 · 시급제",
     iaItems: ["홈", "매장", "근무표", "내 급여"],
-    summary: "카카오 초대 온보딩, GPS 출퇴근 체크, 오픈 담당 시 매장 오픈, 레시피·물품 3초 등록, 대타 요청 및 예상 시급을 확인합니다.",
+    summary: "카카오 초대 온보딩, GPS 출퇴근 체크, 오픈 담당 시 매장 오픈, 레시피·물품 3초 등록, 대타 요청 및 확정 전 급여를 확인합니다.",
     defaultMockup: "pages/home.html?role=crew&state=before-open"
   }
 };
@@ -1095,15 +1095,15 @@ const ROLE_SCENARIOS = {
     },
     {
       id: "c3", num: "CREW 03", shortTitle: "[매장] · 대타 · 내 시급", title: "[매장] 레시피 · 물품 3초 등록 · 대타 요청 · 내 시급",
-      desc: "근무 중 푸어링 레시피·매뉴얼 열람, 부족 물품 3초 등록, 대타·근무 변경 요청 및 CLOSED 기준 예상 시급을 확인합니다.",
+      desc: "근무 중 푸어링 레시피·매뉴얼 열람, 부족 물품 3초 등록, 대타·근무 변경 요청 및 마감된 근무까지의 확정 전 급여를 확인합니다.",
       nodes: [
         { gid: "c-hub", pageId: "home", noteId: "home-open", subtitle: "운영 홈 (4탭)", tag: "진입", col: 1, row: "1 / 5" },
-        { gid: "c-rec", pageId: "store-recipes", noteId: "recipes-grid", subtitle: "푸어링 4종·안주 검색", tag: "레시피", col: 2, row: "1" },
+        { gid: "c-rec", pageId: "store-recipes", noteId: "recipes-grid", subtitle: "푸어링 4종·음식 검색", tag: "레시피", col: 2, row: "1" },
         { gid: "c-recd", pageId: "store-recipe-detail", noteId: "recipe-detail", subtitle: "탭 확대 · 재료표", tag: "상세", col: 3, row: "1" },
         { gid: "c-man", pageId: "store-manuals", noteId: "manuals-list", subtitle: "오픈·마감 절차 열람", tag: "매뉴얼", col: 2, row: "2" },
         { gid: "c-sup", pageId: "store-supplies", noteId: "supplies-urgent", subtitle: "부족 물품 3초 등록", tag: "필요 물품", col: 2, row: "3" },
         { gid: "c-shifts", pageId: "shifts", noteId: "shifts-crud", subtitle: "내 일정 · 대타 요청", tag: "근무표", col: 2, row: "4" },
-        { gid: "c-pay", pageId: "payroll", noteId: "payroll-hourly", subtitle: "시급제 실시간 예상", tag: "내 급여", col: 3, row: "4" }
+        { gid: "c-pay", pageId: "payroll", noteId: "payroll-hourly", subtitle: "시급제 확정 전 집계", tag: "내 급여", col: 3, row: "4" }
       ],
       edges: [
         { from: "c-hub", to: "c-rec", label: "레시피 조회", type: "normal" },
@@ -1111,7 +1111,7 @@ const ROLE_SCENARIOS = {
         { from: "c-hub", to: "c-man", label: "매뉴얼 열람", type: "normal" },
         { from: "c-hub", to: "c-sup", label: "물품 3초 등록", type: "normal" },
         { from: "c-hub", to: "c-shifts", label: "대타·근무 변경", type: "normal" },
-        { from: "c-shifts", to: "c-pay", label: "예상 시급 확인", type: "normal" }
+        { from: "c-shifts", to: "c-pay", label: "확정 전 급여 확인", type: "normal" }
       ],
       groups: [
         { label: "선행 묶음 · 레시피 목록 → 상세", gids: ["c-rec", "c-recd"], isBranch: false }

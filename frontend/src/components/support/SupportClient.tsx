@@ -72,8 +72,8 @@ const STATUS_BADGES: Record<
   InquiryStatus,
   { label: string; className: string }
 > = {
-  OPEN: { label: "접수됨", className: "bg-[#423522] text-status-gold" },
-  IN_PROGRESS: { label: "확인 중", className: "bg-[#203044] text-[#93c5fd]" },
+  OPEN: { label: "접수됨", className: "bg-[#473b25] text-status-gold" },
+  IN_PROGRESS: { label: "확인 중", className: "bg-[#273742] text-status-blue" },
   RESOLVED: { label: "해결됨", className: "bg-[#2e4033] text-status-green" },
 };
 
@@ -206,7 +206,7 @@ export function SupportClient({
               className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
                 activeTab === "list"
                   ? "bg-accent-amber-ink/20 text-accent-amber-ink"
-                  : "bg-[#423522] text-status-gold"
+                  : "bg-[#473b25] text-status-gold"
               }`}
             >
               {openCount}건 진행 중

@@ -10,12 +10,12 @@
 
 | 워크플로우 파일 | 트리거 | 동시성 제어 | 수행 작업 |
 | :--- | :--- | :--- | :--- |
-| [`ci.yml`](../../.github/workflows/ci.yml) | `pull_request` / `push` (`main`, `dev`) | `ci-${{ github.ref }}` (진행 중 취소) | Node 22 · `frontend/`에서 `npm ci` → `typecheck` → `lint` → `test` → `build` |
+| [`ci.yml`](../../.github/workflows/ci.yml) | `pull_request` / `push` (`main`, `dev`) | `ci-${{ github.ref }}` (진행 중 취소) | `frontend-verify`: Node 22 · `frontend/`에서 `npm ci` → `typecheck` → `lint` → `test` → `build` / `db-verify`: PostgreSQL 17 서비스 컨테이너에서 `bash backend/supabase/tests/run_db_tests.sh`(마이그레이션 적용 + SQL 회귀·동시성·권한 테스트) |
 | [`deploy-dev.yml`](../../.github/workflows/deploy-dev.yml) | `push` (`dev`, `backend/supabase/migrations/**` 등 변경 시) · `workflow_dispatch` | `supabase-db-push-dev` (취소 안 함) | Supabase CLI로 `dev` 프로젝트 `link` → `db push --remote --yes` |
 | [`deploy-prod.yml`](../../.github/workflows/deploy-prod.yml) | `push` (`main`, `backend/supabase/migrations/**` 등 변경 시) · `workflow_dispatch` | `supabase-db-push-prod` (취소 안 함) | Supabase CLI로 `prod` 프로젝트 `link` → `db push --remote --yes` |
 | [`daily-maintenance-sync.yml`](../../.github/workflows/daily-maintenance-sync.yml) | `schedule` (`0 21 * * *` UTC = **06:00 KST**) · `workflow_dispatch` | 기본 | `curl`로 `POST ${PROD_APP_URL}/api/cron/daily-sync` 호출 (`X-Cron-Secret`, 타임아웃 20초) |
 
-> **앱 배포와의 역할 분리:** Next.js 프론트엔드/서버 앱 배포는 GitHub Actions가 아니라 **Cloudflare Workers GitHub 연동**이 담당하며([`cloudflare.md`](cloudflare.md#2-cloudflare-대시보드--github-자동-배포-설정)), GitHub Actions는 **코드 검증(`ci.yml`) · DB 마이그레이션(`deploy-*.yml`) · 일일 Keep-Alive/동기화(`daily-maintenance-sync.yml`)**에 집중합니다.
+> **앱 배포와의 역할 분리:** Next.js 프론트엔드/서버 앱 배포는 GitHub Actions가 아니라 **Cloudflare Workers GitHub 연동**이 담당하며([`cloudflare.md`](cloudflare.md#2-cloudflare-대시보드--github-자동-배포-설정)), GitHub Actions는 **코드·DB 회귀 검증(`ci.yml`) · DB 마이그레이션(`deploy-*.yml`) · 일일 Keep-Alive/동기화(`daily-maintenance-sync.yml`)**에 집중합니다.
 
 ### 1.2 저장소 Secrets 및 운영 수칙
 - 필수 Secrets 7종 목록은 [`README.md` 4.2절](README.md#42-github-actions-저장소-secrets-7종)을 참조합니다.
@@ -67,7 +67,7 @@ M1에서는 별도 상시 봇 호스팅 없이 **월 0원 Layer 1 Webhook**으�
 | 역할 영역 | 운영 채널 (`prod`) | 테스트 채널 (`dev`) | Cloudflare Secret 키 | 주요 알림 이벤트 (M1) |
 | :--- | :--- | :--- | :--- | :--- |
 | **근태·근무표** | `#출퇴근-근무표` | `DEV` 근태 테스트 채널 | `DISCORD_WEBHOOK_ATTENDANCE` | 출근/퇴근 체크, 관리자 근태 보정(`ADJUSTED`), 대타·변경 요청 및 결재 |
-| **오픈·마감** | `#오픈-마감` | `DEV` 오픈·마감 테스트 채널 | `DISCORD_WEBHOOK_OPERATIONS` | 매장 오픈, 일일 마감(출퇴근·매뉴얼·전달사항·미처리 필요 물품 요약), 긴급 필요 물품 등록 |
+| **오픈·마감** | `#오픈-마감` | `DEV` 오픈·마감 테스트 채널 | `DISCORD_WEBHOOK_OPERATIONS` | 매장 오픈, 일일 마감(매뉴얼 확인 건수·미처리 필요 물품·내일 오픈 전달사항), 긴급 필요 물품 등록 |
 | **개발자 문의** | `#개발자-문의` | `DEV` 문의 테스트 채널 | `DISCORD_WEBHOOK_SUPPORT` | 문의 접수(`BUG`/`FEATURE`/`HOWTO`/`URGENT`), 앱 상세 링크 `/support/<id>` (`URGENT` 시 개발자 멘션). 링크 호스트는 `NEXT_PUBLIC_APP_URL`로만 결정 |
 
 ### 3.2 Webhook 발급 및 개발자 멘션 ID 확인

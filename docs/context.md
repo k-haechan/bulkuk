@@ -28,7 +28,10 @@
   │   ├─ M3: purchase_orders, purchase_order_items, purchase_price_history
   │   └─ M4: fixed_cost_templates, monthly_fixed_costs, expense_receipts
   ├─ PostgreSQL Atomic RPCs (최소한의 다중 테이블 원자 트랜잭션)
-  │   └─ M1: create_staff_profile, redeem_invite_code, record_attendance, open_store, close_store, adjust_attendance, request_shift_change, review_shift, confirm_payroll
+  │   ├─ M1 쓰기: create_staff_profile, update_staff_pay_profile, deactivate_staff, reissue_invite_code, redeem_invite_code,
+  │   │           record_attendance, open_store, close_store, adjust_attendance, create_shift, update_shift, delete_shift,
+  │   │           mark_shift_absent, request_shift_change, review_shift, confirm_payroll
+  │   └─ M1 서버 전용 읽기(service_role, 컬럼 고정): get_staff_break_defaults, get_store_operation_states
   ├─ PostgreSQL Read Models (Lightweight CQRS, PII Excluded)
   │   ├─ M1.5 (Bot Add-on): v_bot_attendance_logs, v_bot_shifts, v_bot_daily_operations,
   │   │                     v_bot_support_inquiries, v_bot_store_diagnostics
@@ -57,7 +60,8 @@
   └─ GitHub Single Repository (bulkuk)
       ├─ AGENTS.md, CLAUDE.md, docs/, frontend/ (Next.js Full-Stack), backend/supabase/ (SQL Migrations)
       └─ GitHub Actions
-          ├─ CI/CD Pipelines (dev -> dev DB push, main -> prod DB push; App은 Cloudflare Git 연동 배포)
+          ├─ CI (PR·push: frontend-verify 타입·린트·테스트·빌드, db-verify PostgreSQL 17 마이그레이션·SQL 회귀)
+          ├─ DB Deploy Pipelines (dev -> dev DB push, main -> prod DB push; App은 Cloudflare Git 연동 배포)
           └─ Daily Cron Job (06:00 KST -> POST /api/cron/daily-sync: Keep-Alive + M4 Sheet Sync)
 ```
 
@@ -114,26 +118,38 @@ bulkuk/
 │   │   │       ├── discord/interactions/    # Future M3~M4: HTTP Interactions
 │   │   │       └── receipts/parse/          # M4: 영수증 Gemini AI 파싱
 │   │   ├── components/              # 도메인/공통 UI 컴포넌트
-│   │   └── lib/
-│   │       ├── supabase/            # @supabase/ssr 브라우저·서버·서비스 클라이언트
-│   │       ├── gps/verify.ts        # 서버 공용 Haversine 거리 검증 헬퍼 (verify-gps·openStore·closeStore 공유)
-│   │       └── discord/notify.ts    # 서버 전용 내부 디스코드 발송 모듈 (Non-Blocking)
+│   │   ├── lib/
+│   │   │   ├── supabase/            # @supabase/ssr 브라우저·서버·서비스 클라이언트
+│   │   │   ├── auth/                # 세션·역할 가드
+│   │   │   ├── gps/verify.ts        # 서버 공용 Haversine 거리 검증 헬퍼 (verify-gps·openStore·closeStore 공유)
+│   │   │   ├── discord/notify.ts    # 서버 전용 내부 디스코드 발송 모듈 (Non-Blocking)
+│   │   │   ├── operations/server-lookups.ts  # 서버 전용 읽기 조회 호출 (ADR-0011)
+│   │   │   ├── config/app-url.ts    # NEXT_PUBLIC_APP_URL 기반 절대 링크 기준
+│   │   │   ├── actions/run-action.ts # Server Action 호출 공용 래퍼 (실패 시 인라인 오류)
+│   │   │   └── (admin, payroll, time, storage, network, navigation, cron, format ...)  # 도메인별 순수 로직·유틸
+│   │   ├── types/                   # 공용 타입
+│   │   └── proxy.ts                 # 세션 갱신·역할별 페이지 접근 제어 (`/api/*` 제외)
 │   ├── public/                      # PWA 정적 자산 (Next.js 규약 경로)
 │   │   ├── brand/                   # 벌컥(Bulkuk) 원본 및 다크 모드용 SVG 로고 자산
 │   │   ├── images/                  # 송리단길 매장 외관·생맥주 푸어·메뉴판 맥주잔 WebP 실사 자산
-│   │   ├── manifest.json            # PWA 매니페스트 (Phase 0 생성)
-│   │   ├── icon.png                 # 벌컥 브랜드 아이콘 (Phase 0 생성)
-│   │   └── splash.png               # 다크 스플래시 이미지 (Phase 0 생성)
+│   │   ├── manifest.json            # PWA 매니페스트
+│   │   └── icons/                   # PWA 아이콘 (icon-192.png, icon-512.png, apple-touch-icon.png)
+│   ├── .env.example                 # 로컬 환경 변수 키 목록 (값 미포함)
 │   ├── package.json
 │   ├── next.config.ts
+│   ├── open-next.config.ts          # @opennextjs/cloudflare 어댑터 설정
+│   ├── vitest.config.mts
 │   └── wrangler.jsonc               # @opennextjs/cloudflare 배포 설정 (nodejs_compat 필수)
 ├── backend/                         # Supabase DB 전용 워크디렉터리 (CLI --workdir backend 기준)
 │   └── supabase/
 │       ├── migrations/              # 모든 스키마·RLS·RPC·View 변경 단일 원본 SQL
+│       ├── tests/                   # SQL 회귀·동시성·권한 테스트 (run_db_tests.sh, PostgreSQL 17)
 │       ├── config.toml
-│       └── seed.sql
+│       └── seed.sql                 # dev 전용 시드 (prod 실행 금지)
 └── .github/
+    ├── pull_request_template.md     # 머지 게이트 체크리스트
     └── workflows/
+        ├── ci.yml                   # frontend-verify · db-verify
         ├── deploy-dev.yml
         ├── deploy-prod.yml
         └── daily-maintenance-sync.yml
@@ -206,7 +222,7 @@ stores (매장 기준 좌표·허용 반경)
 | 본인 GPS 출퇴근 체크 · 본인 급여/근무표 조회 | M1 | O | O | O |
 | 매장 레시피북 (`/store/recipes` — 주류/음식, 이미지·재료·설명) | M1 | O (등록·조회·수정·삭제) | O (조회 전용) | O (조회 전용) |
 | 오픈·마감 매뉴얼 (`/store/manuals` + 오픈·마감 체크리스트 연동) | M1 | O (등록·조회·수정·삭제) | O (조회·체크 전용) | O (조회·오픈 시 체크) |
-| 매장 필요 물품 (`/store/supplies` — 현장 소모품·장보기 보드) | M1 | O (전체 등록·완료·수정·삭제) | O (등록·구매 완료·본인 미완료 수정/삭제) | O (등록·본인 미완료 수정/삭제) |
+| 매장 필요 물품 (`/store/supplies` — 현장 소모품·장보기 보드) | M1 | O (전체 등록·완료·수정·삭제) | O (등록·구매 완료·미완료 건 수정·본인 미완료 삭제) | O (등록·본인 미완료 수정/삭제) |
 | 매장 오픈 처리 및 전일 마감 전달사항 확인 | M1 | O (출근 체크 불필요) | O (출근 체크 후) | 오픈 담당 배정 시 O |
 | 직원 등록 · 급여(시급/월급)·직급 설정 · 초대 코드 발급 | M1 | O | X | X |
 | 전체 근무표 조회 · 대타/근무 변경 결재 | M1 | O | O | X (본인 요청만) |
@@ -242,13 +258,13 @@ stores (매장 기준 좌표·허용 반경)
   * `profiles`는 이름·역할·재직 여부만 담아 PII가 0%이므로 소속 매장 재직자 전원(`OWNER`/`MANAGER`/`CREW`)의 `SELECT`를 안전하게 허용한다(별도 공용 View 우회 불필요).
   * `employee_pay_profiles`와 `employee_pay_terms`는 급여 정보와 민감정보를 격리한다. 사장과 본인만 조회하며 급여 변경은 사장 권한 검증을 거치는 서버 경로에서 수행한다.
 * **`CREW`:** 본인 급여 조건·근태·근무 일정·급여 스냅샷·문의 조회 및 문의 작성 허용. 본인 근무 변경 신청은 `request_shift_change` RPC를 사용한다. 매장 공용 `recipes`·`operation_manuals` 조회 전용, `supply_requests` 조회·등록 및 본인 미완료(`NEEDED`) 건만 제한 수정(`status = 'NEEDED'` 불변 `WITH CHECK`)·삭제 허용. 당일 `shifts.is_open_shift = true`인 경우에만 직전 마감 전달사항 조회 및 서버 경유 오픈 허용. 매장 영업일 상태(상태·오픈/마감 시각)는 서버 전용 읽기 조회로만 받는다.
-* **`MANAGER`:** 매장 전체 `daily_operations`, `attendance_logs`, `shifts`, `recipes`·`operation_manuals`(조회 전용), `supply_requests`(조회·등록·구매 완료/재오픈·본인 미완료 수정/삭제), 재고(M2), 발주 초안(M3) 접근 허용. `support_inquiries`는 본인 작성 행 조회·작성. 타인 `employee_pay_profiles`·`payroll_snapshots` 및 경영 손익 대시보드·고정비 조회(M4) 차단. 근태 확정에 필요한 다른 직원의 급여 형태·기본 휴게 분은 금액을 제외한 서버 전용 읽기 조회로만 받는다.
+* **`MANAGER`:** 매장 전체 `daily_operations`, `attendance_logs`, `shifts`, `recipes`·`operation_manuals`(조회 전용), `supply_requests`(조회·등록·구매 완료/재오픈·미완료 건 수정·본인 미완료 삭제), 재고(M2), 발주 초안(M3) 접근 허용. `support_inquiries`는 본인 작성 행 조회·작성. 타인 `employee_pay_profiles`·`payroll_snapshots` 및 경영 손익 대시보드·고정비 조회(M4) 차단. 근태 확정에 필요한 다른 직원의 급여 형태·기본 휴게 분은 금액을 제외한 서버 전용 읽기 조회로만 받는다.
 * **`OWNER`:** 소속 매장(`store_id`)의 전체 데이터 및 집계 View 조회와 기능별 관리자 작업을 허용한다.
 * **핵심 쓰기.** 영업일·근태·급여 확정·근무 일정·직원 프로필·초대 코드·급여 조건 데이터는 사장을 포함한 직원 세션에 읽기 권한만 부여한다. 쓰기는 Next.js가 인증과 역할을 검증해 호출하는 서버 전용(`service_role`) RPC에서 처리한다(세션 기반 RPC는 `redeem_invite_code`, `request_shift_change`만 허용). [M1 쓰기 권한](milestones/m1/trd.md#21-rls-헬퍼-함수-및-security-definer-가드)
 * **서버 전용 읽기 조회.** RLS 세션으로는 해당 역할에 보이지 않지만 화면에 필요한 최소 값은, 반환 컬럼을 고정한 서버 전용(`service_role`) 함수로 읽는다. 금액·연락처·계좌·마감 전달사항은 이 경로에 싣지 않는다. [ADR-0011](adr/0011-m1-서버-전용-읽기-조회.md)
 
 ### 시크릿 격리 및 외부 AI 에이전트 경량 CQRS 보안 경계
-* **시크릿 단일화 관리:** `SUPABASE_SERVICE_ROLE_KEY`, `KAKAO_CLIENT_SECRET`, `CRON_SECRET`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, `DISCORD_DEVELOPER_USER_ID`, (M1.5) `BOT_QUERY_TOKEN_ATTENDANCE`, `BOT_QUERY_TOKEN_OPERATIONS`, `BOT_QUERY_TOKEN_SUPPORT`, (M3~M4) `DISCORD_WEBHOOK_ORDERS`, `DISCORD_WEBHOOK_TAX`, `BOT_QUERY_TOKEN_ORDERS`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON` 등은 Git 커밋을 금지(`.gitignore`)하고 **Cloudflare Workers/Pages 환경 변수(Secrets, `dev`/`prod` 분리)**에 일원화하여 저장한다. CI/CD용 `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `CRON_SECRET`은 GitHub Actions Secrets에 보관한다.
+* **시크릿 단일화 관리:** `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, `DISCORD_DEVELOPER_USER_ID`, (M1.5) `BOT_QUERY_TOKEN_ATTENDANCE`, `BOT_QUERY_TOKEN_OPERATIONS`, `BOT_QUERY_TOKEN_SUPPORT`, (M3~M4) `DISCORD_WEBHOOK_ORDERS`, `DISCORD_WEBHOOK_TAX`, `BOT_QUERY_TOKEN_ORDERS`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON` 등은 Git 커밋을 금지(`.gitignore`)하고 **Cloudflare Workers/Pages 환경 변수(Secrets, `dev`/`prod` 분리)**에 일원화하여 저장한다. 공개 가능한 Plaintext 변수(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`)도 같은 곳의 Runtime·Build 변수 양쪽에 환경별로 등록한다. 카카오 `KAKAO_CLIENT_SECRET`은 앱이 읽지 않으며 Supabase Auth 대시보드(Kakao Provider)에만 입력한다. CI/CD용 `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID_DEV`/`_PROD`, `SUPABASE_DB_PASSWORD_DEV`/`_PROD`, `PROD_APP_URL`, `CRON_SECRET`은 GitHub Actions Secrets에 보관한다. 키별 상세는 [`infra/README.md` 4절](infra/README.md)을 따른다.
 * **디스코드 PII 및 환경 격리:** 직원의 시급·월급여액·계좌번호·연락처·JWT 토큰 등 민감정보(PII)는 디스코드 어떤 채널에도 전송하지 않는다(`support_inquiries.device_context` 포함). `dev` 환경에는 테스트 전용 채널(또는 테스트 서버) Webhook URL만 연결해 실운영 채널 오염을 방지한다.
 * **외부 AI 에이전트 경량 CQRS 격리:** 어떤 AI 에이전트 봇(Orca Bot / OpenClaw 등)에도 운영 DB 비밀번호, `SUPABASE_SERVICE_ROLE_KEY`, Supabase 공식 MCP, 코어 테이블 직접 접근·쓰기(Command) 권한을 절대 부여하지 않는다.
   * **실시간 운영·서포트 봇 (M1.5, `근태봇`/`운영봇`/`서포트봇`/`발주봇`):** Next.js Read-Only API(`POST /api/bot-query`, `X-Bot-Query-Token` 헤더 검증 + 허용된 Allowlist 읽기 액션만 실행, 임의 SQL 금지)를 통해 PII가 제외된 본인 스코프의 정규화 `v_bot_*` View만 조회한다.

@@ -88,7 +88,7 @@ BEGIN
 END;
 $$;
 
--- Sample recipes (4 signature draft beer pours + 1 food item)
+-- Sample recipes (4 signature draft beer pours)
 INSERT INTO public.recipes (id, store_id, category, name, ingredients, description, display_order, created_by, updated_by)
 VALUES
   (
