@@ -28,6 +28,12 @@ import {
   AdminStoreSettingsTab,
   type AdminStoreSettingsData,
 } from "@/components/admin/AdminStoreSettingsTab";
+import {
+  DEFAULT_HOURLY_WAGE,
+  DEFAULT_MONTHLY_SALARY,
+  HOURLY_WAGE_INPUT,
+  MONTHLY_SALARY_INPUT,
+} from "@/lib/admin/pay-input";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import { buildKakaoInviteShareText } from "@/lib/auth/invite";
 import { formatAvatarInitials } from "@/lib/format/avatar";
@@ -111,8 +117,10 @@ export function AdminPanelClient({
   const [name, setName] = useState("");
   const [role, setRole] = useState<"CREW" | "MANAGER">("CREW");
   const [payType, setPayType] = useState<PayType>("HOURLY");
-  const [hourlyWage, setHourlyWage] = useState("12000");
-  const [monthlySalary, setMonthlySalary] = useState("2800000");
+  const [hourlyWage, setHourlyWage] = useState(String(DEFAULT_HOURLY_WAGE));
+  const [monthlySalary, setMonthlySalary] = useState(
+    String(DEFAULT_MONTHLY_SALARY),
+  );
   const [roundingUnit, setRoundingUnit] = useState<"10" | "1">("10");
   const [defaultBreakMinutes, setDefaultBreakMinutes] = useState("0");
   const [employmentStartedOn, setEmploymentStartedOn] =
@@ -150,8 +158,8 @@ export function AdminPanelClient({
     setName("");
     setRole("CREW");
     setPayType("HOURLY");
-    setHourlyWage("12000");
-    setMonthlySalary("2800000");
+    setHourlyWage(String(DEFAULT_HOURLY_WAGE));
+    setMonthlySalary(String(DEFAULT_MONTHLY_SALARY));
     setRoundingUnit("10");
     setDefaultBreakMinutes("0");
     setEmploymentStartedOn(defaultStartedOn);
@@ -752,9 +760,10 @@ export function AdminPanelClient({
                           value={hourlyWage}
                           onChange={(e) => setHourlyWage(e.target.value)}
                           required
-                          min={1}
-                          max={1000000}
-                          step={100}
+                          inputMode="numeric"
+                          min={HOURLY_WAGE_INPUT.min}
+                          max={HOURLY_WAGE_INPUT.max}
+                          step={HOURLY_WAGE_INPUT.step}
                           className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-[15px] text-ink-primary tabular-nums focus:border-accent-amber focus:outline-none"
                         />
                       </label>
@@ -813,9 +822,10 @@ export function AdminPanelClient({
                           value={monthlySalary}
                           onChange={(e) => setMonthlySalary(e.target.value)}
                           required
-                          min={1}
-                          max={50000000}
-                          step={10000}
+                          inputMode="numeric"
+                          min={MONTHLY_SALARY_INPUT.min}
+                          max={MONTHLY_SALARY_INPUT.max}
+                          step={MONTHLY_SALARY_INPUT.step}
                           className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-[15px] text-ink-primary tabular-nums focus:border-accent-amber focus:outline-none"
                         />
                       </label>

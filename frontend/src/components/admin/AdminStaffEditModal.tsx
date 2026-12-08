@@ -7,6 +7,12 @@ import {
   deactivateStaffAction,
   updateStaffPayProfileAction,
 } from "@/app/actions/staff";
+import {
+  DEFAULT_HOURLY_WAGE,
+  DEFAULT_MONTHLY_SALARY,
+  HOURLY_WAGE_INPUT,
+  MONTHLY_SALARY_INPUT,
+} from "@/lib/admin/pay-input";
 import type { AdminStaffItem } from "@/lib/admin/staff-list";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import type { PayType } from "@/types/auth";
@@ -55,10 +61,10 @@ function AdminStaffEditModalInner({
     member.payTerm?.payType ?? "HOURLY",
   );
   const [hourlyWage, setHourlyWage] = useState(
-    String(member.payTerm?.hourlyWage ?? 12000),
+    String(member.payTerm?.hourlyWage ?? DEFAULT_HOURLY_WAGE),
   );
   const [monthlySalary, setMonthlySalary] = useState(
-    String(member.payTerm?.monthlySalary ?? 2800000),
+    String(member.payTerm?.monthlySalary ?? DEFAULT_MONTHLY_SALARY),
   );
   const [roundingUnit, setRoundingUnit] = useState<"10" | "1">(
     member.payTerm?.roundingUnit === 1 ? "1" : "10",
@@ -255,8 +261,10 @@ function AdminStaffEditModalInner({
                         <input
                           type="number"
                           required
-                          min={1}
-                          step={100}
+                          inputMode="numeric"
+                          min={HOURLY_WAGE_INPUT.min}
+                          max={HOURLY_WAGE_INPUT.max}
+                          step={HOURLY_WAGE_INPUT.step}
                           value={hourlyWage}
                           onChange={(e) => setHourlyWage(e.target.value)}
                           className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-sm tabular-nums text-ink-primary"
@@ -303,8 +311,10 @@ function AdminStaffEditModalInner({
                       <input
                         type="number"
                         required
-                        min={1}
-                        step={10000}
+                        inputMode="numeric"
+                        min={MONTHLY_SALARY_INPUT.min}
+                        max={MONTHLY_SALARY_INPUT.max}
+                        step={MONTHLY_SALARY_INPUT.step}
                         value={monthlySalary}
                         onChange={(e) => setMonthlySalary(e.target.value)}
                         className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-sm tabular-nums text-ink-primary"
