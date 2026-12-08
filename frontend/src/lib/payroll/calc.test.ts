@@ -3,6 +3,7 @@ import {
   calculateEstimatedPayrollForEmployee,
   isEligiblePayrollTarget,
   isPayrollMonthConfirmable,
+  parseTimestampMicros,
 } from "./calc";
 
 describe("payroll calc utilities", () => {
@@ -108,5 +109,44 @@ describe("payroll calc utilities", () => {
         monthEnd: "2026-11-30",
       }),
     ).toBe(false);
+  });
+});
+
+describe("parseTimestampMicros", () => {
+  const base = BigInt(Date.UTC(2026, 10, 10, 8, 0, 0)) * BigInt(1000);
+
+  it("keeps microseconds that Date would truncate to milliseconds", () => {
+    expect(parseTimestampMicros("2026-11-10T08:00:00.123456+00:00")).toBe(
+      base + BigInt(123456),
+    );
+    expect(parseTimestampMicros("2026-11-10T08:00:00.123999+00:00")).toBe(
+      base + BigInt(123999),
+    );
+  });
+
+  it("pads the trailing zeros PostgreSQL JSON output omits", () => {
+    expect(parseTimestampMicros("2026-11-10T08:00:00.12+00:00")).toBe(
+      base + BigInt(120000),
+    );
+    expect(parseTimestampMicros("2026-11-10T08:00:00+00:00")).toBe(base);
+  });
+
+  it("accepts Z, +09:00, +09 and space-separated forms as the same instant", () => {
+    const expected = base + BigInt(1);
+    expect(parseTimestampMicros("2026-11-10T08:00:00.000001Z")).toBe(expected);
+    expect(parseTimestampMicros("2026-11-10T17:00:00.000001+09:00")).toBe(
+      expected,
+    );
+    expect(parseTimestampMicros("2026-11-10 17:00:00.000001+09")).toBe(
+      expected,
+    );
+    expect(parseTimestampMicros("2026-11-10T17:00:00.000001+0900")).toBe(
+      expected,
+    );
+  });
+
+  it("returns null for unparseable input so the attendance counts as 0 seconds", () => {
+    expect(parseTimestampMicros("not-a-date")).toBeNull();
+    expect(parseTimestampMicros("")).toBeNull();
   });
 });
