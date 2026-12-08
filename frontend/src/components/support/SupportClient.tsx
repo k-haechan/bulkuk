@@ -353,12 +353,15 @@ export function SupportClient({
                 />
                 <button
                   type="button"
+                  disabled={isPending}
                   onClick={() => {
+                    // 접수 요청이 가는 중에는 그 요청에 실린 첨부를 건드리지 않습니다.
+                    if (isPending) return;
                     uploads.detach();
                     setScreenshotPath(null);
                     setPreviewUrl(null);
                   }}
-                  className="absolute right-2 top-2 rounded bg-black/75 px-2.5 py-1 text-[11px] font-bold text-status-rose"
+                  className="absolute right-2 top-2 rounded bg-black/75 px-2.5 py-1 text-[11px] font-bold text-status-rose disabled:opacity-45"
                 >
                   첨부 제거
                 </button>

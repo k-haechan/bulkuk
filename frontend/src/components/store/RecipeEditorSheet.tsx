@@ -125,6 +125,8 @@ function RecipeEditorSheetInner({
   }
 
   function handleRemovePhoto() {
+    // 저장 요청이 가는 중에는 그 요청에 실린 사진을 건드리지 않습니다.
+    if (isPending) return;
     // 이번 편집에서 올린 사진만 지웁니다. 저장된 사진은 저장 후 서버가 정리합니다.
     uploads.detach();
     setImagePath(null);
@@ -283,7 +285,8 @@ function RecipeEditorSheetInner({
                 <button
                   type="button"
                   onClick={handleRemovePhoto}
-                  className="absolute right-2 top-2 rounded-md bg-black/75 px-2.5 py-1 text-[11px] font-bold text-status-rose"
+                  disabled={isPending}
+                  className="absolute right-2 top-2 rounded-md bg-black/75 px-2.5 py-1 text-[11px] font-bold text-status-rose disabled:opacity-45"
                 >
                   사진 제거
                 </button>
