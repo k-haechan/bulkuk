@@ -67,7 +67,7 @@ M1에서는 별도 상시 봇 호스팅 없이 **월 0원 Layer 1 Webhook**으�
 | 역할 영역 | 운영 채널 (`prod`) | 테스트 채널 (`dev`) | Cloudflare Secret 키 | 주요 알림 이벤트 (M1) |
 | :--- | :--- | :--- | :--- | :--- |
 | **근태·근무표** | `#출퇴근-근무표` | `DEV` 근태 테스트 채널 | `DISCORD_WEBHOOK_ATTENDANCE` | 출근/퇴근 체크, 관리자 근태 보정(`ADJUSTED`), 대타·변경 요청 및 결재 |
-| **오픈·마감** | `#오픈-마감` | `DEV` 오픈·마감 테스트 채널 | `DISCORD_WEBHOOK_OPERATIONS` | 매장 오픈, 일일 마감(출퇴근·매뉴얼·전달사항·미처리 필요 물품 요약), 긴급 필요 물품 등록 |
+| **오픈·마감** | `#오픈-마감` | `DEV` 오픈·마감 테스트 채널 | `DISCORD_WEBHOOK_OPERATIONS` | 매장 오픈, 일일 마감(매뉴얼 확인 건수·미처리 필요 물품·내일 오픈 전달사항), 긴급 필요 물품 등록 |
 | **개발자 문의** | `#개발자-문의` | `DEV` 문의 테스트 채널 | `DISCORD_WEBHOOK_SUPPORT` | 문의 접수(`BUG`/`FEATURE`/`HOWTO`/`URGENT`), 앱 상세 링크 `/support/<id>` (`URGENT` 시 개발자 멘션). 링크 호스트는 `NEXT_PUBLIC_APP_URL`로만 결정 |
 
 ### 3.2 Webhook 발급 및 개발자 멘션 ID 확인

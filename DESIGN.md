@@ -96,3 +96,18 @@
 - **도메인 표준 용어 (Ubiquitous Language — 필수 준수):**
   - 근태: `출퇴근 체크`, `출근 체크`, `퇴근 체크`, `퇴근 미체크` (`타각`·`퇴근 누락` 금지)
   - 근무 일정: `근무표`, `근무 일정`, `오픈 담당`, `근무 예정자`, `대타·근무 변경` (`시프트` 금지)
+
+## 6. 구현 편차 (Known Deviations)
+
+이 문서의 값이 디자인 기준이다. 아래는 현재 앱(`frontend/src`)이나 목업(`design/shared/base.css`)이 기준과 다른 곳으로, 어느 쪽을 고칠지는 [#39](https://github.com/k-haechan/bulkuk/issues/39)에서 정한다. 정리되면 이 절에서 지운다.
+
+| 항목 | 이 문서 기준 | 현재 값 | 위치 |
+| :--- | :--- | :--- | :--- |
+| 급여 `확정 완료` 배지 | Violet (`#bab0df` on `#383542`) | Sage Green (`text-status-green` on `#2e4033`) | 앱 `PayrollClient.tsx`, `AdminPayrollTab.tsx` (목업은 Violet) |
+| 고정 월급제(`MONTHLY`)·문의 `IN_PROGRESS` 배지 | Ice Blue (`#b7d2e0` on `#273742`) | `#93c5fd` on `#203044` (`--color-status-blue` 미사용) | 앱 급여·문의 화면 |
+| Gold 배지 배경 | `#473b25` | 대부분 `#423522` (홈 화면만 `#473b25`) | 앱 전반 |
+| `시급제 · HOURLY` 배지 글자색 | `#c0c3b7` | `#d2d5c9` | 앱 `PayrollClient.tsx`, `AdminPayrollTab.tsx` |
+| 상태 글자색 (green / rose / violet) | `#a0c9a5` / `#e9a78e` / `#bab0df` | `#a8d7ad` / `#efac96` / `#cbc2eb` | 목업 `design/shared/base.css` |
+| Ice Blue 배경 | `#273742` | `#28363e` | 목업 `design/shared/base.css` |
+| 기본 서체 Pretendard | 기본 서체로 사용 | 글꼴 스택에 이름만 있고 웹폰트를 불러오지 않아, 기기에 설치돼 있지 않으면 다음 순위 서체로 표시 | 앱 `globals.css`, 목업 `tokens.css` |
+

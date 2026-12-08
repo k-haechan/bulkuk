@@ -222,7 +222,7 @@ stores (매장 기준 좌표·허용 반경)
 | 본인 GPS 출퇴근 체크 · 본인 급여/근무표 조회 | M1 | O | O | O |
 | 매장 레시피북 (`/store/recipes` — 주류/음식, 이미지·재료·설명) | M1 | O (등록·조회·수정·삭제) | O (조회 전용) | O (조회 전용) |
 | 오픈·마감 매뉴얼 (`/store/manuals` + 오픈·마감 체크리스트 연동) | M1 | O (등록·조회·수정·삭제) | O (조회·체크 전용) | O (조회·오픈 시 체크) |
-| 매장 필요 물품 (`/store/supplies` — 현장 소모품·장보기 보드) | M1 | O (전체 등록·완료·수정·삭제) | O (등록·구매 완료·본인 미완료 수정/삭제) | O (등록·본인 미완료 수정/삭제) |
+| 매장 필요 물품 (`/store/supplies` — 현장 소모품·장보기 보드) | M1 | O (전체 등록·완료·수정·삭제) | O (등록·구매 완료·미완료 건 수정·본인 미완료 삭제) | O (등록·본인 미완료 수정/삭제) |
 | 매장 오픈 처리 및 전일 마감 전달사항 확인 | M1 | O (출근 체크 불필요) | O (출근 체크 후) | 오픈 담당 배정 시 O |
 | 직원 등록 · 급여(시급/월급)·직급 설정 · 초대 코드 발급 | M1 | O | X | X |
 | 전체 근무표 조회 · 대타/근무 변경 결재 | M1 | O | O | X (본인 요청만) |
@@ -258,7 +258,7 @@ stores (매장 기준 좌표·허용 반경)
   * `profiles`는 이름·역할·재직 여부만 담아 PII가 0%이므로 소속 매장 재직자 전원(`OWNER`/`MANAGER`/`CREW`)의 `SELECT`를 안전하게 허용한다(별도 공용 View 우회 불필요).
   * `employee_pay_profiles`와 `employee_pay_terms`는 급여 정보와 민감정보를 격리한다. 사장과 본인만 조회하며 급여 변경은 사장 권한 검증을 거치는 서버 경로에서 수행한다.
 * **`CREW`:** 본인 급여 조건·근태·근무 일정·급여 스냅샷·문의 조회 및 문의 작성 허용. 본인 근무 변경 신청은 `request_shift_change` RPC를 사용한다. 매장 공용 `recipes`·`operation_manuals` 조회 전용, `supply_requests` 조회·등록 및 본인 미완료(`NEEDED`) 건만 제한 수정(`status = 'NEEDED'` 불변 `WITH CHECK`)·삭제 허용. 당일 `shifts.is_open_shift = true`인 경우에만 직전 마감 전달사항 조회 및 서버 경유 오픈 허용. 매장 영업일 상태(상태·오픈/마감 시각)는 서버 전용 읽기 조회로만 받는다.
-* **`MANAGER`:** 매장 전체 `daily_operations`, `attendance_logs`, `shifts`, `recipes`·`operation_manuals`(조회 전용), `supply_requests`(조회·등록·구매 완료/재오픈·본인 미완료 수정/삭제), 재고(M2), 발주 초안(M3) 접근 허용. `support_inquiries`는 본인 작성 행 조회·작성. 타인 `employee_pay_profiles`·`payroll_snapshots` 및 경영 손익 대시보드·고정비 조회(M4) 차단. 근태 확정에 필요한 다른 직원의 급여 형태·기본 휴게 분은 금액을 제외한 서버 전용 읽기 조회로만 받는다.
+* **`MANAGER`:** 매장 전체 `daily_operations`, `attendance_logs`, `shifts`, `recipes`·`operation_manuals`(조회 전용), `supply_requests`(조회·등록·구매 완료/재오픈·미완료 건 수정·본인 미완료 삭제), 재고(M2), 발주 초안(M3) 접근 허용. `support_inquiries`는 본인 작성 행 조회·작성. 타인 `employee_pay_profiles`·`payroll_snapshots` 및 경영 손익 대시보드·고정비 조회(M4) 차단. 근태 확정에 필요한 다른 직원의 급여 형태·기본 휴게 분은 금액을 제외한 서버 전용 읽기 조회로만 받는다.
 * **`OWNER`:** 소속 매장(`store_id`)의 전체 데이터 및 집계 View 조회와 기능별 관리자 작업을 허용한다.
 * **핵심 쓰기.** 영업일·근태·급여 확정·근무 일정·직원 프로필·초대 코드·급여 조건 데이터는 사장을 포함한 직원 세션에 읽기 권한만 부여한다. 쓰기는 Next.js가 인증과 역할을 검증해 호출하는 서버 전용(`service_role`) RPC에서 처리한다(세션 기반 RPC는 `redeem_invite_code`, `request_shift_change`만 허용). [M1 쓰기 권한](milestones/m1/trd.md#21-rls-헬퍼-함수-및-security-definer-가드)
 * **서버 전용 읽기 조회.** RLS 세션으로는 해당 역할에 보이지 않지만 화면에 필요한 최소 값은, 반환 컬럼을 고정한 서버 전용(`service_role`) 함수로 읽는다. 금액·연락처·계좌·마감 전달사항은 이 경로에 싣지 않는다. [ADR-0011](adr/0011-m1-서버-전용-읽기-조회.md)

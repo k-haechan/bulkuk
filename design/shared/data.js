@@ -11,7 +11,7 @@
    ========================================================================== */
 
 window.BK = (() => {
-  const KEY = "bulkuk.m1.v3.design";
+  const KEY = "bulkuk.m1.v4.design";
 
   const roles = { OWNER: "사장", MANAGER: "매니저", CREW: "크루" };
   const payTypes = { HOURLY: "시급제", MONTHLY: "월급제" };
@@ -204,7 +204,7 @@ window.BK = (() => {
     };
 
     const s = {
-      version: 3,
+      version: 4,
       active: "d",
       day,
       offline: false,
@@ -365,7 +365,7 @@ window.BK = (() => {
   function loadRaw() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s?.version === 3 && s.people && s.records && s.recipes && s.manuals && s.supplies) return s;
+      if (s?.version === 4 && s.people && s.records && s.recipes && s.manuals && s.supplies) return s;
     } catch {}
     return seed();
   }
