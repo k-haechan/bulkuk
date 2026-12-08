@@ -12,7 +12,28 @@ interface VerifyGpsRequestBody {
   action?: unknown;
   latitude?: unknown;
   longitude?: unknown;
+  /**
+   * Sent by the client for the request contract (TRD 3.1) but not evaluated
+   * here: a poor accuracy only prompts a re-measure on the client (PRD M1-F01),
+   * and the server decides on the Haversine distance alone.
+   */
   accuracy?: unknown;
+}
+
+/** `request.json()` resolves for any JSON value (`null`, arrays, strings…). */
+function isJsonObject(value: unknown): value is VerifyGpsRequestBody {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function invalidPayloadResponse(): NextResponse {
+  return NextResponse.json(
+    {
+      ok: false,
+      code: "INVALID_PAYLOAD",
+      message: "요청 형식이 올바르지 않습니다.",
+    },
+    { status: 400 },
+  );
 }
 
 interface StoreGpsRow {
@@ -150,18 +171,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  let body: VerifyGpsRequestBody;
+  let body: unknown;
   try {
-    body = (await request.json()) as VerifyGpsRequestBody;
+    body = await request.json();
   } catch {
-    return NextResponse.json(
-      {
-        ok: false,
-        code: "INVALID_PAYLOAD",
-        message: "요청 형식이 올바르지 않습니다.",
-      },
-      { status: 400 },
-    );
+    return invalidPayloadResponse();
+  }
+  if (!isJsonObject(body)) {
+    return invalidPayloadResponse();
   }
 
   const action = body.action;
