@@ -3,7 +3,7 @@
 /* ==========================================================================
    벌컥 (Bulkuk) M1 — Shared Domain Model, Seed Data & Query State Helper
    Synced with origin/main (6d9a798):
-   - M1-F8 Recipes (DRINK 4 pouring styles + sake / FOOD)
+   - M1-F8 Recipes (DRINK 4 pouring styles + sake; FOOD 카테고리는 샘플 없음)
    - M1-F9 Open & Close Manuals + Checklist Snapshots
    - M1-F10 Store Supply Requests (NEEDED / PURCHASED + URGENT)
    - Monthly Salary (MONTHLY) + Adjustment Amount/Note + 409 PAYROLL_LOCKED

@@ -20,7 +20,7 @@
 
 ### Primary Foundation (따뜻한 올리브-차콜 다크 베이스)
 - **Taproom Olive Black (`#151715`)**: `--page` 루트 배경, PWA `background_color` / `theme_color`.
-- **Counter Bar Charcoal (`#191b18` / `#1b1d19`)**: `--bar` 상단 헤더 및 데스크톱 좌측 사이드바 배경.
+- **Counter Bar Charcoal (`#191b18` / `#1b1d19`)**: `--bar`(`#191b18`) 상단 헤더, `--sidebar`(`#1b1d19`) 데스크톱 좌측 사이드바 배경.
 - **Brick Panel (`#20221f`)**: `--panel` 기본 카드, 메트릭 타일, 근무자 리스트 패널 배경.
 - **Keg Surface (`#292b27`)**: `--surface` 보조 컨테이너, 입력창 배경(`#1a1d19`), 주간 캘린더 셀, 눌림/호버 상태.
 - **Mortar Hairline (`#353832`)**: `--line` `1px` 카드 테두리, 리스트 구분선, 사이드바 보더.
@@ -44,7 +44,7 @@
 ### Functional Status States (어스 톤 상태 배지 & 아바타)
 - **On-Duty / Open Sage (`#a0c9a5` on `#2e4033`)**: `영업 중`, `근무 중`, `출근 완료`, `확인 완료`, `승인`, `해결됨(RESOLVED)`.
 - **Alert / Missing Terracotta (`#e9a78e` on `#46332f`)**: `퇴근 미체크`, `근태 확인 필요`, `미근무 처리`, `반려`, `BUG` 문의.
-- **Pending / Open Duty Gold (`#f0c47d` on `#473b25`)**: `오픈 담당`, `미출근 예정자`, `보정 완료`, `결재 대기`, `예상 급여`, `FEATURE` 문의.
+- **Pending / Open Duty Gold (`#f0c47d` on `#473b25`)**: `오픈 담당`, `미출근 예정자`, `보정 완료`, `결재 대기`, 급여 `확정 전 집계`, `FEATURE` 문의.
 - **Review / Closed Violet (`#bab0df` on `#383542`)**: 결재 대기 메트릭 아이콘, `마감 완료`, `급여 확정`, `URGENT`(긴급 장애) 문의.
 - **Monthly Salary / Info Ice Blue (`#b7d2e0` on `#273742`)**: `--blue` 고정 월급제(`MONTHLY`) 배지 및 안내 강조.
 - **Neutral Ash (`#c0c3b7` on `#33362f`)**: `출근 예정`, `퇴근 완료`, `일반 근무`, `시급제 · HOURLY`, `HOWTO` 문의.
@@ -94,5 +94,5 @@
 - **Dual-Viewport Mobile-First PWA:** 모바일 세로(`390×844px`, 패딩 `17px`, 하단 `88px` safe space) 현장 원터치 조작을 최우선으로 설계하되, 사장님·매니저가 매장 태블릿/PC에서 월말 급여 확정과 근무표를 편하게 볼 수 있도록 데스크톱 사이드바(`1580px` max)까지 일관된 토큰으로 반응형 확장합니다.
 - **Spacing Rhythm:** `4px` / `8px` 기반. 메트릭 간격 `12px`(모바일 `8px`), 그리드·스택 간격 `16px`(모바일 `13px`), 패널 패딩 `20px 22px`(모바일 `16px 17px`), 터치 타깃 최소 `44–48px`.
 - **도메인 표준 용어 (Ubiquitous Language — 필수 준수):**
-  - 근태: `출퇴근 체크`, `출근 체크`, `퇴근 체크`, `퇴근 미체크` (`타각`·`퇴근 누락` 지양)
+  - 근태: `출퇴근 체크`, `출근 체크`, `퇴근 체크`, `퇴근 미체크` (`타각`·`퇴근 누락` 금지)
   - 근무 일정: `근무표`, `근무 일정`, `오픈 담당`, `근무 예정자`, `대타·근무 변경` (`시프트` 금지)

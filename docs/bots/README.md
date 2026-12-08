@@ -9,7 +9,7 @@
 ## 1. 디스코드 관리자 관제실 채널 × 독립 봇 매핑 (단일본)
 
 디스코드 서버는 **`OWNER` + `MANAGER` + `DEVELOPER` 전용 관리자 관제실**로 운영합니다(`CREW` 미참여, 앱 전용).  
-M1은 Next.js 내부 `notifyDiscord` 모듈 + 채널별 Webhook(`username`/`avatar_url` 페르소나 지정)으로 **Layer 1(무서버·월 0원 알림)**을 우선 출시하고, 실제 상주 AI 봇을 결합하는 **M1.5 Bot Add-on**에서 **Layer 2 경량 CQRS Read-Only 인프라(`POST /api/bot-query`)**를 추가합니다.
+M1은 Next.js 내부 `notifyDiscord` 모듈 + 채널별 Webhook(`username` 페르소나 지정, 아바타는 Discord Webhook 설정값)으로 **Layer 1(무서버·월 0원 알림)**을 우선 출시하고, 실제 상주 AI 봇을 결합하는 **M1.5 Bot Add-on**에서 **Layer 2 경량 CQRS Read-Only 인프라(`POST /api/bot-query`)**를 추가합니다.
 
 | 채널 | 담당 봇 | 도입 | Layer 1 (앱 무서버 알림·제어) | Layer 2 (상주 AI 봇 · 반응 정책) | CQRS Read Model 경로 (읽기 전용, PII 제외) | 열람 권한 | 프롬프트 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |

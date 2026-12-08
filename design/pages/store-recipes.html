@@ -83,7 +83,7 @@ BKShell.mount({
       storeHubTabs(ctx, "recipes") +
       '<div class="search-row">' +
       tabsBar([["ALL", "전체 (" + ctx.st.recipes.length + ")"], ["DRINK", "주류"], ["FOOD", "음식"]], catFilter, "cat") +
-      '<input type="search" id="recipe-search" class="search-input" placeholder="메뉴명 · 재료 검색 (예: 밀코, 사케, 가라아게)" value="' + e(searchQuery) + '">' +
+      '<input type="search" id="recipe-search" class="search-input" placeholder="메뉴명 · 재료 검색 (예: 밀코, 사케)" value="' + e(searchQuery) + '">' +
       '</div>' +
       cards;
   },

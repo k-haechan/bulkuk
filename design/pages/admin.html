@@ -109,16 +109,16 @@ BKShell.mount({
     if (adminView === "pay") {
       const rows = BK.payrollRows(ctx.st, period);
       const lock = ctx.st.snapshots[period];
-      contents = panel(lock ? "확정 인건비 스냅샷" : "예상 인건비 정산 (LEFT JOIN)",
+      contents = panel(lock ? "총 확정 정산액" : "확정 전 합계",
         '<div class="bigmoney">' + BK.won(rows.reduce((a, r) => a + (r.estimated ?? r.total), 0)) + '</div>' +
         '<p class="hint">' + (lock
           ? "확정일 " + lock.at + " · 불변 스냅샷 보관 중 (해당 월 근태 보정 시 409 PAYROLL_LOCKED 자동 차단)"
-          : "OWNER 제외 재직자 전원(월급제·시급제·0시간 근무자 포함)이 집계되며, 확정 전 직원별 조정 금액(±)을 입력할 수 있습니다.") + '</p>' +
+          : "시급제는 마감된 근무까지, 월급제는 월급 전액 기준입니다. OWNER 제외 재직자 전원(월급제·시급제·0시간 근무자 포함)이 집계되며, 확정 전 직원별 조정 금액(±)을 입력할 수 있습니다.") + '</p>' +
         rows.map(r => {
           const isM = r.payType === "MONTHLY";
           const sub = isM
             ? "고정 월급제 · " + (r.workDays || 0) + "일 (" + BK.hrs(r.minutes) + ")"
-            : BK.hrs(r.minutes) + " 확정 · 보정 " + r.fixes + "건";
+            : BK.hrs(r.minutes) + (lock ? " 확정" : "") + " · 보정 " + r.fixes + "건";
           const adjLine = r.adjustmentAmount
             ? ' · 조정 ' + BK.signedWon(r.adjustmentAmount) + (r.adjustmentNote ? ' (' + e(r.adjustmentNote) + ')' : '')
             : '';

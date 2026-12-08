@@ -28,15 +28,17 @@
 - **Hosting / CI:** Cloudflare Workers / Pages (`@opennextjs/cloudflare`, Root directory: `frontend`, 상업 이용 무료 허용), GitHub Actions
 
 ```bash
-# 앱 & 서버 (스캐폴딩 완료 후 frontend/ 기준 실행)
+# 앱 & 서버 (frontend/ 기준 실행)
 npm --prefix frontend run dev           # Next.js 개발 서버 실행 (Supabase dev 연결)
 npm --prefix frontend run build         # 프로덕션 빌드 검증
 npm --prefix frontend run lint          # ESLint 검사
-npm --prefix frontend exec tsc -- --noEmit  # TypeScript 타입 검사
+npm --prefix frontend run typecheck     # Next 타입 생성 + TypeScript 타입 검사
+npm --prefix frontend run test          # Vitest 단위 테스트
 
 # Supabase DB 마이그레이션 (backend/ 워크디렉터리 · dev 프로젝트 연결 기준)
 supabase --workdir backend migration new <migration_name>  # 새 마이그레이션 SQL 파일 생성
 supabase --workdir backend db push                         # 미적용 마이그레이션을 연결된 dev DB에 반영
+bash backend/supabase/tests/run_db_tests.sh                # 빈 PostgreSQL 17 DB에 마이그레이션 적용 + SQL 회귀 테스트 (dev·prod DB에 실행 금지)
 ```
 
 ---
