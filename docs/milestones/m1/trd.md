@@ -75,7 +75,7 @@
 | `pay_type` | `pay_type` | NOT NULL | `HOURLY` / `MONTHLY` |
 | `hourly_wage` / `monthly_salary` | `integer` | 해당 급여 형태의 값만 양수, 나머지는 NULL | 영업일 시급 또는 고정 월급(원) |
 | `rounding_unit` | `integer` | NOT NULL, DEFAULT `10`, CHECK (`rounding_unit IN (1, 10)`) | 월간 시급 기본급 절사 단위 |
-| `default_break_minutes` | `integer` | NOT NULL, DEFAULT `0`, CHECK (`default_break_minutes >= 0`) | 시급제 일일 마감 기본 프리필 휴게 분 (벌컥 기본 `0분`, 추후 직원별 설정 가능; 월급제는 `0`) |
+| `default_break_minutes` | `integer` | NOT NULL, DEFAULT `0`, CHECK (`default_break_minutes >= 0`) | 시급제 일일 마감 기본 프리필 휴게 분 (벌컥 기본 `0분`, 직원별 설정; 월급제는 `0`). 등록·수정 Server Action이 `0~480` 정수만 허용한다(DB 제약은 `>= 0`) |
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 (`set_updated_at` 트리거) |
 
 * `OWNER`는 급여 정산 제외 대상이므로 `employee_pay_terms` 행을 생성하지 않는다(`create_staff_profile` 및 `employee_pay_terms`는 `MANAGER`/`CREW` 전용).

@@ -54,7 +54,7 @@
 
 ## 3. Typography Rules (타이포그래피 규칙)
 
-- **Primary Sans-Serif — Pretendard / Inter:** 한글(`Pretendard`, fallback `"Apple SD Gothic Neo"`, `"Noto Sans KR"`, `"Malgun Gothic"`)과 숫자·영문(`Inter`) 조합. `word-break: keep-all`을 기본 적용해 한국어 줄바꿈 품질을 유지합니다.
+- **Primary Sans-Serif — Pretendard / Inter:** 한글(`Pretendard`, fallback `"Apple SD Gothic Neo"`, `"Noto Sans KR"`, `"Malgun Gothic"`)과 숫자·영문(`Inter`) 조합. `word-break: keep-all`을 기본 적용해 한국어 줄바꿈 품질을 유지합니다. Pretendard와 Inter는 웹폰트로 내려받지 않고 글꼴 스택의 앞 순위에만 둡니다(외부 CDN 의존 없음). 기기에 설치돼 있으면 사용하고, 없으면 다음 순위의 시스템 서체로 표시합니다.
 - **Tabular Figures:** 근무 시간대(`16:00 – 01:10`), 오픈 시각(`16:30 오픈`), 메트릭 카운트(`4명`), 급여 금액(`1,420,000원`), 6자리 초대 코드(`246810`, monospace `letter-spacing: 0.16em`)에 `font-variant-numeric: tabular-nums`를 적용합니다.
 - **Official Brand Wordmark & Icon:** 사이드바·모바일 상단 바·`/auth` 스플래시에서는 텍스트 폰트 대신 공식 벡터 자산(`frontend/public/brand/bulkuk-wordmark-en-white.svg`, `bulkuk-wordmark-ko-amber.svg`, `bulkuk-logo-stacked-duotone.svg`)을, 파비콘 및 앱 아이콘 베이스로는 맥주 거품 풀블리드 + 공식 `B` 모노그램(`frontend/public/brand/bulkuk-favicon.svg`)을 사용합니다.
 
@@ -96,18 +96,3 @@
 - **도메인 표준 용어 (Ubiquitous Language — 필수 준수):**
   - 근태: `출퇴근 체크`, `출근 체크`, `퇴근 체크`, `퇴근 미체크` (`타각`·`퇴근 누락` 금지)
   - 근무 일정: `근무표`, `근무 일정`, `오픈 담당`, `근무 예정자`, `대타·근무 변경` (`시프트` 금지)
-
-## 6. 구현 편차 (Known Deviations)
-
-이 문서의 값이 디자인 기준이다. 아래는 현재 앱(`frontend/src`)이나 목업(`design/shared/base.css`)이 기준과 다른 곳으로, 어느 쪽을 고칠지는 [#39](https://github.com/k-haechan/bulkuk/issues/39)에서 정한다. 정리되면 이 절에서 지운다.
-
-| 항목 | 이 문서 기준 | 현재 값 | 위치 |
-| :--- | :--- | :--- | :--- |
-| 급여 `확정 완료` 배지 | Violet (`#bab0df` on `#383542`) | Sage Green (`text-status-green` on `#2e4033`) | 앱 `PayrollClient.tsx`, `AdminPayrollTab.tsx` (목업은 Violet) |
-| 고정 월급제(`MONTHLY`) 배지 | Ice Blue (`#b7d2e0` on `#273742`) | `#93c5fd` on `#203044` (`--color-status-blue` 미사용). 문의 `확인 중` 배지도 같은 색을 쓴다 | 앱 급여·문의 화면 |
-| Gold 배지 배경 | `#473b25` | `#423522`(13곳)와 `#473b25`(8곳)가 섞여 있음 | 앱 전반 |
-| `시급제 · HOURLY` 배지 글자색 | `#c0c3b7` | `#d2d5c9` | 앱 `PayrollClient.tsx`, `AdminPayrollTab.tsx` |
-| 상태 글자색 (green / rose / violet) | `#a0c9a5` / `#e9a78e` / `#bab0df` | `#a8d7ad` / `#efac96` / `#cbc2eb` | 목업 `design/shared/base.css` |
-| Ice Blue 배경 | `#273742` | `#28363e` | 목업 `design/shared/base.css` |
-| 기본 서체 Pretendard | 기본 서체로 사용 | 글꼴 스택에 이름만 있고 웹폰트를 불러오지 않아, 기기에 설치돼 있지 않으면 다음 순위 서체로 표시 | 앱 `globals.css`, 목업 `tokens.css` |
-
