@@ -23,8 +23,15 @@ export interface PayrollAdjustmentSummary {
 
 const STORAGE_KEY_PREFIX = "bulkuk:payroll-adjust-draft:";
 
-export function adjustmentDraftKey(yearMonth: string): string {
-  return `${STORAGE_KEY_PREFIX}${yearMonth}`;
+/**
+ * The key carries the owner's profile id as well as the month, so a different
+ * account that signs in on the same browser tab never inherits typed amounts.
+ */
+export function adjustmentDraftKey(
+  ownerProfileId: string,
+  yearMonth: string,
+): string {
+  return `${STORAGE_KEY_PREFIX}${ownerProfileId}:${yearMonth}`;
 }
 
 function isDraftEntry(value: unknown): value is PayrollAdjustmentDraftEntry {

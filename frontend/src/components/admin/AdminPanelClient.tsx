@@ -44,6 +44,7 @@ import type { PayType, UserRole } from "@/types/auth";
 export type AdminTabKey = "staff" | "pay" | "settings";
 
 interface AdminPanelClientProps {
+  actorProfileId: string;
   storeName: string;
   staff: AdminStaffItem[];
   loadError?: string | null;
@@ -93,6 +94,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
 }
 
 export function AdminPanelClient({
+  actorProfileId,
   storeName,
   staff,
   loadError = null,
@@ -554,6 +556,7 @@ export function AdminPanelClient({
         <div className="max-w-[920px]">
           <AdminPayrollTab
             key={payrollData.selectedMonth}
+            actorProfileId={actorProfileId}
             data={payrollData}
             onToast={showToast}
           />

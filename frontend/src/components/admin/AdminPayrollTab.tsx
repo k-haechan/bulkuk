@@ -56,6 +56,8 @@ export interface AdminPayrollMonthData {
 }
 
 interface AdminPayrollTabProps {
+  /** Profile id of the signed-in OWNER; scopes the adjustment draft. */
+  actorProfileId: string;
   data: AdminPayrollMonthData;
   onToast: (message: string) => void;
 }
@@ -74,16 +76,20 @@ function formatYearMonthKr(ym: string): string {
   return `${y}년 ${Number(m)}월`;
 }
 
-export function AdminPayrollTab({ data, onToast }: AdminPayrollTabProps) {
+export function AdminPayrollTab({
+  actorProfileId,
+  data,
+  onToast,
+}: AdminPayrollTabProps) {
   const router = useRouter();
-  // The draft is stored per payroll month outside this component, so switching
+  // The draft is stored per owner and payroll month outside this component, so switching
   // tabs (which unmounts the payroll tab) no longer drops entered adjustments.
   const profileIds = useMemo(
     () => data.rows.map((row) => row.profileId),
     [data.rows],
   );
   const { adjustments, saveAdjustment, clearAdjustments } =
-    usePayrollAdjustmentDraft(data.selectedMonth, profileIds);
+    usePayrollAdjustmentDraft(actorProfileId, data.selectedMonth, profileIds);
   const adjustmentSummary = useMemo(
     () => summarizeAdjustments(adjustments),
     [adjustments],

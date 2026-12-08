@@ -324,6 +324,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
 
   return (
     <AdminPanelClient
+      actorProfileId={session.profile.id}
       storeName={session.storeName}
       staff={staffResult.ok ? staffResult.staff : []}
       loadError={staffResult.ok ? null : staffResult.message}

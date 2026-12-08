@@ -26,14 +26,16 @@ function getServerSnapshot(): string | null {
 }
 
 /**
- * Per-month payroll adjustment draft that outlives the payroll tab's unmount.
- * The snapshot is the raw storage string, so React compares it by value.
+ * Payroll adjustment draft, per owner and month, that outlives the payroll
+ * tab's unmount. The snapshot is the raw storage string, so React compares it
+ * by value.
  */
 export function usePayrollAdjustmentDraft(
+  ownerProfileId: string,
   yearMonth: string,
   profileIds: readonly string[],
 ): PayrollAdjustmentDraftApi {
-  const storageKey = adjustmentDraftKey(yearMonth);
+  const storageKey = adjustmentDraftKey(ownerProfileId, yearMonth);
 
   const raw = useSyncExternalStore(
     subscribeAdjustmentDraft,

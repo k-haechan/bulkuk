@@ -39,7 +39,16 @@ afterEach(() => {
 
 describe("adjustmentDraftKey", () => {
   it("scopes the draft to one payroll month", () => {
-    expect(adjustmentDraftKey("2026-11")).not.toBe(adjustmentDraftKey("2026-12"));
+    expect(adjustmentDraftKey("owner-1", "2026-11")).not.toBe(
+      adjustmentDraftKey("owner-1", "2026-12"),
+    );
+  });
+
+  it("scopes the draft to the owner who typed it", () => {
+    // A second account signing in on the same tab must not inherit amounts.
+    expect(adjustmentDraftKey("owner-1", "2026-11")).not.toBe(
+      adjustmentDraftKey("owner-2", "2026-11"),
+    );
   });
 });
 
@@ -138,7 +147,7 @@ describe("adjustment draft store", () => {
   it("persists a draft to sessionStorage and notifies subscribers", () => {
     // Arrange
     const { data } = stubSessionStorage();
-    const key = adjustmentDraftKey("2031-01");
+    const key = adjustmentDraftKey("owner-1", "2031-01");
     const listener = vi.fn();
     const unsubscribe = subscribeAdjustmentDraft(listener);
 
@@ -156,14 +165,14 @@ describe("adjustment draft store", () => {
   });
 
   it("restores a draft that an earlier mount of the tab left in sessionStorage", () => {
-    const key = adjustmentDraftKey("2031-02");
+    const key = adjustmentDraftKey("owner-1", "2031-02");
     stubSessionStorage({ [key]: JSON.stringify(DRAFT) });
 
     expect(parseAdjustmentDraft(readAdjustmentDraftRaw(key))).toEqual(DRAFT);
   });
 
   it("removes the storage entry when the draft is cleared", () => {
-    const key = adjustmentDraftKey("2031-03");
+    const key = adjustmentDraftKey("owner-1", "2031-03");
     const { data } = stubSessionStorage({ [key]: JSON.stringify(DRAFT) });
 
     writeAdjustmentDraftRaw(key, null);
@@ -173,7 +182,7 @@ describe("adjustment draft store", () => {
   });
 
   it("keeps the draft in memory when sessionStorage is unavailable", () => {
-    const key = adjustmentDraftKey("2031-04");
+    const key = adjustmentDraftKey("owner-1", "2031-04");
     vi.stubGlobal("window", {
       get sessionStorage(): Storage {
         throw new Error("SecurityError");
