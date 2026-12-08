@@ -17,6 +17,7 @@ import {
 import { signOutAction } from "@/app/actions/auth";
 import { runAction } from "@/lib/actions/run-action";
 import { OfflineBanner } from "@/components/shell/OfflineBanner";
+import { useForegroundRefresh } from "@/components/shell/useForegroundRefresh";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import { formatAvatarInitials } from "@/lib/format/avatar";
 import {
@@ -94,6 +95,8 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
     targetHref: string;
   } | null>(null);
   const navTimerRef = useRef<number | null>(null);
+
+  useForegroundRefresh();
 
   useEffect(() => {
     return () => {
