@@ -371,7 +371,7 @@
 * **M1 전송 구현:**
   * Cloudflare 런타임 Secrets: `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, 선택 `DISCORD_DEVELOPER_USER_ID` (`dev`는 테스트 채널, `prod`는 실제 매장 관제실 채널 분리).
   * 요청 페이로드에 채널별 `username`(`벌컥 근태봇` / `벌컥 운영봇` / `벌컥 서포트봇`), `avatar_url`, 구조화된 `embeds[]`를 담아 Discord Webhook API로 `POST` 전송한다. 추후 M3~M4에서 Bot REST API로 교체할 때도 호출부 수정 없이 이 단일 내부 모듈만 교체한다.
-  * `INQUIRY_CREATED` 발송 시 `category === "URGENT"`이고 `DISCORD_DEVELOPER_USER_ID`가 설정되어 있으면 `content`에 `<@DISCORD_DEVELOPER_USER_ID>` 멘션을 포함한다. 스크린샷이 첨부된 경우 만료되는 Signed URL 대신 **앱 내 상세 확인 링크(`https://<app-domain>/support/<inquiry_id>`)**를 Embed에 포함한다.
+  * `INQUIRY_CREATED` 발송 시 `category === "URGENT"`이고 `DISCORD_DEVELOPER_USER_ID`가 설정되어 있으면 `content`에 `<@DISCORD_DEVELOPER_USER_ID>` 멘션을 포함한다. 스크린샷이 첨부된 경우 만료되는 Signed URL 대신 **앱 내 상세 확인 링크(`https://<app-domain>/support/<inquiry_id>`)**를 Embed에 포함한다. `<app-domain>`은 환경 변수 `NEXT_PUBLIC_APP_URL`(`lib/config/app-url.ts`에서 `http(s)` origin만 허용)로만 결정하며, 호출자가 조작할 수 있는 요청 헤더(`Host` / `X-Forwarded-Host`)로 대체하지 않는다. 값이 없거나 잘못되면 서버 로그를 남기고 상대 경로(`/support/<inquiry_id>`)만 싣되 문의 저장은 정상 완료한다.
 * **장애 격리 (Non-Blocking):**
   * 호출부에서는 반드시 Next.js `after(() => notifyDiscord(...))` (Cloudflare Workers `ctx.waitUntil` 자동 연동)로 실행해 응답 지연과 조기 종료를 모두 방지한다.
   * `AbortController` 기반 **최대 3초 타임아웃** 적용. HTTP 429 · 5xx · 네트워크 오류 시 예외를 전파하지 않고 구조화된 오류 로그만 남긴 뒤 정상 종료한다.

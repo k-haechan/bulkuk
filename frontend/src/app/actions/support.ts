@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { after } from "next/server";
 import { getAuthSessionState } from "@/lib/auth/session";
+import { getAppBaseUrl } from "@/lib/config/app-url";
 import {
   buildInquiryCreatedPayload,
   notifyDiscord,
@@ -119,17 +119,10 @@ export async function createSupportInquiryAction(input: {
     };
   }
 
-  let appBaseUrl = process.env.NEXT_PUBLIC_APP_URL ?? null;
-  if (!appBaseUrl) {
-    try {
-      const hdrs = await headers();
-      const host = hdrs.get("x-forwarded-host") ?? hdrs.get("host");
-      const proto = hdrs.get("x-forwarded-proto") ?? "https";
-      if (host) appBaseUrl = `${proto}://${host}`;
-    } catch {
-      appBaseUrl = null;
-    }
-  }
+  // 링크 기준 URL은 배포 설정에서만 읽습니다. 요청 헤더(Host / X-Forwarded-Host)는
+  // 호출자가 조작할 수 있어 디스코드로 나가는 링크에 쓰지 않습니다. 설정이 없으면
+  // 링크만 상대 경로로 내려가고 문의 저장은 그대로 완료됩니다.
+  const appBaseUrl = getAppBaseUrl();
 
   after(() =>
     notifyDiscord(
