@@ -211,7 +211,9 @@ export function CloseWizardClient({
   );
   const [pendingFix, setPendingFix] = useState<BrowserGpsFix | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // A new object per error, so the same message shown twice scrolls twice.
   const [error, setError] = useState<{ message: string } | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const isPreparingSubmitRef = useRef(false);
   const isMountedRef = useRef(false);
   const [isPending, startTransition] = useTransition();
@@ -225,6 +227,18 @@ export function CloseWizardClient({
       isMountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!error) return;
+    // The alert sits next to what was tapped; long lists still need the scroll.
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    errorRef.current?.scrollIntoView({
+      block: "center",
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  }, [error]);
 
   const sortedWorkers = useMemo(() => {
     function getPriority(row: CloseWorkerRow): number {
@@ -305,6 +319,7 @@ export function CloseWizardClient({
       return;
     }
     if (outcome.kind === "invalid_break") {
+      // The value to fix is in STEP 1; the alert is rendered and scrolled to there.
       updateDraft((current) => ({ ...current, step: 1 }));
       setError({
         message: `${outcome.staffName}님의 휴게시간(분)은 0 이상의 정수로 입력해 주세요.`,
@@ -335,6 +350,7 @@ export function CloseWizardClient({
 
   const errorAlert = error ? (
     <div
+      ref={errorRef}
       role="alert"
       className="flex items-start gap-2 rounded-[11px] border border-[#6b433b] bg-[#2e201d] p-3.5 text-xs leading-relaxed text-status-rose"
     >
@@ -442,8 +458,8 @@ export function CloseWizardClient({
         </div>
       )}
 
-      {/* Error */}
-      {errorAlert}
+      {/* Error (STEP 2 shows it next to the submit button instead) */}
+      {step === 1 && errorAlert}
 
       {/* ================= STEP 1: ATTENDANCE VERIFICATION ================= */}
       {step === 1 && (
@@ -1012,6 +1028,9 @@ export function CloseWizardClient({
                 </div>
               </div>
             )}
+
+            {/* Shown where the submit was tapped, not at the top of the screen */}
+            {errorAlert && <div className="mt-4">{errorAlert}</div>}
 
             <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <button
