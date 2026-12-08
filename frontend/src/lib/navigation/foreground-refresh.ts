@@ -9,6 +9,19 @@
 /** 연달아 오는 복귀 이벤트(visibilitychange·pageshow·online)를 한 번으로 묶는 최소 간격. */
 export const FOREGROUND_REFRESH_MIN_INTERVAL_MS = 10_000;
 
+/**
+ * 자동 갱신에서 제외하는 경로. 마감 위저드는 입력량이 가장 많은 화면이라, 갱신이
+ * 실패해 화면이 바뀌는 위험을 아예 지지 않습니다 (제출 시 서버가 최신 상태로 검증).
+ */
+export const FOREGROUND_REFRESH_EXCLUDED_PATHS: readonly string[] = [
+  "/operations/close",
+];
+
+function isExcludedPath(pathname: string): boolean {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return FOREGROUND_REFRESH_EXCLUDED_PATHS.includes(normalized);
+}
+
 export interface ForegroundRefreshInput {
   /** 현재 시각(ms). */
   now: number;
@@ -16,6 +29,8 @@ export interface ForegroundRefreshInput {
   lastRefreshAt: number;
   isVisible: boolean;
   isOnline: boolean;
+  /** 현재 화면 경로. */
+  pathname: string;
 }
 
 export function shouldRefreshOnForeground({
@@ -23,8 +38,10 @@ export function shouldRefreshOnForeground({
   lastRefreshAt,
   isVisible,
   isOnline,
+  pathname,
 }: ForegroundRefreshInput): boolean {
   if (!isVisible || !isOnline) return false;
+  if (isExcludedPath(pathname)) return false;
 
   const elapsedMs = now - lastRefreshAt;
   // 기기 시계가 뒤로 돌아가면 경과 시간이 음수가 됩니다. 이때는 갱신 쪽이 안전합니다.

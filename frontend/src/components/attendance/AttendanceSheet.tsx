@@ -15,6 +15,7 @@ import {
   measureHighAccuracyGps,
   type BrowserGpsFix,
 } from "@/lib/gps/browser";
+import { isAppReachable } from "@/lib/network/reachability";
 import { formatKstTime } from "@/lib/time/format";
 
 export interface ActiveAttendanceSummary {
@@ -35,6 +36,9 @@ interface AttendanceSheetProps {
   todayClosed: boolean;
   myAttendance: ActiveAttendanceSummary | null;
 }
+
+/** "마감 여부 다시 확인"이 서버에 닿지 못했을 때의 화면 전용 오류 코드. */
+const RECHECK_FAILED_CODE = "RECHECK_FAILED";
 
 interface ApiErrorState {
   code: string;
@@ -63,8 +67,16 @@ export function AttendanceSheet({
 
   // 전일 미마감·오늘 마감 여부는 다른 직원의 마감으로 바뀝니다. 시트를 열 때마다
   // 서버 상태를 다시 받아 와, 화면을 열어 둔 사이 풀린 차단이 남지 않게 합니다.
+  // 서버에 닿지 않을 때의 갱신은 전체 페이지 이동으로 폴백하므로 먼저 확인합니다.
   useEffect(() => {
-    if (open) router.refresh();
+    if (!open) return;
+    let isActive = true;
+    void isAppReachable().then((isReachable) => {
+      if (isActive && isReachable) router.refresh();
+    });
+    return () => {
+      isActive = false;
+    };
   }, [open, router]);
 
   if (!open) return null;
@@ -97,8 +109,20 @@ export function AttendanceSheet({
 
   function handleRecheck() {
     if (isRechecking) return;
-    startRecheck(() => {
-      router.refresh();
+    setErrorState(null);
+    startRecheck(async () => {
+      const isReachable = await isAppReachable();
+      if (!isReachable) {
+        setErrorState({
+          code: RECHECK_FAILED_CODE,
+          message: "네트워크 연결을 확인한 뒤 다시 시도해 주세요.",
+        });
+        return;
+      }
+      // await 뒤의 갱신도 대기 표시에 포함되도록 transition으로 다시 감쌉니다.
+      startRecheck(() => {
+        router.refresh();
+      });
     });
   }
 
@@ -333,7 +357,9 @@ export function AttendanceSheet({
                 <p className="font-bold">
                   {errorState.code === "OUT_OF_RADIUS"
                     ? "허용 반경 초과"
-                    : "출퇴근 체크 실패"}
+                    : errorState.code === RECHECK_FAILED_CODE
+                      ? "마감 여부 확인 실패"
+                      : "출퇴근 체크 실패"}
                 </p>
                 <p>{errorState.message}</p>
                 {errorState.code === "OUT_OF_RADIUS" &&
