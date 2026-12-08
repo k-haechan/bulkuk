@@ -803,7 +803,6 @@ export function AdminPanelClient({
                             }
                             min={0}
                             max={480}
-                            step={5}
                             className="mt-1.5 min-h-[42px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-sm text-ink-primary tabular-nums focus:border-accent-amber focus:outline-none"
                           />
                         </label>

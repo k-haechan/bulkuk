@@ -198,6 +198,18 @@ export async function updateStaffPayProfileAction(input: {
   if (input.employmentEndedOn && !DATE_PATTERN.test(input.employmentEndedOn)) {
     return { ok: false, message: "퇴사일 형식이 올바르지 않습니다." };
   }
+  if (
+    input.payType === "HOURLY" &&
+    typeof input.defaultBreakMinutes === "number" &&
+    (!Number.isInteger(input.defaultBreakMinutes) ||
+      input.defaultBreakMinutes < 0 ||
+      input.defaultBreakMinutes > 480)
+  ) {
+    return {
+      ok: false,
+      message: "기본 휴게시간은 0분 이상 480분 이하의 정수로 입력해 주세요.",
+    };
+  }
 
   const admin = createSupabaseAdminClient();
   const { error } = await admin.rpc("update_staff_pay_profile", {
@@ -220,7 +232,7 @@ export async function updateStaffPayProfileAction(input: {
         : null,
     p_default_break_minutes:
       input.payType === "HOURLY" && typeof input.defaultBreakMinutes === "number"
-        ? Math.max(0, Math.trunc(input.defaultBreakMinutes))
+        ? input.defaultBreakMinutes
         : null,
     p_phone: input.phone?.trim() ? input.phone.trim() : null,
     p_bank_account: input.bankAccount?.trim() ? input.bankAccount.trim() : null,

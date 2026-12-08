@@ -651,7 +651,7 @@ export function ShiftsClient({
                             {shift.staffName}
                           </span>
                           {shift.isOpenShift ? (
-                            <span className="rounded bg-[#423522] px-2 py-0.5 text-[10px] font-bold text-status-gold">
+                            <span className="rounded bg-[#473b25] px-2 py-0.5 text-[10px] font-bold text-status-gold">
                               오픈 담당
                             </span>
                           ) : (
@@ -762,7 +762,7 @@ export function ShiftsClient({
                           {formatBusinessDateKr(req.businessDate)}
                         </span>
                         {req.requestStatus === "PENDING" ? (
-                          <span className="rounded bg-[#423522] px-2 py-0.5 text-[10px] font-bold text-status-gold">
+                          <span className="rounded bg-[#473b25] px-2 py-0.5 text-[10px] font-bold text-status-gold">
                             결재 대기
                           </span>
                         ) : req.requestStatus === "APPROVED" ? (
