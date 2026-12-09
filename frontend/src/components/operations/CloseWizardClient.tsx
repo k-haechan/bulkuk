@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -35,17 +35,19 @@ import { breakInputKey } from "@/lib/operations/break-minutes";
 import {
   evaluateCloseReadiness,
   findSelfOpenRow,
-  prepareCloseSubmission,
+  runCloseAttempt,
+  type CloseAttemptFailure,
   type CloseSubmissionInput,
-  type CloseSubmissionOutcome,
 } from "@/lib/operations/close-submission";
 import {
   HANDOVER_MEMO_MAX_LENGTH,
+  clearAwayCloseFailure,
   clearDraftBreakInputs,
+  formatAwayCloseFailure,
   pruneCloseWizardDraft,
+  recordAwayCloseFailure,
   setDraftBreakInput,
   setDraftManualChecked,
-  type CloseWizardDraft,
 } from "@/lib/operations/close-wizard-draft";
 import { useCloseWizardDraft } from "@/lib/operations/use-close-wizard-draft";
 import { formatBusinessDateKr, formatKstTime } from "@/lib/time/format";
@@ -85,9 +87,6 @@ interface CloseWizardClientProps {
   urgentSuppliesCount: number;
 }
 
-const CLOSE_NOT_READY_MESSAGE =
-  "마감 조건이 바뀌었어요. 출퇴근 확인·필수 매뉴얼·전달사항을 확인한 뒤 다시 시도해 주세요.";
-
 export function CloseWizardClient({
   actorProfileId,
   actorRole,
@@ -106,19 +105,18 @@ export function CloseWizardClient({
   const router = useRouter();
 
   // Every input of the wizard lives in a per-operation session draft, so it
-  // survives leaving the screen (supply list, bottom tabs) and coming back.
+  // survives leaving the screen (supply list, bottom tabs) and coming back. The
+  // progress of the close attempt lives next to it for the same reason: the
+  // attempt goes on after the screen is left.
   const {
     draft: storedDraft,
     updateDraft,
     readLatestDraft,
-    clearDraft,
+    submissionPhase,
+    readSubmissionPhase,
+    setSubmissionPhase,
+    sealClosedDraft,
   } = useCloseWizardDraft(actorProfileId, operationId);
-
-  // Shown in place of the cleared draft once the close succeeded, so the form
-  // does not flash back to an empty STEP 1 while the screen is being left.
-  const [submittedDraft, setSubmittedDraft] = useState<CloseWizardDraft | null>(
-    null,
-  );
 
   const draftScope = useMemo(
     () => ({
@@ -128,8 +126,8 @@ export function CloseWizardClient({
     [closeManuals, workerRows],
   );
   const draft = useMemo(
-    () => pruneCloseWizardDraft(submittedDraft ?? storedDraft, draftScope),
-    [draftScope, storedDraft, submittedDraft],
+    () => pruneCloseWizardDraft(storedDraft, draftScope),
+    [draftScope, storedDraft],
   );
 
   const screen = useMemo(
@@ -159,6 +157,8 @@ export function CloseWizardClient({
 
   // The final submit reads the screen again after the GPS measurement; the ref
   // gives that code the props of the latest render instead of the tapped one.
+  // Once the screen is left it keeps the last props, which is all there is to
+  // know about the attendance and manuals; the inputs come from the draft store.
   const screenRef = useRef(screen);
   useEffect(() => {
     screenRef.current = screen;
@@ -206,20 +206,20 @@ export function CloseWizardClient({
     null,
   );
   const [showSupplySheet, setShowSupplySheet] = useState(false);
-  const [gpsPhase, setGpsPhase] = useState<"idle" | "measuring" | "low_accuracy">(
-    "idle",
+  // A fix too coarse to use without asking; the user decides in the panel.
+  const [lowAccuracyFix, setLowAccuracyFix] = useState<BrowserGpsFix | null>(
+    null,
   );
-  const [pendingFix, setPendingFix] = useState<BrowserGpsFix | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   // A new object per error, so the same message shown twice scrolls twice.
   const [error, setError] = useState<{ message: string } | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
-  const isPreparingSubmitRef = useRef(false);
   const isMountedRef = useRef(false);
-  const [isPending, startTransition] = useTransition();
 
-  const isSubmitting = isPending || submittedDraft !== null;
-  const isMeasuringGps = gpsPhase === "measuring";
+  // "closed" keeps the screen locked while it is being left for /operations.
+  const isSubmitting =
+    submissionPhase === "submitting" || submissionPhase === "closed";
+  const isMeasuringGps = submissionPhase === "measuring";
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -227,6 +227,23 @@ export function CloseWizardClient({
       isMountedRef.current = false;
     };
   }, []);
+
+  // A close attempt that failed after the screen was left waits in the draft.
+  // It is shown once: moved into this screen's error and removed from the draft,
+  // so it does not come back on the next visit or reload.
+  const { awayFailure } = storedDraft;
+  const [shownAwayFailure, setShownAwayFailure] = useState<string | null>(null);
+  if (awayFailure !== shownAwayFailure) {
+    // Adjusting state while rendering: the draft is an external store, and the
+    // error has to be on screen in the same paint that restores STEP 2.
+    setShownAwayFailure(awayFailure);
+    if (awayFailure !== null) {
+      setError({ message: formatAwayCloseFailure(awayFailure) });
+    }
+  }
+  useEffect(() => {
+    if (awayFailure !== null) updateDraft(clearAwayCloseFailure);
+  }, [awayFailure, updateDraft]);
 
   useEffect(() => {
     if (!error) return;
@@ -284,67 +301,52 @@ export function CloseWizardClient({
     return { ...latest, draft: pruneCloseWizardDraft(readLatestDraft(), scope) };
   }
 
-  async function handleFinalCloseClick(acceptedFix: BrowserGpsFix | null) {
-    if (isPreparingSubmitRef.current || isSubmitting) return;
-    isPreparingSubmitRef.current = true;
-    setError(null);
-    setPendingFix(null);
-    setGpsPhase(isSelfCovered && acceptedFix === null ? "measuring" : "idle");
-
-    // Edits made while the location is measured are part of the payload:
-    // `prepareCloseSubmission` reads the screen again after the measurement.
-    let outcome: CloseSubmissionOutcome;
-    try {
-      outcome = await prepareCloseSubmission({
-        readInput: readSubmissionInput,
-        measureGps: () => measureHighAccuracyGps(8000),
-        acceptedFix,
-      });
-    } finally {
-      isPreparingSubmitRef.current = false;
-    }
-    // Leaving the screen while the location was measured cancels the attempt:
-    // the store is never closed behind a screen the user is no longer on.
-    if (!isMountedRef.current) return;
-
-    if (outcome.kind === "low_accuracy") {
-      setPendingFix(outcome.fix);
-      setGpsPhase("low_accuracy");
+  function showCloseFailure(failure: CloseAttemptFailure) {
+    if (failure.kind === "low_accuracy") {
+      setLowAccuracyFix(failure.fix);
       return;
     }
-    setGpsPhase("idle");
-
-    if (outcome.kind === "gps_failed") {
-      setError({ message: outcome.message });
-      return;
-    }
-    if (outcome.kind === "invalid_break") {
-      // The value to fix is in STEP 1; the alert is rendered and scrolled to there.
+    if (failure.backToStep1) {
+      // The alert is rendered and scrolled to in STEP 1, where the value is.
       updateDraft((current) => ({ ...current, step: 1 }));
-      setError({
-        message: `${outcome.staffName}님의 휴게시간(분)은 0 이상의 정수로 입력해 주세요.`,
-      });
-      return;
     }
-    if (outcome.kind === "not_ready") {
-      setError({ message: CLOSE_NOT_READY_MESSAGE });
-      return;
-    }
+    setError({ message: failure.message });
+  }
 
-    const { payload } = outcome;
-    startTransition(async () => {
-      const res = await runAction(() => closeStoreAction(payload));
+  function handleFinalCloseClick(acceptedFix: BrowserGpsFix | null) {
+    // Read from the store, not from this render: neither a double tap nor a
+    // wizard opened again while an attempt is running starts a second one.
+    if (readSubmissionPhase() !== null) return;
+    setError(null);
+    setLowAccuracyFix(null);
+    updateDraft(clearAwayCloseFailure);
 
-      if (!res.ok) {
-        setError({ message: res.message });
-        return;
-      }
-
-      // The operation is closed: its draft must not come back.
-      setSubmittedDraft(readLatestDraft());
-      clearDraft();
-      router.push("/operations");
-      router.refresh();
+    // The tap is the decision to close: the attempt runs to its end even when
+    // the screen is left meanwhile. From here on only `screen.show` touches
+    // this component, and only while it is mounted; the rest goes through the
+    // draft store and the router, which outlive it.
+    void runCloseAttempt({
+      // Edits made while the location is measured are part of the payload:
+      // the screen is read again after the measurement.
+      readInput: readSubmissionInput,
+      measureGps: () => measureHighAccuracyGps(8000),
+      acceptedFix,
+      submit: (payload) => runAction(() => closeStoreAction(payload)),
+      screen: {
+        isOnScreen: () => isMountedRef.current,
+        show: showCloseFailure,
+      },
+      store: {
+        setPhase: setSubmissionPhase,
+        finishClosed: () => {
+          // The operation is closed: its draft must not come back.
+          sealClosedDraft();
+          router.push("/operations");
+          router.refresh();
+        },
+        recordAwayFailure: (failure) =>
+          updateDraft((current) => recordAwayCloseFailure(current, failure)),
+      },
     });
   }
 
@@ -1000,19 +1002,19 @@ export function CloseWizardClient({
             />
 
             {/* Low accuracy warning for MANAGER solo close */}
-            {gpsPhase === "low_accuracy" && pendingFix && (
+            {lowAccuracyFix && (
               <div
                 role="alert"
                 className="mt-4 space-y-3 rounded-[11px] border border-[#6b5732] bg-[#2c2519] p-3.5"
               >
                 <p className="text-xs font-bold text-status-gold">
-                  동시 퇴근 GPS 정확도 낮음 (±{Math.round(pendingFix.accuracy)}m)
+                  동시 퇴근 GPS 정확도 낮음 (±{Math.round(lowAccuracyFix.accuracy)}m)
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     disabled={isSubmitting}
-                    onClick={() => void handleFinalCloseClick(null)}
+                    onClick={() => handleFinalCloseClick(null)}
                     className="min-h-[40px] rounded-[9px] bg-accent-amber px-3 text-xs font-bold text-accent-amber-ink disabled:opacity-45"
                   >
                     다시 측정
@@ -1020,7 +1022,7 @@ export function CloseWizardClient({
                   <button
                     type="button"
                     disabled={isSubmitting}
-                    onClick={() => void handleFinalCloseClick(pendingFix)}
+                    onClick={() => handleFinalCloseClick(lowAccuracyFix)}
                     className="min-h-[40px] rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-semibold text-ink-primary disabled:opacity-45"
                   >
                     현재 값으로 마감 시도
@@ -1046,7 +1048,7 @@ export function CloseWizardClient({
               <button
                 type="button"
                 disabled={!canSubmitClose || isSubmitting || isMeasuringGps}
-                onClick={() => void handleFinalCloseClick(null)}
+                onClick={() => handleFinalCloseClick(null)}
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] hover:bg-accent-amber-hover disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-2"
               >
                 {isMeasuringGps ? (

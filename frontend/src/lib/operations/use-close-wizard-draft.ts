@@ -4,16 +4,25 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   closeWizardDraftKey,
   parseCloseWizardDraft,
+  readCloseSubmissionPhase,
   readCloseWizardDraftRaw,
+  readCloseWizardDraftViewRaw,
+  releaseClosedCloseWizardDraft,
   removeStaleCloseWizardDrafts,
+  sealClosedCloseWizardDraft,
   serializeCloseWizardDraft,
   subscribeCloseWizardDraft,
+  writeCloseSubmissionPhase,
   writeCloseWizardDraftRaw,
+  type CloseSubmissionPhase,
   type CloseWizardDraft,
 } from "@/lib/operations/close-wizard-draft";
 
 interface CloseWizardDraftApi {
-  /** The stored draft as of this render. */
+  /**
+   * The draft to show in this render: the stored one, or the one that was sent
+   * once the operation is closed.
+   */
   draft: CloseWizardDraft;
   /**
    * Applies a change on top of the stored draft (not the rendered one), so
@@ -22,16 +31,23 @@ interface CloseWizardDraftApi {
   updateDraft: (change: (draft: CloseWizardDraft) => CloseWizardDraft) => void;
   /** The stored draft right now, for code that runs after an `await`. */
   readLatestDraft: () => CloseWizardDraft;
-  clearDraft: () => void;
+  /** Progress of the close attempt for this draft, as of this render. */
+  submissionPhase: CloseSubmissionPhase | null;
+  /** The progress right now, to refuse a second attempt on a double tap. */
+  readSubmissionPhase: () => CloseSubmissionPhase | null;
+  setSubmissionPhase: (phase: "measuring" | "submitting" | null) => void;
+  /** The operation is closed: removes the draft and locks what is shown. */
+  sealClosedDraft: () => void;
 }
 
-function getServerSnapshot(): string | null {
+function getServerSnapshot(): null {
   return null;
 }
 
 /**
- * Close wizard input, per actor and operation, that outlives the wizard's
- * unmount. The snapshot is the raw storage string, so React compares it by value.
+ * Close wizard input and close progress, per actor and operation, that outlive
+ * the wizard's unmount. Every function returned here only touches the store, so
+ * a close attempt may keep calling them after the user has left the screen.
  */
 export function useCloseWizardDraft(
   actorProfileId: string,
@@ -39,9 +55,15 @@ export function useCloseWizardDraft(
 ): CloseWizardDraftApi {
   const storageKey = closeWizardDraftKey(actorProfileId, operationId);
 
+  // The snapshot is the raw storage string, so React compares it by value.
   const raw = useSyncExternalStore(
     subscribeCloseWizardDraft,
-    () => readCloseWizardDraftRaw(storageKey),
+    () => readCloseWizardDraftViewRaw(storageKey),
+    getServerSnapshot,
+  );
+  const submissionPhase = useSyncExternalStore(
+    subscribeCloseWizardDraft,
+    () => readCloseSubmissionPhase(storageKey),
     getServerSnapshot,
   );
 
@@ -49,6 +71,7 @@ export function useCloseWizardDraft(
 
   useEffect(() => {
     removeStaleCloseWizardDrafts(storageKey);
+    releaseClosedCloseWizardDraft(storageKey);
   }, [storageKey]);
 
   const readLatestDraft = useCallback(
@@ -58,6 +81,8 @@ export function useCloseWizardDraft(
 
   const updateDraft = useCallback(
     (change: (draft: CloseWizardDraft) => CloseWizardDraft) => {
+      // Nothing is written behind a closed operation: its draft must stay gone.
+      if (readCloseSubmissionPhase(storageKey) === "closed") return;
       writeCloseWizardDraftRaw(
         storageKey,
         serializeCloseWizardDraft(change(readLatestDraft())),
@@ -66,9 +91,29 @@ export function useCloseWizardDraft(
     [readLatestDraft, storageKey],
   );
 
-  const clearDraft = useCallback(() => {
-    writeCloseWizardDraftRaw(storageKey, null);
+  const readSubmissionPhase = useCallback(
+    () => readCloseSubmissionPhase(storageKey),
+    [storageKey],
+  );
+
+  const setSubmissionPhase = useCallback(
+    (phase: "measuring" | "submitting" | null) => {
+      writeCloseSubmissionPhase(storageKey, phase);
+    },
+    [storageKey],
+  );
+
+  const sealClosedDraft = useCallback(() => {
+    sealClosedCloseWizardDraft(storageKey);
   }, [storageKey]);
 
-  return { draft, updateDraft, readLatestDraft, clearDraft };
+  return {
+    draft,
+    updateDraft,
+    readLatestDraft,
+    submissionPhase,
+    readSubmissionPhase,
+    setSubmissionPhase,
+    sealClosedDraft,
+  };
 }
