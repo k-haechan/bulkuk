@@ -160,6 +160,11 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
   const staffOptions: ShiftStaffOption[] = [];
   for (const row of (profilesRes.data ?? []) as ProfileRow[]) {
     profileMap.set(row.id, row);
+    // 배정·대타 선택지는 재직 중인 직원만 쓴다. 퇴사자는 클라이언트로 보내지 않는다. (#33)
+    // 지난 일정에 표시할 이름은 위 profileMap 으로 서버에서 이미 풀어 둔다.
+    if (!row.is_active) {
+      continue;
+    }
     staffOptions.push({
       id: row.id,
       name: row.name,

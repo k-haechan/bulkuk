@@ -224,19 +224,28 @@ export function ShiftsClient({
     setEditorMode("edit");
   }
 
-  function openRequestModal(preselectShiftId?: string) {
-    const chosenId = preselectShiftId ?? myEligibleShifts[0]?.id ?? "";
-    const chosen = myEligibleShifts.find((s) => s.id === chosenId) ?? null;
-    setReqShiftId(chosenId);
-    setReqSubId("");
-    setReqChangeTime(false);
+  // 변경 희망 시각·'자정 경과' 체크는 항상 지금 고른 일정에서 다시 계산한다.
+  // 고른 일정이 없으면 이전에 열었던 일정의 값이 남지 않도록 기본값으로 되돌린다. (#33)
+  function selectRequestShift(shiftId: string) {
+    const chosen = myEligibleShifts.find((s) => s.id === shiftId) ?? null;
+    setReqShiftId(shiftId);
     if (chosen) {
       const sp = extractKstTimeParts(chosen.scheduledStartAt, chosen.businessDate);
       const ep = extractKstTimeParts(chosen.scheduledEndAt, chosen.businessDate);
       setReqStartHhmm(sp.hhmm);
       setReqEndHhmm(ep.hhmm);
       setReqOvernight(ep.nextDay);
+    } else {
+      setReqStartHhmm("18:00");
+      setReqEndHhmm("23:30");
+      setReqOvernight(false);
     }
+  }
+
+  function openRequestModal(preselectShiftId?: string) {
+    selectRequestShift(preselectShiftId ?? myEligibleShifts[0]?.id ?? "");
+    setReqSubId("");
+    setReqChangeTime(false);
     setReqNote("");
     setReqError(null);
     setShowRequestModal(true);
@@ -353,14 +362,10 @@ export function ShiftsClient({
       return;
     }
 
-    const subName =
-      substituteCandidates.find((s) => s.id === reqSubId)?.name ?? null;
-
     startTransition(async () => {
       const res = await runAction(() => requestShiftChangeAction({
         shiftId: targetShift.id,
         requestedSubstituteId: reqSubId || null,
-        requestedSubstituteName: subName,
         requestedStartAt: reqStartIso,
         requestedEndAt: reqEndIso,
         requestNote: reqNote.trim() || null,
@@ -387,9 +392,6 @@ export function ShiftsClient({
       const res = await runAction(() => reviewShiftAction({
         shiftId: shift.id,
         decision,
-        businessDate: shift.businessDate,
-        targetName: shift.staffName,
-        substituteName: shift.requestedSubstituteName,
       }));
       if (!res.ok) {
         setErrorMsg(res.message);
@@ -1015,7 +1017,7 @@ export function ShiftsClient({
                   <select
                     required
                     value={reqShiftId}
-                    onChange={(e) => setReqShiftId(e.target.value)}
+                    onChange={(e) => selectRequestShift(e.target.value)}
                     className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm text-ink-primary focus:border-accent-amber focus:outline-none"
                   >
                     {myEligibleShifts.map((s) => (

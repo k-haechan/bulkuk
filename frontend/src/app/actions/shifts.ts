@@ -2,6 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import {
+  lookupStoreProfileName,
+  pickRpcText,
+  UNKNOWN_PROFILE_NAME,
+} from "@/lib/auth/profile-name";
 import { getAuthSessionState } from "@/lib/auth/session";
 import {
   buildShiftRequestedPayload,
@@ -11,6 +16,13 @@ import {
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { formatKstTime } from "@/lib/time/format";
+
+/** review_shift 반환값. 이름은 20261209000100 부터 내려온다. */
+interface ReviewShiftRpcResponse {
+  business_date?: string | null;
+  target_name?: string | null;
+  substitute_name?: string | null;
+}
 
 export type ShiftActionResult<T = Record<string, unknown>> =
   | ({ ok: true } & T)
@@ -40,6 +52,37 @@ function mapShiftRpcError(raw: string): { code: string; message: string } {
     return {
       code: "SHIFT_ALREADY_ATTENDED",
       message: "이미 출근 기록이 있는 근무 일정은 삭제하거나 변경 요청할 수 없습니다.",
+    };
+  }
+  if (upper.includes("SHIFT_HAS_ATTENDANCE")) {
+    return {
+      code: "SHIFT_HAS_ATTENDANCE",
+      message: "이미 출근 기록이 있는 근무 일정은 삭제할 수 없습니다.",
+    };
+  }
+  if (upper.includes("SHIFT_NOT_FOUND")) {
+    // SHIFT_NOT_FOUND_OR_FORBIDDEN 도 여기서 함께 처리한다.
+    return {
+      code: "SHIFT_NOT_FOUND",
+      message: "근무 일정을 찾을 수 없습니다. 새로고침 후 다시 확인해 주세요.",
+    };
+  }
+  if (upper.includes("INVALID_SHIFT_PROFILE")) {
+    return {
+      code: "INVALID_SHIFT_PROFILE",
+      message: "재직 중인 직원(사장 제외)만 근무 일정에 배정할 수 있습니다.",
+    };
+  }
+  if (upper.includes("STAFF_NOT_FOUND_OR_INACTIVE")) {
+    return {
+      code: "STAFF_NOT_FOUND_OR_INACTIVE",
+      message: "퇴사 처리된 직원의 변경 요청은 승인할 수 없습니다. 반려해 주세요.",
+    };
+  }
+  if (upper.includes("INVALID_REVIEW_DECISION")) {
+    return {
+      code: "INVALID_REVIEW_DECISION",
+      message: "승인 또는 반려만 선택할 수 있습니다.",
     };
   }
   if (upper.includes("SHIFT_ALREADY_ABSENT")) {
@@ -72,10 +115,19 @@ function mapShiftRpcError(raw: string): { code: string; message: string } {
       message: "재직 중인 다른 직원(사장 제외)만 대타 담당자로 선택할 수 있습니다.",
     };
   }
-  if (upper.includes("INVALID_TIME_RANGE")) {
+  if (
+    upper.includes("INVALID_TIME_RANGE") ||
+    upper.includes("INVALID_SHIFT_TIME_RANGE")
+  ) {
     return {
       code: "INVALID_TIME_RANGE",
       message: "퇴근 예정 시각은 출근 예정 시각보다 늦어야 합니다.",
+    };
+  }
+  if (upper.includes("INCOMPLETE_TIME_CHANGE")) {
+    return {
+      code: "INCOMPLETE_TIME_CHANGE",
+      message: "변경 희망 출근·퇴근 시각을 모두 입력해 주세요.",
     };
   }
   if (upper.includes("EMPTY_SHIFT_CHANGE_REQUEST")) {
@@ -96,10 +148,19 @@ function mapShiftRpcError(raw: string): { code: string; message: string } {
       message: "이미 결재가 완료된 요청입니다.",
     };
   }
+  // 접두 코드(SHIFT_ALREADY_EXISTS)보다 먼저 검사한다.
+  if (upper.includes("SHIFT_ALREADY_EXISTS:SUBSTITUTE")) {
+    return {
+      code: "SUBSTITUTE_SHIFT_ALREADY_EXISTS",
+      message:
+        "대타 직원에게 같은 영업일 근무 일정이 이미 있어 승인할 수 없습니다. 반려하거나 대타 직원의 기존 일정을 먼저 정리해 주세요.",
+    };
+  }
   if (upper.includes("SHIFT_ALREADY_EXISTS") || upper.includes("23505")) {
     return {
       code: "SHIFT_ALREADY_EXISTS",
-      message: "해당 영업일에 이미 배정된 근무 일정이 있습니다.",
+      message:
+        "해당 직원은 이 영업일에 이미 근무 일정이 있습니다. 나눠 근무하는 날은 일정 한 건의 시간을 수정해 주세요.",
     };
   }
   return {
@@ -214,7 +275,6 @@ export async function deleteShiftAction(
 export async function requestShiftChangeAction(input: {
   shiftId: string;
   requestedSubstituteId?: string | null;
-  requestedSubstituteName?: string | null;
   requestedStartAt?: string | null;
   requestedEndAt?: string | null;
   requestNote?: string | null;
@@ -247,19 +307,28 @@ export async function requestShiftChangeAction(input: {
       ? `${formatKstTime(input.requestedStartAt)} – ${formatKstTime(input.requestedEndAt)}`
       : null;
 
-  after(() =>
-    notifyDiscord(
+  // 대타 이름은 브라우저가 보낸 값을 쓰지 않는다. RPC 가 같은 매장·재직 직원으로 검증한
+  // 대타 ID 로 서버가 직접 읽는다. (#33 M-12)
+  const { storeId, name: requesterName, role: requesterRole } = session.profile;
+  const substituteId = input.requestedSubstituteId ?? null;
+
+  after(async () => {
+    const substituteName = substituteId
+      ? ((await lookupStoreProfileName(supabase, storeId, substituteId)) ??
+        UNKNOWN_PROFILE_NAME)
+      : null;
+    await notifyDiscord(
       "ATTENDANCE_SHIFT",
       buildShiftRequestedPayload({
         businessDate: result.business_date,
-        requesterName: session.profile.name,
-        requesterRole: session.profile.role,
-        substituteName: input.requestedSubstituteName ?? null,
+        requesterName,
+        requesterRole,
+        substituteName,
         requestedTimeRange,
         note: input.requestNote?.trim() || null,
       }),
-    ),
-  );
+    );
+  });
 
   revalidatePath("/");
   revalidatePath("/shifts");
@@ -270,9 +339,6 @@ export async function requestShiftChangeAction(input: {
 export async function reviewShiftAction(input: {
   shiftId: string;
   decision: "APPROVED" | "REJECTED";
-  businessDate: string;
-  targetName: string;
-  substituteName?: string | null;
 }): Promise<ShiftActionResult> {
   const session = await getAuthSessionState();
   if (session.status !== "active") {
@@ -283,7 +349,7 @@ export async function reviewShiftAction(input: {
   }
 
   const admin = createSupabaseAdminClient();
-  const { error } = await admin.rpc("review_shift", {
+  const { data, error } = await admin.rpc("review_shift", {
     p_actor_auth_user_id: session.authUserId,
     p_shift_id: input.shiftId,
     p_decision: input.decision,
@@ -294,19 +360,26 @@ export async function reviewShiftAction(input: {
     return { ok: false, code: mapped.code, message: mapped.message };
   }
 
-  after(() =>
-    notifyDiscord(
-      "ATTENDANCE_SHIFT",
-      buildShiftReviewedPayload({
-        businessDate: input.businessDate,
-        decision: input.decision,
-        reviewerName: session.profile.name,
-        reviewerRole: session.profile.role,
-        targetName: input.targetName,
-        substituteName: input.substituteName ?? null,
-      }),
-    ),
-  );
+  // 영업일·요청자·대타 이름은 RPC 가 잠금 안에서 읽어 돌려준 값만 쓴다. (#33 M-12)
+  // 이름을 돌려주지 않는 이전 DB 에서는 이름 자리를 비워 두고, 브라우저 값으로 대신하지 않는다.
+  const result = (data ?? {}) as ReviewShiftRpcResponse;
+  const businessDate = pickRpcText(result.business_date);
+
+  if (businessDate) {
+    after(() =>
+      notifyDiscord(
+        "ATTENDANCE_SHIFT",
+        buildShiftReviewedPayload({
+          businessDate,
+          decision: input.decision,
+          reviewerName: session.profile.name,
+          reviewerRole: session.profile.role,
+          targetName: pickRpcText(result.target_name) ?? UNKNOWN_PROFILE_NAME,
+          substituteName: pickRpcText(result.substitute_name),
+        }),
+      ),
+    );
+  }
 
   revalidatePath("/");
   revalidatePath("/operations");
