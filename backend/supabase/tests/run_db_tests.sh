@@ -73,6 +73,9 @@ psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_rpc_regression.sql"
 echo "==> 3b. Running M1 server-only read lookup test suite..."
 psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_server_read_lookups.sql"
 
+echo "==> 3c. Running M1 estimated-vs-confirmed payroll parity golden test suite..."
+psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_payroll_parity.sql"
+
 echo "==> 4. Running 2-session concurrency test (deactivate_staff vs record_attendance)..."
 psql "${PSQL_ARGS[@]}" <<'SQL'
 INSERT INTO auth.users (id, email) VALUES

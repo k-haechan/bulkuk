@@ -18,6 +18,7 @@ import {
 } from "@/app/actions/support";
 import { runAction } from "@/lib/actions/run-action";
 import { ImageLightbox } from "@/components/store/ImageLightbox";
+import { SignedImage } from "@/components/store/SignedImage";
 import { formatKstDateTime } from "@/lib/time/format";
 
 export interface SupportInquiryDetailData {
@@ -46,6 +47,14 @@ const STATUS_BADGES: Record<
   OPEN: { label: "접수됨", className: "bg-[#473b25] text-status-gold" },
   IN_PROGRESS: { label: "확인 중", className: "bg-[#273742] text-status-blue" },
   RESOLVED: { label: "해결됨", className: "bg-[#2e4033] text-status-green" },
+};
+
+// DESIGN.md "Functional Status States"의 문의 유형별 배지 색.
+const CATEGORY_BADGE_CLASSES: Record<InquiryCategory, string> = {
+  BUG: "bg-[#46332f] text-status-rose",
+  FEATURE: "bg-[#473b25] text-status-gold",
+  HOWTO: "bg-[#33362f] text-[#c0c3b7]",
+  URGENT: "bg-[#383542] text-status-violet",
 };
 
 export function SupportDetailClient({
@@ -116,7 +125,9 @@ export function SupportDetailClient({
       <article className="space-y-4 rounded-[15px] border border-border-line bg-bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="rounded bg-[#33362f] px-2 py-0.5 text-xs font-bold text-accent-amber">
+            <span
+              className={`rounded px-2 py-0.5 text-xs font-bold ${CATEGORY_BADGE_CLASSES[inquiry.category]}`}
+            >
               {inquiry.category}
             </span>
             <span
@@ -144,22 +155,26 @@ export function SupportDetailClient({
             <p className="text-xs font-semibold text-ink-muted">
               첨부 스크린샷 (비공개 단기 서명 링크)
             </p>
-            <button
-              type="button"
-              onClick={() => setLightboxOpen(true)}
-              className="relative overflow-hidden rounded-[12px] border border-border-line"
+            <SignedImage
+              src={inquiry.screenshotUrl}
+              alt="문의 첨부 스크린샷"
+              className="max-h-72 w-auto object-cover"
+              fallbackClassName="max-w-[320px]"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={inquiry.screenshotUrl}
-                alt="문의 첨부 스크린샷"
-                className="max-h-72 w-auto object-cover"
-              />
-              <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-white">
-                <Expand className="h-3 w-3" />
-                크게 보기
-              </span>
-            </button>
+              {(image) => (
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  className="relative overflow-hidden rounded-[12px] border border-border-line"
+                >
+                  {image}
+                  <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-white">
+                    <Expand className="h-3 w-3" />
+                    크게 보기
+                  </span>
+                </button>
+              )}
+            </SignedImage>
           </div>
         )}
 

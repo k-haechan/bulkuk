@@ -129,7 +129,7 @@ bulkuk/
 │   │   │   └── (admin, payroll, time, storage, network, navigation, cron, format ...)  # 도메인별 순수 로직·유틸
 │   │   ├── types/                   # 공용 타입
 │   │   └── proxy.ts                 # 세션 갱신·역할별 페이지 접근 제어 (`/api/*` 제외)
-│   ├── public/                      # PWA 정적 자산 (Next.js 규약 경로)
+│   ├── public/                      # PWA 정적 자산 (Next.js 규약 경로). 하위 폴더를 추가하면 `proxy.ts` 매처 제외 목록에도 추가
 │   │   ├── brand/                   # 벌컥(Bulkuk) 원본 및 다크 모드용 SVG 로고 자산
 │   │   ├── images/                  # 송리단길 매장 외관·생맥주 푸어·메뉴판 맥주잔 WebP 실사 자산
 │   │   ├── manifest.json            # PWA 매니페스트
@@ -274,7 +274,7 @@ stores (매장 기준 좌표·허용 반경)
 
 ## 8. 소유권 무중단 이관 Runbook
 
-> 사업 자산과 배포 파이프라인의 소유권 경계 및 Day-0 `OWNER` 선물 부트스트랩 결정 근거는 [ADR-0002](adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)를, 서비스별 실제 설정 및 이관 체크리스트는 [`docs/infra/`](infra/README.md)([Supabase](infra/supabase.md#6-소유권-무중단-이관-체크리스트--트러블슈팅) · [Kakao/Discord](infra/integrations.md))를 참조합니다.
+> 사업 자산과 배포 파이프라인의 소유권 경계 및 Day-0 `OWNER` 선물 부트스트랩 결정 근거는 [ADR-0002](adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)를, 서비스별 실제 설정 및 이관 체크리스트는 [`docs/infra/`](infra/README.md)([Supabase](infra/supabase.md#6-소유권-무중단-이관-체크리스트--트러블슈팅) · [Kakao/Discord](infra/integrations.md))를, 인계 전 `prod` 데이터를 실제 매장 값으로 채우는 순서와 SQL 템플릿은 [`infra/handover-data.md`](infra/handover-data.md)를 참조합니다.
 
 선물 전달 시점에 URL·API 키·Redirect URI 변경이나 서비스 중단 없이 핵심 사업 자산의 소유권을 친구(`OWNER`)에게 이전하고, 앱 배포·CI/CD 운영 경계를 명확히 분리한다.
 
@@ -287,7 +287,7 @@ stores (매장 기준 좌표·허용 반경)
 2. **카카오 디벨로퍼스:** 본인 계정으로 앱 생성 → 개인 개발자 비즈 앱 전환(이메일 필수 동의 활성화).
 3. **디스코드 관리자 관제실:** ‘벌컥(Bulkuk)’ 전용 디스코드 서버 생성 → `#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의` 채널 및 Webhook 발급(`dev`용 테스트 채널 별도 분리). 추후 커스텀 Bot 도입 시 Discord Developer Portal에서 **‘벌컥(Bulkuk)’ 전용 Team 1개** 아래에 모든 독립 Bot 앱을 생성한다.
 4. **앱 호스팅 (Cloudflare):** 개발자 계정 Cloudflare 무료 티어(`@opennextjs/cloudflare`, `nodejs_compat`)에서 GitHub 연동 배포(`dev`/`main` 환경 분리).
-5. **현장 좌표 보정 & Day-0 `OWNER` 부트스트랩:** `dev` 환경에서 송리단길 매장 실기기 GPS 보정·검증을 완료한 뒤, `prod`에 `stores` 좌표 + 친구용 `OWNER` 프로필(`auth_user_id = NULL`) + 1회용 선물 초대 코드(`created_by = NULL`)를 시딩한다. (개발자 카카오 계정을 `prod` 친구 `OWNER` 행에 바인딩하지 않음)
+5. **Day-0 `OWNER` 부트스트랩 & 현장 좌표 측정:** `prod`에 매장 1행(`stores`, 매장명 + 임시 좌표) + 친구용 `OWNER` 프로필(`auth_user_id = NULL`) + 1회용 선물 초대 코드(`created_by = NULL`)를 시딩한다. 매장의 실제 좌표와 허용 반경은 인계 당일 친구가 매장에서 관리자 화면으로 측정해 저장한다. (개발자 카카오 계정을 `prod` 친구 `OWNER` 행에 바인딩하지 않음)
 
 ### 선물 및 소유권 인계 시점
 1. **Supabase:** 친구 계정 생성 및 무료 슬롯 확인 → 벌컥 조직 초대 → 친구를 `Owner`로 승격 → 본인은 `Developer`로 하향(`Admin` 유지 금지).

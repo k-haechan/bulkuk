@@ -117,6 +117,69 @@ export function isEligiblePayrollTarget(params: {
   return true;
 }
 
+/**
+ * 월급제는 일할 계산 없이 정산월의 월급 전액을 기본급으로 잡는다 (ADR-0008 · ADR-0010).
+ * 퇴사일(마지막 근무 영업일)이 정산월 말일보다 앞선 월급제 직원은 사장이 조정 금액으로
+ * 일할 금액을 직접 넣어야 하므로, 퇴사 처리와 급여 확정 화면이 이 조건으로 안내를 띄운다.
+ * 말일까지 근무한 경우는 한 달을 채웠으므로 해당하지 않는다.
+ */
+export function isMidMonthResignationOnMonthlyPay(params: {
+  payType: PayType | null;
+  employmentEndedOn: string | null;
+  yearMonth: string;
+}): boolean {
+  if (params.payType !== "MONTHLY" || !params.employmentEndedOn) return false;
+  const { monthStart, monthEnd } = getMonthBounds(params.yearMonth);
+  return (
+    params.employmentEndedOn >= monthStart &&
+    params.employmentEndedOn < monthEnd
+  );
+}
+
+const MICROS_PER_SECOND = BigInt(1_000_000);
+
+function toBigInt(value: number): bigint {
+  return Number.isFinite(value) ? BigInt(Math.trunc(value)) : BigInt(0);
+}
+
+/**
+ * `timestamptz` 문자열을 epoch 기준 정수 마이크로초로 읽는다.
+ *
+ * 확정 급여(`confirm_payroll`)는 PostgreSQL의 마이크로초 `numeric`으로 계산한다.
+ * `new Date()`는 밀리초 아래를 버리므로(`.123999` → `.123`) 그대로 쓰면 근태 1건마다
+ * 최대 1ms씩 어긋나고, 월 합계가 절사 경계에 걸리면 예상 급여가 확정 급여와 1원·10원 달라진다.
+ * 그래서 소수 초는 문자열에서 직접 읽는다. PostgreSQL JSON 출력은 끝자리 0을 생략한다(`.12`).
+ */
+export function parseTimestampMicros(value: string): bigint | null {
+  const match =
+    /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/i.exec(
+      value.trim(),
+    );
+  if (!match) {
+    const fallbackMs = new Date(value).getTime();
+    return Number.isFinite(fallbackMs)
+      ? BigInt(fallbackMs) * BigInt(1000)
+      : null;
+  }
+
+  const [, datePart = "", timePart = "", fraction = "", zone = ""] = match;
+  const wholeSecondMs = Date.parse(
+    `${datePart}T${timePart}${normalizeUtcOffset(zone)}`,
+  );
+  if (!Number.isFinite(wholeSecondMs)) return null;
+
+  const fractionMicros = BigInt(fraction.padEnd(6, "0").slice(0, 6) || "0");
+  return BigInt(wholeSecondMs) * BigInt(1000) + fractionMicros;
+}
+
+/** `+09`, `+0900`을 `Date.parse`가 받는 `+09:00` 형태로 맞춘다. */
+function normalizeUtcOffset(zone: string): string {
+  if (zone === "" || zone.toUpperCase() === "Z") return zone.toUpperCase();
+  const sign = zone[0];
+  const digits = zone.slice(1).replace(":", "");
+  return `${sign}${digits.slice(0, 2)}:${digits.slice(2, 4) || "00"}`;
+}
+
 function sortTermsDesc(terms: PayTermInput[]): PayTermInput[] {
   return [...terms].sort((a, b) =>
     b.effectiveFrom.localeCompare(a.effectiveFrom),
@@ -186,22 +249,23 @@ export function calculateEstimatedPayrollForEmployee(params: {
     };
   }
 
-  let totalSeconds = 0;
-  let hourlyNumerator = 0;
+  let totalMicros = BigInt(0);
+  let hourlyNumerator = BigInt(0);
   let adjustedCount = 0;
   let missingPayTerm = false;
   const unconfirmedBreakDates: string[] = [];
   const breakdown: HourlyBreakdownItem[] = [];
 
   for (const att of sortedAttendances) {
-    const startMs = new Date(att.clockInAt).getTime();
-    const endMs = new Date(att.clockOutAt).getTime();
-    const workedSeconds =
-      Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
-        ? (endMs - startMs) / 1000
-        : 0;
+    const startMicros = parseTimestampMicros(att.clockInAt);
+    const endMicros = parseTimestampMicros(att.clockOutAt);
+    const workedMicros =
+      startMicros !== null && endMicros !== null && endMicros > startMicros
+        ? endMicros - startMicros
+        : BigInt(0);
+    const workedSeconds = Number(workedMicros / MICROS_PER_SECOND);
 
-    totalSeconds += workedSeconds;
+    totalMicros += workedMicros;
     if (att.status === "ADJUSTED") {
       adjustedCount += 1;
     }
@@ -216,13 +280,16 @@ export function calculateEstimatedPayrollForEmployee(params: {
         unconfirmedBreakDates.push(att.businessDate);
       }
       const effectiveBreak = att.breakMinutes ?? dayTerm.defaultBreakMinutes ?? 0;
-      const payableSeconds = Math.max(0, workedSeconds - effectiveBreak * 60);
-      hourlyNumerator += payableSeconds * dayTerm.hourlyWage;
+      const breakMicros =
+        toBigInt(effectiveBreak) * BigInt(60) * MICROS_PER_SECOND;
+      const payableMicros =
+        workedMicros > breakMicros ? workedMicros - breakMicros : BigInt(0);
+      hourlyNumerator += payableMicros * toBigInt(dayTerm.hourlyWage);
       breakdown.push({
         businessDate: att.businessDate,
         clockInAt: att.clockInAt,
         clockOutAt: att.clockOutAt,
-        workedSeconds: Math.trunc(workedSeconds),
+        workedSeconds,
         breakMinutes: effectiveBreak,
         hourlyWage: dayTerm.hourlyWage,
         status: att.status,
@@ -232,7 +299,7 @@ export function calculateEstimatedPayrollForEmployee(params: {
         businessDate: att.businessDate,
         clockInAt: att.clockInAt,
         clockOutAt: att.clockOutAt,
-        workedSeconds: Math.trunc(workedSeconds),
+        workedSeconds,
         breakMinutes: 0,
         hourlyWage: 0,
         status: att.status,
@@ -240,14 +307,21 @@ export function calculateEstimatedPayrollForEmployee(params: {
     }
   }
 
-  const totalWorkMinutes = Math.floor(totalSeconds / 60);
+  const totalWorkMinutes = Number(
+    totalMicros / (BigInt(60) * MICROS_PER_SECOND),
+  );
   const roundingUnit =
     monthTerm.payType === "HOURLY" ? monthTerm.roundingUnit || 10 : null;
 
   let basePay = 0;
   if (monthTerm.payType === "HOURLY") {
     const unit = roundingUnit ?? 10;
-    basePay = Math.floor(hourlyNumerator / (3600 * unit)) * unit;
+    // div(SUM(유급 초 × 시급), 3600 × 절사 단위) × 절사 단위 — BigInt 나눗셈은 div()처럼 0 방향 절사다.
+    basePay =
+      Number(
+        hourlyNumerator /
+          (BigInt(3600) * MICROS_PER_SECOND * toBigInt(unit)),
+      ) * unit;
   } else {
     basePay = monthTerm.monthlySalary ?? 0;
   }

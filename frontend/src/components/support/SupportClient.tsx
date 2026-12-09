@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   AlertTriangle,
   Bug,
@@ -19,6 +19,7 @@ import {
   type InquiryStatus,
 } from "@/app/actions/support";
 import { runAction } from "@/lib/actions/run-action";
+import { useUnsavedUploads } from "@/components/store/useUnsavedUploads";
 import { uploadImageToPrivateBucket } from "@/lib/storage/images";
 import { formatKstDateTime } from "@/lib/time/format";
 
@@ -77,6 +78,14 @@ const STATUS_BADGES: Record<
   RESOLVED: { label: "해결됨", className: "bg-[#2e4033] text-status-green" },
 };
 
+// DESIGN.md "Functional Status States"의 문의 유형별 배지 색.
+const CATEGORY_BADGE_CLASSES: Record<InquiryCategory, string> = {
+  BUG: "bg-[#46332f] text-status-rose",
+  FEATURE: "bg-[#473b25] text-status-gold",
+  HOWTO: "bg-[#33362f] text-[#c0c3b7]",
+  URGENT: "bg-[#383542] text-status-violet",
+};
+
 export function SupportClient({
   storeName,
   storeId,
@@ -96,11 +105,21 @@ export function SupportClient({
   const [toast, setToast] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  // 접수하지 않은 스크린샷은 교체·제거하거나 화면을 떠날 때 지웁니다 (Issue #33 · M-9).
+  const uploads = useUnsavedUploads("inquiry-screenshots", null);
+
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   const openCount = inquiries.filter((i) => i.status !== "RESOLVED").length;
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    // 같은 파일을 다시 골라도 change 이벤트가 오도록 선택을 비웁니다.
+    input.value = "";
     if (!file) return;
     setErrorMsg(null);
     setUploading(true);
@@ -117,6 +136,8 @@ export function SupportClient({
       return;
     }
 
+    // 올리는 사이 화면을 떠났으면 방금 올린 파일은 이미 버렸습니다.
+    if (!uploads.attach(uploaded.path)) return;
     setScreenshotPath(uploaded.path);
     setPreviewUrl(URL.createObjectURL(file));
   }
@@ -159,6 +180,7 @@ export function SupportClient({
         return;
       }
 
+      uploads.commit(screenshotPath);
       setTitle("");
       setDescription("");
       setScreenshotPath(null);
@@ -339,11 +361,15 @@ export function SupportClient({
                 />
                 <button
                   type="button"
+                  disabled={isPending}
                   onClick={() => {
+                    // 접수 요청이 가는 중에는 그 요청에 실린 첨부를 건드리지 않습니다.
+                    if (isPending) return;
+                    uploads.detach();
                     setScreenshotPath(null);
                     setPreviewUrl(null);
                   }}
-                  className="absolute right-2 top-2 rounded bg-black/75 px-2.5 py-1 text-[11px] font-bold text-status-rose"
+                  className="absolute right-2 top-2 rounded bg-black/75 px-2.5 py-1 text-[11px] font-bold text-status-rose disabled:opacity-45"
                 >
                   첨부 제거
                 </button>
@@ -356,6 +382,7 @@ export function SupportClient({
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={handleFileChange}
+                disabled={uploading || isPending}
                 className="hidden"
               />
             </label>
@@ -402,7 +429,9 @@ export function SupportClient({
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded bg-[#33362f] px-2 py-0.5 text-[10px] font-bold text-accent-amber">
+                          <span
+                            className={`rounded px-2 py-0.5 text-[10px] font-bold ${CATEGORY_BADGE_CLASSES[item.category]}`}
+                          >
                             {item.category}
                           </span>
                           <span className="text-sm font-extrabold text-ink-primary">

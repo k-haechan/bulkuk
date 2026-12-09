@@ -315,7 +315,7 @@ export function HomeDashboardClient({
             {storeName}
           </h2>
           <p className="mt-1 text-xs text-[#e0dac7] md:text-sm">
-            송파구 백제고분로41길 36 · GPS 허용 반경 {allowedRadiusM}m
+            송파구 백제고분로41길 36 101호 · GPS 허용 반경 {allowedRadiusM}m
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <button
@@ -612,7 +612,7 @@ export function HomeDashboardClient({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-[76px] left-1/2 z-50 w-max max-w-[92vw] -translate-x-1/2 rounded-[10px] bg-[#f1e8d1] px-4 py-2.5 text-sm font-bold text-[#28251e] shadow-xl md:bottom-6"
+          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[92vw] -translate-x-1/2 rounded-[10px] bg-[#f1e8d1] px-4 py-2.5 text-sm font-bold text-[#28251e] shadow-xl md:bottom-6"
         >
           {toast}
         </div>

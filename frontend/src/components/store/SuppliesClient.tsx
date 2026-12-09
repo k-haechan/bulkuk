@@ -64,6 +64,9 @@ export function SuppliesClient({
   const [editUrgency, setEditUrgency] = useState<SupplyUrgency>("NORMAL");
   const [toast, setToast] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // The edit modal covers the page, so its save failure is shown inside the
+  // modal instead of the page-level alert behind the backdrop (Issue #33 · M-10).
+  const [editErrorMsg, setEditErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function canEditItem(item: SupplyItemData): boolean {
@@ -83,6 +86,12 @@ export function SuppliesClient({
     setEditNote(item.quantityNote ?? "");
     setEditUrgency(item.urgency);
     setErrorMsg(null);
+    setEditErrorMsg(null);
+  }
+
+  function closeEdit() {
+    setEditingItem(null);
+    setEditErrorMsg(null);
   }
 
   function handleMarkPurchased(item: SupplyItemData) {
@@ -137,6 +146,7 @@ export function SuppliesClient({
     e.preventDefault();
     if (!editingItem || isPending) return;
     setErrorMsg(null);
+    setEditErrorMsg(null);
     startTransition(async () => {
       const res = await runAction(() => updateSupplyRequestAction({
         id: editingItem.id,
@@ -145,10 +155,10 @@ export function SuppliesClient({
         urgency: editUrgency,
       }));
       if (!res.ok) {
-        setErrorMsg(res.message);
+        setEditErrorMsg(res.message);
         return;
       }
-      setEditingItem(null);
+      closeEdit();
       setToast("물품 정보를 수정했어요.");
       router.refresh();
     });
@@ -375,7 +385,7 @@ export function SuppliesClient({
               </h2>
               <button
                 type="button"
-                onClick={() => setEditingItem(null)}
+                onClick={closeEdit}
                 aria-label="닫기"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-line bg-bg-elevated text-ink-muted"
               >
@@ -384,6 +394,16 @@ export function SuppliesClient({
             </div>
 
             <form onSubmit={handleSaveEdit} className="mt-4 space-y-4">
+              {editErrorMsg && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-[10px] border border-[#6b433b] bg-[#2e201d] p-3 text-xs text-status-rose"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{editErrorMsg}</span>
+                </div>
+              )}
+
               <label className="block space-y-1.5">
                 <span className="text-xs font-semibold text-ink-primary">
                   물품명

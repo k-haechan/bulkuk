@@ -15,6 +15,7 @@ import {
   MONTHLY_SALARY_INPUT,
 } from "@/lib/admin/pay-input";
 import type { AdminStaffItem } from "@/lib/admin/staff-list";
+import { isMidMonthResignationOnMonthlyPay } from "@/lib/payroll/calc";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import type { PayType } from "@/types/auth";
 
@@ -122,12 +123,29 @@ function AdminStaffEditModalInner({
     });
   }
 
+  // 월급제는 일할 계산이 없어 퇴사일이 속한 달의 월급 전액이 정산 대상에 잡힌다 (ADR-0008 · ADR-0010).
+  const deactivateYearMonth = /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(deactivateDate)
+    ? deactivateDate.slice(0, 7)
+    : null;
+  const fullSalaryMonthLabel =
+    deactivateYearMonth &&
+    isMidMonthResignationOnMonthlyPay({
+      payType: member.payTerm?.payType ?? null,
+      employmentEndedOn: deactivateDate,
+      yearMonth: deactivateYearMonth,
+    })
+      ? `${Number(deactivateYearMonth.slice(0, 4))}년 ${Number(deactivateYearMonth.slice(5, 7))}월`
+      : null;
+
   function handleDeactivate() {
     if (isPending) return;
+    const fullSalaryNotice = fullSalaryMonthLabel
+      ? `\n\n⚠ 월급제 직원은 일할 계산이 없어 ${fullSalaryMonthLabel} 급여에 월급 전액이 잡힙니다. 일할 지급이면 월말 급여 확정 화면에서 조정 금액으로 차감해 주세요.`
+      : "";
     if (
       typeof window !== "undefined" &&
       !window.confirm(
-        `${member.name}님을 퇴사(비활성화) 처리하시겠습니까? 즉시 앱 접근이 차단되며 미사용 초대 코드도 만료됩니다.`,
+        `${member.name}님을 퇴사(비활성화) 처리하시겠습니까? 즉시 앱 접근이 차단되며 미사용 초대 코드도 만료됩니다.${fullSalaryNotice}`,
       )
     ) {
       return;
@@ -158,7 +176,7 @@ function AdminStaffEditModalInner({
       aria-labelledby="staff-edit-modal-title"
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#070907bb] backdrop-blur-[2px] sm:items-center sm:p-4"
     >
-      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
+      <div className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
         <div className="flex items-center justify-between border-b border-border-line px-5 py-4">
           <h2
             id="staff-edit-modal-title"
@@ -373,7 +391,22 @@ function AdminStaffEditModalInner({
               <p className="text-[11px] leading-relaxed text-ink-muted">
                 퇴사 처리 시 즉시 모든 앱 접근이 차단되며 미사용 초대 코드도
                 만료됩니다. 과거 급여 스냅샷 및 퇴사월 정산 대상은 유지됩니다.
+                퇴사일은 마지막 근무 영업일로 입력하며, 급여를 이미 확정한 달의
+                날짜는 지정할 수 없습니다.
               </p>
+              {fullSalaryMonthLabel && (
+                <p
+                  role="status"
+                  className="flex items-start gap-1.5 rounded-[8px] border border-[#6b5732] bg-[#2c2519] p-2.5 text-[11px] leading-relaxed text-status-gold"
+                >
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    월급제 직원은 일할 계산이 없어 {fullSalaryMonthLabel}{" "}
+                    급여에 월급 전액이 잡힙니다. 일할 지급이면 월말 급여 확정
+                    화면의 [조정 (+/-)]으로 차감해 주세요.
+                  </span>
+                </p>
+              )}
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="date"
