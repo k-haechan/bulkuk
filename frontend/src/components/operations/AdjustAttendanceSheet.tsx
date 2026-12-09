@@ -149,7 +149,6 @@ function AdjustAttendanceSheetInner({
     startTransition(async () => {
       const res = await runAction(() => adjustAttendanceAction({
         targetProfileId: target.targetProfileId,
-        targetName: target.targetName,
         businessDate: target.businessDate,
         clockInAt: clockInIso,
         clockOutAt: clockOutIso,
