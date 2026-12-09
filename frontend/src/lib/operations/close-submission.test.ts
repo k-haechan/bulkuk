@@ -1,17 +1,27 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BrowserGpsFix, BrowserGpsResult } from "@/lib/gps/browser";
 import {
+  CLOSE_NOT_READY_MESSAGE,
+  CLOSE_UNEXPECTED_FAILURE_MESSAGE,
   buildClosePayload,
+  describeAwayCloseFailure,
   evaluateCloseReadiness,
   findSelfOpenRow,
   prepareCloseSubmission,
+  runCloseAttempt,
+  type CloseAttemptFailure,
   type CloseAttendanceRow,
+  type CloseStorePayload,
   type CloseSubmissionInput,
+  type CloseSubmitResult,
 } from "./close-submission";
 import {
   EMPTY_CLOSE_WIZARD_DRAFT,
+  formatAwayCloseFailure,
   parseCloseWizardDraft,
+  recordAwayCloseFailure,
   serializeCloseWizardDraft,
+  type AwayCloseFailure,
   type CloseWizardDraft,
 } from "./close-wizard-draft";
 
@@ -501,5 +511,289 @@ describe("prepareCloseSubmission", () => {
         selfGps: { latitude: 37.5085, longitude: 127.1095 },
       },
     });
+  });
+});
+
+describe("describeAwayCloseFailure", () => {
+  it("keeps a low-accuracy fix as a failure instead of a question nobody can answer", () => {
+    const failure = describeAwayCloseFailure({
+      kind: "low_accuracy",
+      fix: { latitude: 37.5, longitude: 127.1, accuracy: 79.6 },
+    });
+
+    expect(failure.backToStep1).toBe(false);
+    expect(failure.reason).toContain("±80m");
+  });
+
+  it("passes the message and the step of any other failure on", () => {
+    expect(
+      describeAwayCloseFailure({
+        kind: "failed",
+        message: "로그인이 필요합니다.",
+        backToStep1: true,
+      }),
+    ).toEqual({ reason: "로그인이 필요합니다.", backToStep1: true });
+  });
+});
+
+describe("runCloseAttempt", () => {
+  function deferred<T>() {
+    let finish: (value: T) => void = () => {};
+    const promise = new Promise<T>((resolve) => {
+      finish = resolve;
+    });
+    return { promise, finish };
+  }
+
+  /**
+   * A wizard and the store behind it. `storedDraft` plays the draft store: it is
+   * the only place the attempt can read the inputs from once the screen is left.
+   */
+  function wizard(options: { selfCovered?: boolean } = {}) {
+    const state = {
+      onScreen: true,
+      storedDraft: readyDraft(),
+      phases: [] as ("measuring" | "submitting" | null)[],
+      shown: [] as CloseAttemptFailure[],
+      away: [] as AwayCloseFailure[],
+      closed: 0,
+    };
+    const workerRows =
+      options.selfCovered === false ? [row()] : [row(), selfOpenRow()];
+    const gps = deferred<BrowserGpsResult>();
+    const request = deferred<CloseSubmitResult>();
+    const submit = vi.fn((payload: CloseStorePayload) => {
+      void payload;
+      return request.promise;
+    });
+    const measureGps = vi.fn(() => gps.promise);
+
+    const run = (acceptedFix: BrowserGpsFix | null = null) =>
+      runCloseAttempt({
+        readInput: () => input({ workerRows, draft: state.storedDraft }),
+        measureGps,
+        acceptedFix,
+        submit,
+        screen: {
+          isOnScreen: () => state.onScreen,
+          show: (failure) => state.shown.push(failure),
+        },
+        store: {
+          setPhase: (phase) => state.phases.push(phase),
+          finishClosed: () => {
+            state.closed += 1;
+          },
+          recordAwayFailure: (failure) => {
+            state.away.push(failure);
+            state.storedDraft = recordAwayCloseFailure(state.storedDraft, failure);
+          },
+        },
+      });
+
+    return { state, gps, request, submit, measureGps, run };
+  }
+
+  it("closes after the screen was left during the GPS wait, with the latest stored input", async () => {
+    // Arrange
+    const { state, gps, request, submit, run } = wizard();
+
+    // Act: tap, edit, leave the screen, then the fix arrives
+    const attempt = run();
+    state.storedDraft = readyDraft({ handoverMemo: "측정 중 고친 메모" });
+    state.onScreen = false;
+    gps.finish({ ok: true, fix: GOOD_FIX });
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    request.finish({ ok: true });
+    await attempt;
+
+    // Assert
+    expect(submit.mock.calls[0]?.[0]).toMatchObject({
+      closingHandoverMemo: "측정 중 고친 메모",
+      clockOutSelf: true,
+      selfGps: { latitude: GOOD_FIX.latitude, longitude: GOOD_FIX.longitude },
+    });
+    expect(state.closed).toBe(1);
+    expect(state.phases).toEqual(["measuring", "submitting"]);
+    expect(state.shown).toEqual([]);
+    expect(state.away).toEqual([]);
+  });
+
+  it("keeps the server's refusal for a user who left during the GPS wait", async () => {
+    const { state, gps, request, submit, run } = wizard();
+
+    const attempt = run();
+    state.onScreen = false;
+    gps.finish({ ok: true, fix: GOOD_FIX });
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    request.finish({ ok: false, message: "퇴근 미체크 근태가 남아 있습니다." });
+    await attempt;
+
+    expect(state.closed).toBe(0);
+    expect(state.shown).toEqual([]);
+    expect(state.away).toEqual([
+      { reason: "퇴근 미체크 근태가 남아 있습니다.", backToStep1: false },
+    ]);
+    // The attempt is over: the wizard can be submitted again on return.
+    expect(state.phases).toEqual(["measuring", "submitting", null]);
+    // The input the user left behind is still there, next to the reason.
+    expect(state.storedDraft).toEqual(
+      readyDraft({ awayFailure: "퇴근 미체크 근태가 남아 있습니다." }),
+    );
+  });
+
+  it("keeps the refusal for a user who left while the request was being sent", async () => {
+    const { state, request, submit, run } = wizard({ selfCovered: false });
+
+    const attempt = run();
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    state.onScreen = false;
+    request.finish({ ok: false, message: "로그인이 필요합니다." });
+    await attempt;
+
+    expect(state.shown).toEqual([]);
+    expect(state.away).toEqual([
+      { reason: "로그인이 필요합니다.", backToStep1: false },
+    ]);
+    expect(state.phases).toEqual(["submitting", "submitting", null]);
+  });
+
+  it("never submits a low-accuracy fix behind the back of a user who left", async () => {
+    const { state, gps, submit, run } = wizard();
+
+    const attempt = run();
+    state.onScreen = false;
+    gps.finish({ ok: true, fix: { ...GOOD_FIX, accuracy: 80 } });
+    await attempt;
+
+    expect(submit).not.toHaveBeenCalled();
+    expect(state.closed).toBe(0);
+    expect(state.shown).toEqual([]);
+    expect(state.away).toHaveLength(1);
+    expect(state.away[0]?.reason).toContain("±80m");
+    expect(state.phases).toEqual(["measuring", null]);
+  });
+
+  it("keeps a failed measurement for a user who left", async () => {
+    const { state, gps, submit, run } = wizard();
+
+    const attempt = run();
+    state.onScreen = false;
+    gps.finish({
+      ok: false,
+      code: "TIMEOUT",
+      message: "GPS 측정 시간이 초과되었습니다(8초).",
+    });
+    await attempt;
+
+    expect(submit).not.toHaveBeenCalled();
+    expect(state.away).toEqual([
+      { reason: "GPS 측정 시간이 초과되었습니다(8초).", backToStep1: false },
+    ]);
+  });
+
+  it("keeps a broken close condition for a user who left, and sends them to STEP 1 for a bad break", async () => {
+    const notReady = wizard();
+    const notReadyAttempt = notReady.run();
+    notReady.state.storedDraft = readyDraft({ handoverMemo: "" });
+    notReady.state.onScreen = false;
+    notReady.gps.finish({ ok: true, fix: GOOD_FIX });
+    await notReadyAttempt;
+
+    const badBreak = wizard();
+    const badBreakAttempt = badBreak.run();
+    badBreak.state.storedDraft = readyDraft({ breakInputs: { "att-1": "" } });
+    badBreak.state.onScreen = false;
+    badBreak.gps.finish({ ok: true, fix: GOOD_FIX });
+    await badBreakAttempt;
+
+    expect(notReady.submit).not.toHaveBeenCalled();
+    expect(notReady.state.away).toEqual([
+      { reason: CLOSE_NOT_READY_MESSAGE, backToStep1: false },
+    ]);
+    expect(badBreak.submit).not.toHaveBeenCalled();
+    expect(badBreak.state.away).toHaveLength(1);
+    expect(badBreak.state.away[0]?.backToStep1).toBe(true);
+    expect(badBreak.state.storedDraft.step).toBe(1);
+  });
+
+  it("keeps an unexpected error of the request for a user who left", async () => {
+    const { state, gps, submit, run } = wizard();
+    submit.mockImplementationOnce(() => Promise.reject(new Error("boom")));
+
+    const attempt = run();
+    state.onScreen = false;
+    gps.finish({ ok: true, fix: GOOD_FIX });
+    await attempt;
+
+    expect(state.away).toEqual([
+      { reason: CLOSE_UNEXPECTED_FAILURE_MESSAGE, backToStep1: false },
+    ]);
+    expect(state.phases).toEqual(["measuring", "submitting", null]);
+  });
+
+  it("shows the failure on the screen, and keeps nothing, while the user stays", async () => {
+    // Arrange: one wizard per kind of failure
+    const refused = wizard();
+    const lowAccuracy = wizard();
+
+    // Act
+    const refusedAttempt = refused.run();
+    refused.gps.finish({ ok: true, fix: GOOD_FIX });
+    await vi.waitFor(() => expect(refused.submit).toHaveBeenCalledTimes(1));
+    refused.request.finish({ ok: false, message: "로그인이 필요합니다." });
+    await refusedAttempt;
+
+    const lowAttempt = lowAccuracy.run();
+    const coarse = { ...GOOD_FIX, accuracy: 80 };
+    lowAccuracy.gps.finish({ ok: true, fix: coarse });
+    await lowAttempt;
+
+    // Assert
+    expect(refused.state.shown).toEqual([
+      { kind: "failed", message: "로그인이 필요합니다.", backToStep1: false },
+    ]);
+    expect(refused.state.away).toEqual([]);
+    expect(refused.state.storedDraft.awayFailure).toBeNull();
+    expect(lowAccuracy.state.shown).toEqual([{ kind: "low_accuracy", fix: coarse }]);
+    expect(lowAccuracy.state.away).toEqual([]);
+    expect(lowAccuracy.submit).not.toHaveBeenCalled();
+  });
+
+  it("closes without measuring when the user accepted a low-accuracy fix", async () => {
+    const { state, request, submit, measureGps, run } = wizard();
+    const coarse = { ...GOOD_FIX, accuracy: 80 };
+
+    const attempt = run(coarse);
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    request.finish({ ok: true });
+    await attempt;
+
+    expect(measureGps).not.toHaveBeenCalled();
+    expect(state.closed).toBe(1);
+    expect(state.phases).toEqual(["submitting", "submitting"]);
+  });
+
+  it("shows the kept failure, with the restored STEP 2, when the wizard is opened again", async () => {
+    // Arrange: the attempt fails behind a user who left
+    const { state, gps, request, submit, run } = wizard();
+    const attempt = run();
+    state.onScreen = false;
+    gps.finish({ ok: true, fix: GOOD_FIX });
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    request.finish({ ok: false, message: "퇴근 미체크 근태가 남아 있습니다." });
+    await attempt;
+
+    // Act: the draft goes through storage and is read by the next wizard
+    const restored = parseCloseWizardDraft(
+      serializeCloseWizardDraft(state.storedDraft),
+    );
+
+    // Assert
+    expect(restored.step).toBe(2);
+    expect(restored.handoverMemo).toBe("냉장고 온도 확인");
+    expect(restored.awayFailure).not.toBeNull();
+    expect(formatAwayCloseFailure(restored.awayFailure ?? "")).toBe(
+      "화면을 벗어난 사이 마감이 완료되지 않았습니다. 다시 마감해 주세요. 사유: 퇴근 미체크 근태가 남아 있습니다.",
+    );
   });
 });

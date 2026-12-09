@@ -7,7 +7,10 @@ import {
   buildBreakMinutesMap,
   type BreakMinutesRow,
 } from "@/lib/operations/break-minutes";
-import type { CloseWizardDraft } from "@/lib/operations/close-wizard-draft";
+import type {
+  AwayCloseFailure,
+  CloseWizardDraft,
+} from "@/lib/operations/close-wizard-draft";
 import type { UserRole } from "@/types/auth";
 
 export interface CloseAttendanceRow extends BreakMinutesRow {
@@ -213,4 +216,139 @@ export async function prepareCloseSubmission({
     return { kind: "invalid_break", staffName: built.staffName };
   }
   return { kind: "not_ready" };
+}
+
+// ---------------------------------------------------------------------------
+// A whole close attempt, from the tap to its result
+// ---------------------------------------------------------------------------
+
+export const CLOSE_NOT_READY_MESSAGE =
+  "마감 조건이 바뀌었어요. 출퇴근 확인·필수 매뉴얼·전달사항을 확인한 뒤 다시 시도해 주세요.";
+
+export const CLOSE_UNEXPECTED_FAILURE_MESSAGE =
+  "마감을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.";
+
+/** How a close attempt ended without closing the store. */
+export type CloseAttemptFailure =
+  /** The fix is too coarse to use without asking the user. */
+  | { kind: "low_accuracy"; fix: BrowserGpsFix }
+  | { kind: "failed"; message: string; backToStep1: boolean };
+
+export type CloseAttemptResult = { kind: "closed" } | CloseAttemptFailure;
+
+/** The part of the `closeStoreAction` result the wizard acts on. */
+export type CloseSubmitResult = { ok: true } | { ok: false; message: string };
+
+function failed(message: string, backToStep1 = false): CloseAttemptFailure {
+  return { kind: "failed", message, backToStep1 };
+}
+
+interface AttemptCloseInput extends PrepareCloseSubmissionInput {
+  submit: (payload: CloseStorePayload) => Promise<CloseSubmitResult>;
+  /** Called once the payload is built and about to be sent. */
+  onSubmitting?: () => void;
+}
+
+/** Prepares the payload, sends it, and reports how it ended. */
+export async function attemptClose({
+  submit,
+  onSubmitting,
+  ...prepare
+}: AttemptCloseInput): Promise<CloseAttemptResult> {
+  const outcome = await prepareCloseSubmission(prepare);
+  switch (outcome.kind) {
+    case "low_accuracy":
+      return { kind: "low_accuracy", fix: outcome.fix };
+    case "gps_failed":
+      return failed(outcome.message);
+    case "invalid_break":
+      // The value to fix is in STEP 1.
+      return failed(
+        `${outcome.staffName}님의 휴게시간(분)은 0 이상의 정수로 입력해 주세요.`,
+        true,
+      );
+    case "not_ready":
+      return failed(CLOSE_NOT_READY_MESSAGE);
+    case "ready": {
+      onSubmitting?.();
+      const result = await submit(outcome.payload);
+      return result.ok ? { kind: "closed" } : failed(result.message);
+    }
+  }
+}
+
+/**
+ * What to keep for a user who was not on the screen when the attempt failed.
+ * A low-accuracy fix is a question for the user, so it is never submitted
+ * behind their back: it is kept as a failure like the others.
+ */
+export function describeAwayCloseFailure(
+  failure: CloseAttemptFailure,
+): AwayCloseFailure {
+  if (failure.kind === "low_accuracy") {
+    return {
+      reason: `동시 퇴근 GPS 정확도가 낮아(±${Math.round(failure.fix.accuracy)}m) 자동으로 마감하지 않았습니다.`,
+      backToStep1: false,
+    };
+  }
+  return { reason: failure.message, backToStep1: failure.backToStep1 };
+}
+
+interface RunCloseAttemptInput extends PrepareCloseSubmissionInput {
+  submit: (payload: CloseStorePayload) => Promise<CloseSubmitResult>;
+  /**
+   * The wizard that started the attempt. `show` is only called while
+   * `isOnScreen()` holds, so nothing touches an unmounted component.
+   */
+  screen: {
+    isOnScreen: () => boolean;
+    show: (failure: CloseAttemptFailure) => void;
+  };
+  /** Outlives the wizard: the draft store and the router. */
+  store: {
+    setPhase: (phase: "measuring" | "submitting" | null) => void;
+    /** Removes the draft for good and leaves the closed screen. */
+    finishClosed: () => void;
+    recordAwayFailure: (failure: AwayCloseFailure) => void;
+  };
+}
+
+/**
+ * Runs a close attempt to its end, whether or not the user stays on the screen.
+ *
+ * The tap on the final button is the decision to close: opening another screen
+ * while the location is measured or the request is sent does not cancel it. A
+ * failure the user was not there to see is kept in the draft and shown when the
+ * wizard is opened again (GitHub Issue #33 · M-8).
+ */
+export async function runCloseAttempt({
+  screen,
+  store,
+  ...attempt
+}: RunCloseAttemptInput): Promise<void> {
+  const tapped = evaluateCloseReadiness(attempt.readInput());
+  const measures = tapped.isSelfCovered && attempt.acceptedFix === null;
+  store.setPhase(measures ? "measuring" : "submitting");
+
+  let result: CloseAttemptResult;
+  try {
+    result = await attemptClose({
+      ...attempt,
+      onSubmitting: () => store.setPhase("submitting"),
+    });
+  } catch {
+    result = failed(CLOSE_UNEXPECTED_FAILURE_MESSAGE);
+  }
+
+  if (result.kind === "closed") {
+    store.finishClosed();
+    return;
+  }
+
+  store.setPhase(null);
+  if (screen.isOnScreen()) {
+    screen.show(result);
+  } else {
+    store.recordAwayFailure(describeAwayCloseFailure(result));
+  }
 }
