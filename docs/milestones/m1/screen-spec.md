@@ -439,7 +439,7 @@
 #### `M1-S13` 오픈·마감 매뉴얼 (`/store/manuals` · `M1-F9`)
 * **권한:** 전 재직자 열람 · `OWNER`만 등록/수정/삭제
 * **구성:** `[매장]` 허브 3분할 서브 네비 + `오픈 매뉴얼 (OPEN)` / `마감 매뉴얼 (CLOSE)` 세그먼트 탭 + `display_order` 순 아코디언 카드(`필수`/`참고` 배지, 상세 설명, 탭 확대 사진(불러오지 못하면 자리표시 + `[다시 불러오기]`), `OWNER` 수정/삭제 버튼).
-* **운영 연동 규칙:** `is_required = true` 항목은 오픈(`/`, `/operations`) 및 일일 마감(`/operations/close` STEP 2)에서 모두 체크해야 진행 가능하며, 완료 시점의 체크 결과는 `daily_operations.open_checklist_snapshot` / `close_checklist_snapshot`에 영구 보존되어 추후 매뉴얼 수정·삭제가 과거 기록을 훼손하지 않는다.
+* **운영 연동 규칙:** `is_required = true` 항목은 오픈(`/operations`) 및 일일 마감(`/operations/close` STEP 2)에서 모두 체크해야 진행 가능하며, 완료 시점의 체크 결과는 `daily_operations.open_checklist_snapshot` / `close_checklist_snapshot`에 영구 보존되어 추후 매뉴얼 수정·삭제가 과거 기록을 훼손하지 않는다.
 
 <a id="m1-s14"></a>
 #### `M1-S14` 매장 필요 물품 (`/store/supplies` · `M1-F10`)
