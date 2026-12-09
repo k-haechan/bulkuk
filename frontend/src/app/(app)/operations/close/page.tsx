@@ -235,7 +235,10 @@ export default async function OperationsClosePage() {
   ).length;
 
   return (
+    // Keyed by operation: when another business day becomes the open one while
+    // this screen is mounted, no client state of the previous day is carried over.
     <CloseWizardClient
+      key={openOp.id}
       actorProfileId={profile.id}
       actorRole={profile.role}
       storeName={session.storeName}
