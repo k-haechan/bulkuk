@@ -11,6 +11,7 @@ const mockGetUser = vi.fn();
 const mockSignOut = vi.fn();
 const mockSessionRpc = vi.fn();
 const mockAdminFrom = vi.fn();
+const mockAdminRpc = vi.fn();
 const mockRevalidatePath = vi.fn();
 
 vi.mock("next/cache", () => ({
@@ -30,6 +31,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/supabase/admin", () => ({
   createSupabaseAdminClient: () => ({
     from: mockAdminFrom,
+    rpc: mockAdminRpc,
   }),
 }));
 
@@ -173,10 +175,18 @@ describe("previewInviteCode & redeemInviteCode server actions", () => {
     }
   });
 
-  it("returns profile preview for valid Day-0 OWNER invite code", async () => {
+  it("falls back to the direct lookup while lookup_invite_code is not deployed yet", async () => {
     mockGetUser.mockResolvedValueOnce({
       data: { user: { id: "auth-owner-1" } },
       error: null,
+    });
+    mockAdminRpc.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "PGRST202",
+        message:
+          "Could not find the function public.lookup_invite_code(p_actor_auth_user_id, p_code) in the schema cache",
+      },
     });
 
     const futureIso = new Date(Date.now() + 86_400_000).toISOString();
@@ -352,5 +362,199 @@ describe("previewInviteCode & redeemInviteCode server actions", () => {
     expect(mockSignOut).toHaveBeenCalledWith({ scope: "local" });
     expect(mockRevalidatePath).not.toHaveBeenCalled();
     expect(res.ok).toBe(false);
+  });
+});
+
+// GitHub Issue #33 · M-4: 초대 코드 시도 제한 (계정당 15분에 5회 실패, ADR-0013)
+describe("invite code attempt limit", () => {
+  function signIn(userId: string) {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: userId } },
+      error: null,
+    });
+  }
+
+  function mockUnlinkedActor() {
+    mockAdminFrom.mockImplementation((table: string) => {
+      if (table !== "profiles") {
+        throw new Error(`Unexpected direct table read: ${table}`);
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: null, error: null }),
+          }),
+        }),
+      };
+    });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("previews through lookup_invite_code so wrong codes are counted per account", async () => {
+    signIn("auth-new-1");
+    mockUnlinkedActor();
+    const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+    mockAdminRpc.mockResolvedValueOnce({
+      data: {
+        found: true,
+        code: "AB34CD",
+        expires_at: futureIso,
+        store_name: "벌컥(Bulkuk) 송리단길점",
+        profile: { name: "박크루", role: "CREW", is_active: true, is_linked: false },
+      },
+      error: null,
+    });
+
+    const res = await previewInviteCode("ab34cd");
+
+    expect(mockAdminRpc).toHaveBeenCalledWith("lookup_invite_code", {
+      p_actor_auth_user_id: "auth-new-1",
+      p_code: "AB34CD",
+    });
+    expect(res).toEqual({
+      ok: true,
+      preview: {
+        code: "AB34CD",
+        profileName: "박크루",
+        role: "CREW",
+        storeName: "벌컥(Bulkuk) 송리단길점",
+        expiresAt: futureIso,
+      },
+    });
+    // 초대 코드·대상 프로필을 테이블에서 직접 읽지 않는다(본인 계정 확인 1회만).
+    expect(mockAdminFrom).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the remaining attempts for a wrong code without revealing anything else", async () => {
+    signIn("auth-new-1");
+    mockUnlinkedActor();
+    mockAdminRpc.mockResolvedValueOnce({
+      data: { found: false, remaining_attempts: 3 },
+      error: null,
+    });
+
+    const res = await previewInviteCode("ZZZ111");
+
+    expect(res).toEqual({
+      ok: false,
+      code: "INVALID_OR_EXPIRED",
+      message: "유효하지 않거나 만료된 6자리 코드입니다. (남은 시도 3회)",
+    });
+  });
+
+  it("keeps a linked target profile blocked using only the is_linked flag", async () => {
+    signIn("auth-new-1");
+    mockUnlinkedActor();
+    mockAdminRpc.mockResolvedValueOnce({
+      data: {
+        found: true,
+        code: "AB34CD",
+        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+        store_name: "벌컥",
+        profile: { name: "박크루", role: "CREW", is_active: true, is_linked: true },
+      },
+      error: null,
+    });
+
+    const res = await previewInviteCode("AB34CD");
+    expect(res).toMatchObject({ ok: false, code: "PROFILE_ALREADY_LINKED" });
+  });
+
+  it("returns TOO_MANY_ATTEMPTS with the wait time when the preview is locked out", async () => {
+    signIn("auth-new-1");
+    mockUnlinkedActor();
+    mockAdminRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "P0001", message: "INVITE_ATTEMPTS_EXCEEDED:420" },
+    });
+
+    const res = await previewInviteCode("ZZZ111");
+
+    expect(res).toEqual({
+      ok: false,
+      code: "TOO_MANY_ATTEMPTS",
+      message: "초대 코드를 여러 번 잘못 입력했습니다. 약 7분 뒤에 다시 시도해 주세요.",
+    });
+  });
+
+  it("does not fall back to the uncounted lookup on an ordinary RPC failure", async () => {
+    signIn("auth-new-1");
+    mockUnlinkedActor();
+    mockAdminRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "57014", message: "canceling statement due to statement timeout" },
+    });
+
+    const res = await previewInviteCode("ZZZ111");
+
+    expect(res).toMatchObject({ ok: false, code: "UNKNOWN_ERROR" });
+    expect(mockAdminFrom).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats the {ok:false} result of redeem_invite_code as a counted failure, not a success", async () => {
+    signIn("auth-new-1");
+    mockSessionRpc.mockResolvedValueOnce({
+      data: { ok: false, code: "INVALID_OR_EXPIRED_INVITE_CODE", remaining_attempts: 0 },
+      error: null,
+    });
+
+    const res = await redeemInviteCode("ZZZ111");
+
+    expect(res).toEqual({
+      ok: false,
+      code: "INVALID_OR_EXPIRED",
+      message:
+        "유효하지 않거나 만료된 6자리 코드입니다. 초대 코드를 여러 번 잘못 입력했습니다. 약 15분 뒤에 다시 시도해 주세요.",
+    });
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("accepts the new {ok:true} success shape of redeem_invite_code", async () => {
+    signIn("auth-new-1");
+    mockSessionRpc.mockResolvedValueOnce({
+      data: {
+        ok: true,
+        profile_id: "prof-crew-9",
+        store_id: "store-1",
+        name: "박크루",
+        role: "CREW",
+      },
+      error: null,
+    });
+
+    const res = await redeemInviteCode("AB34CD");
+
+    expect(res).toEqual({
+      ok: true,
+      profile: {
+        profileId: "prof-crew-9",
+        storeId: "store-1",
+        name: "박크루",
+        role: "CREW",
+      },
+    });
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("maps the lockout raised by redeem_invite_code", async () => {
+    signIn("auth-new-1");
+    mockSessionRpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "INVITE_ATTEMPTS_EXCEEDED:59" },
+    });
+
+    const res = await redeemInviteCode("AB34CD");
+
+    expect(res).toEqual({
+      ok: false,
+      code: "TOO_MANY_ATTEMPTS",
+      message: "초대 코드를 여러 번 잘못 입력했습니다. 약 1분 뒤에 다시 시도해 주세요.",
+    });
+    expect(mapRedeemRpcError("INVITE_ATTEMPTS_EXCEEDED").code).toBe(
+      "TOO_MANY_ATTEMPTS",
+    );
   });
 });
