@@ -259,6 +259,9 @@ interface CloseSubmissionProgress {
 /** Progress of the close attempt per draft key; see "Progress of a close attempt". */
 const submissions = new Map<string, CloseSubmissionProgress>();
 
+/** Wizards on screen per draft key; see "Wizards on screen". */
+const openWizards = new Map<string, number>();
+
 function notifyListeners(): void {
   for (const listener of listeners) {
     listener();
@@ -377,4 +380,32 @@ export function readCloseWizardDraftViewRaw(key: string): string | null {
   const progress = submissions.get(key);
   if (progress?.phase === "closed") return progress.closedRaw;
   return readCloseWizardDraftRaw(key);
+}
+
+// ---------------------------------------------------------------------------
+// Wizards on screen
+// ---------------------------------------------------------------------------
+// A close attempt that fails after its wizard was unmounted brings the user
+// back to the wizard, unless one is already on screen for the same draft (the
+// user came back before the attempt ended): that one shows the failure itself.
+// Counted, not flagged, so mounting twice and unmounting once stays "open".
+
+/** Call when a wizard mounts; the returned function when it unmounts. */
+export function registerOpenCloseWizard(key: string): () => void {
+  openWizards.set(key, (openWizards.get(key) ?? 0) + 1);
+  let registered = true;
+  return () => {
+    if (!registered) return;
+    registered = false;
+    const remaining = (openWizards.get(key) ?? 1) - 1;
+    if (remaining > 0) {
+      openWizards.set(key, remaining);
+    } else {
+      openWizards.delete(key);
+    }
+  };
+}
+
+export function isCloseWizardOpen(key: string): boolean {
+  return (openWizards.get(key) ?? 0) > 0;
 }

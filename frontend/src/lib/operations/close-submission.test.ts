@@ -557,6 +557,19 @@ describe("runCloseAttempt", () => {
       shown: [] as CloseAttemptFailure[],
       away: [] as AwayCloseFailure[],
       closed: 0,
+      /** A wizard for the same draft is on screen (this one or a later one). */
+      wizardOpen: true,
+      /** What the store was asked to do, in order. */
+      calls: [] as string[],
+    };
+    /** The user opens another screen: the wizard is unmounted. */
+    const leave = () => {
+      state.onScreen = false;
+      state.wizardOpen = false;
+    };
+    /** The user opens the wizard again: a new one, not the one that was tapped. */
+    const comeBack = () => {
+      state.wizardOpen = true;
     };
     const workerRows =
       options.selfCovered === false ? [row()] : [row(), selfOpenRow()];
@@ -582,15 +595,21 @@ describe("runCloseAttempt", () => {
           setPhase: (phase) => state.phases.push(phase),
           finishClosed: () => {
             state.closed += 1;
+            state.calls.push("finishClosed");
           },
           recordAwayFailure: (failure) => {
             state.away.push(failure);
             state.storedDraft = recordAwayCloseFailure(state.storedDraft, failure);
+            state.calls.push("recordAwayFailure");
+          },
+          isWizardOpen: () => state.wizardOpen,
+          openWizard: () => {
+            state.calls.push("openWizard");
           },
         },
       });
 
-    return { state, gps, request, submit, measureGps, run };
+    return { state, gps, request, submit, measureGps, run, leave, comeBack };
   }
 
   it("closes after the screen was left during the GPS wait, with the latest stored input", async () => {
@@ -601,6 +620,7 @@ describe("runCloseAttempt", () => {
     const attempt = run();
     state.storedDraft = readyDraft({ handoverMemo: "측정 중 고친 메모" });
     state.onScreen = false;
+    state.wizardOpen = false;
     gps.finish({ ok: true, fix: GOOD_FIX });
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     request.finish({ ok: true });
@@ -616,13 +636,15 @@ describe("runCloseAttempt", () => {
     expect(state.phases).toEqual(["measuring", "submitting"]);
     expect(state.shown).toEqual([]);
     expect(state.away).toEqual([]);
+    expect(state.calls).toEqual(["finishClosed"]);
   });
 
-  it("keeps the server's refusal for a user who left during the GPS wait", async () => {
+  it("keeps the server's refusal and brings back a user who left during the GPS wait", async () => {
     const { state, gps, request, submit, run } = wizard();
 
     const attempt = run();
     state.onScreen = false;
+    state.wizardOpen = false;
     gps.finish({ ok: true, fix: GOOD_FIX });
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     request.finish({ ok: false, message: "퇴근 미체크 근태가 남아 있습니다." });
@@ -635,18 +657,21 @@ describe("runCloseAttempt", () => {
     ]);
     // The attempt is over: the wizard can be submitted again on return.
     expect(state.phases).toEqual(["measuring", "submitting", null]);
+    // Recorded first, so the wizard the user is taken to has it to show.
+    expect(state.calls).toEqual(["recordAwayFailure", "openWizard"]);
     // The input the user left behind is still there, next to the reason.
     expect(state.storedDraft).toEqual(
       readyDraft({ awayFailure: "퇴근 미체크 근태가 남아 있습니다." }),
     );
   });
 
-  it("keeps the refusal for a user who left while the request was being sent", async () => {
+  it("brings back a user who left while the request was being sent", async () => {
     const { state, request, submit, run } = wizard({ selfCovered: false });
 
     const attempt = run();
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     state.onScreen = false;
+    state.wizardOpen = false;
     request.finish({ ok: false, message: "로그인이 필요합니다." });
     await attempt;
 
@@ -655,6 +680,7 @@ describe("runCloseAttempt", () => {
       { reason: "로그인이 필요합니다.", backToStep1: false },
     ]);
     expect(state.phases).toEqual(["submitting", "submitting", null]);
+    expect(state.calls).toEqual(["recordAwayFailure", "openWizard"]);
   });
 
   it("never submits a low-accuracy fix behind the back of a user who left", async () => {
@@ -662,6 +688,7 @@ describe("runCloseAttempt", () => {
 
     const attempt = run();
     state.onScreen = false;
+    state.wizardOpen = false;
     gps.finish({ ok: true, fix: { ...GOOD_FIX, accuracy: 80 } });
     await attempt;
 
@@ -671,6 +698,8 @@ describe("runCloseAttempt", () => {
     expect(state.away).toHaveLength(1);
     expect(state.away[0]?.reason).toContain("±80m");
     expect(state.phases).toEqual(["measuring", null]);
+    // Asked on the wizard instead: the user is taken there.
+    expect(state.calls).toEqual(["recordAwayFailure", "openWizard"]);
   });
 
   it("keeps a failed measurement for a user who left", async () => {
@@ -678,6 +707,7 @@ describe("runCloseAttempt", () => {
 
     const attempt = run();
     state.onScreen = false;
+    state.wizardOpen = false;
     gps.finish({
       ok: false,
       code: "TIMEOUT",
@@ -689,6 +719,7 @@ describe("runCloseAttempt", () => {
     expect(state.away).toEqual([
       { reason: "GPS 측정 시간이 초과되었습니다(8초).", backToStep1: false },
     ]);
+    expect(state.calls).toEqual(["recordAwayFailure", "openWizard"]);
   });
 
   it("keeps a broken close condition for a user who left, and sends them to STEP 1 for a bad break", async () => {
@@ -696,6 +727,7 @@ describe("runCloseAttempt", () => {
     const notReadyAttempt = notReady.run();
     notReady.state.storedDraft = readyDraft({ handoverMemo: "" });
     notReady.state.onScreen = false;
+    notReady.state.wizardOpen = false;
     notReady.gps.finish({ ok: true, fix: GOOD_FIX });
     await notReadyAttempt;
 
@@ -703,6 +735,7 @@ describe("runCloseAttempt", () => {
     const badBreakAttempt = badBreak.run();
     badBreak.state.storedDraft = readyDraft({ breakInputs: { "att-1": "" } });
     badBreak.state.onScreen = false;
+    badBreak.state.wizardOpen = false;
     badBreak.gps.finish({ ok: true, fix: GOOD_FIX });
     await badBreakAttempt;
 
@@ -714,6 +747,8 @@ describe("runCloseAttempt", () => {
     expect(badBreak.state.away).toHaveLength(1);
     expect(badBreak.state.away[0]?.backToStep1).toBe(true);
     expect(badBreak.state.storedDraft.step).toBe(1);
+    expect(notReady.state.calls).toEqual(["recordAwayFailure", "openWizard"]);
+    expect(badBreak.state.calls).toEqual(["recordAwayFailure", "openWizard"]);
   });
 
   it("keeps an unexpected error of the request for a user who left", async () => {
@@ -722,6 +757,7 @@ describe("runCloseAttempt", () => {
 
     const attempt = run();
     state.onScreen = false;
+    state.wizardOpen = false;
     gps.finish({ ok: true, fix: GOOD_FIX });
     await attempt;
 
@@ -729,6 +765,7 @@ describe("runCloseAttempt", () => {
       { reason: CLOSE_UNEXPECTED_FAILURE_MESSAGE, backToStep1: false },
     ]);
     expect(state.phases).toEqual(["measuring", "submitting", null]);
+    expect(state.calls).toEqual(["recordAwayFailure", "openWizard"]);
   });
 
   it("shows the failure on the screen, and keeps nothing, while the user stays", async () => {
@@ -757,6 +794,30 @@ describe("runCloseAttempt", () => {
     expect(lowAccuracy.state.shown).toEqual([{ kind: "low_accuracy", fix: coarse }]);
     expect(lowAccuracy.state.away).toEqual([]);
     expect(lowAccuracy.submit).not.toHaveBeenCalled();
+    // Nothing is recorded and nobody is moved: the screen shows it itself.
+    expect(refused.state.calls).toEqual([]);
+    expect(lowAccuracy.state.calls).toEqual([]);
+  });
+
+  it("does not move a user who is already back on the wizard when the attempt fails", async () => {
+    // Arrange: the user left during the GPS wait and opened the wizard again
+    const { state, gps, request, submit, run, leave, comeBack } = wizard();
+    const attempt = run();
+    leave();
+    comeBack();
+
+    // Act
+    gps.finish({ ok: true, fix: GOOD_FIX });
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    request.finish({ ok: false, message: "퇴근 미체크 근태가 남아 있습니다." });
+    await attempt;
+
+    // Assert: the open wizard reads the failure from the draft; no second move,
+    // and the unmounted wizard that was tapped is not touched
+    expect(state.calls).toEqual(["recordAwayFailure"]);
+    expect(state.storedDraft.awayFailure).toBe("퇴근 미체크 근태가 남아 있습니다.");
+    expect(state.shown).toEqual([]);
+    expect(state.phases).toEqual(["measuring", "submitting", null]);
   });
 
   it("closes without measuring when the user accepted a low-accuracy fix", async () => {
@@ -778,6 +839,7 @@ describe("runCloseAttempt", () => {
     const { state, gps, request, submit, run } = wizard();
     const attempt = run();
     state.onScreen = false;
+    state.wizardOpen = false;
     gps.finish({ ok: true, fix: GOOD_FIX });
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     request.finish({ ok: false, message: "퇴근 미체크 근태가 남아 있습니다." });

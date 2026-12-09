@@ -6,12 +6,14 @@ import {
   clearDraftBreakInputs,
   closeWizardDraftKey,
   formatAwayCloseFailure,
+  isCloseWizardOpen,
   parseCloseWizardDraft,
   pruneCloseWizardDraft,
   readCloseSubmissionPhase,
   readCloseWizardDraftRaw,
   readCloseWizardDraftViewRaw,
   recordAwayCloseFailure,
+  registerOpenCloseWizard,
   releaseClosedCloseWizardDraft,
   removeStaleCloseWizardDrafts,
   sealClosedCloseWizardDraft,
@@ -493,5 +495,42 @@ describe("close progress store", () => {
     expect(readCloseSubmissionPhase(closed)).toBeNull();
     expect(readCloseSubmissionPhase(running)).toBe("submitting");
     writeCloseSubmissionPhase(running, null);
+  });
+});
+
+describe("wizards on screen", () => {
+  it("knows whether a wizard for the draft is on screen", () => {
+    const key = closeWizardDraftKey("mgr-open-1", "op-open-1");
+
+    expect(isCloseWizardOpen(key)).toBe(false);
+    const unregister = registerOpenCloseWizard(key);
+    expect(isCloseWizardOpen(key)).toBe(true);
+    unregister();
+
+    expect(isCloseWizardOpen(key)).toBe(false);
+  });
+
+  it("stays open while a later wizard is on screen after the first one is gone", () => {
+    const key = closeWizardDraftKey("mgr-open-2", "op-open-2");
+    const unregisterFirst = registerOpenCloseWizard(key);
+    const unregisterSecond = registerOpenCloseWizard(key);
+
+    unregisterFirst();
+    // Unmount effects may run twice in development: counted once.
+    unregisterFirst();
+
+    expect(isCloseWizardOpen(key)).toBe(true);
+    unregisterSecond();
+    expect(isCloseWizardOpen(key)).toBe(false);
+  });
+
+  it("does not count the wizard of another operation or actor", () => {
+    const key = closeWizardDraftKey("mgr-open-3", "op-open-3");
+    const unregister = registerOpenCloseWizard(
+      closeWizardDraftKey("mgr-open-3", "op-open-other"),
+    );
+
+    expect(isCloseWizardOpen(key)).toBe(false);
+    unregister();
   });
 });

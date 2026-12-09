@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -103,6 +103,9 @@ export function CloseWizardClient({
   urgentSuppliesCount,
 }: CloseWizardClientProps) {
   const router = useRouter();
+  // Where this wizard is shown (/operations/close): a close attempt that fails
+  // after the screen was left brings the user back here.
+  const wizardPath = usePathname();
 
   // Every input of the wizard lives in a per-operation session draft, so it
   // survives leaving the screen (supply list, bottom tabs) and coming back. The
@@ -116,6 +119,7 @@ export function CloseWizardClient({
     readSubmissionPhase,
     setSubmissionPhase,
     sealClosedDraft,
+    isWizardOpen,
   } = useCloseWizardDraft(actorProfileId, operationId);
 
   const draftScope = useMemo(
@@ -228,9 +232,10 @@ export function CloseWizardClient({
     };
   }, []);
 
-  // A close attempt that failed after the screen was left waits in the draft.
-  // It is shown once: moved into this screen's error and removed from the draft,
-  // so it does not come back on the next visit or reload.
+  // A close attempt that failed after the screen was left waits in the draft,
+  // and the user is brought back here to see it. It is shown once: moved into
+  // this screen's error and removed from the draft, so it does not come back on
+  // the next visit or reload.
   const { awayFailure } = storedDraft;
   const [shownAwayFailure, setShownAwayFailure] = useState<string | null>(null);
   if (awayFailure !== shownAwayFailure) {
@@ -346,6 +351,9 @@ export function CloseWizardClient({
         },
         recordAwayFailure: (failure) =>
           updateDraft((current) => recordAwayCloseFailure(current, failure)),
+        isWizardOpen,
+        // push, not replace: back returns to the screen the user was taken from.
+        openWizard: () => router.push(wizardPath),
       },
     });
   }

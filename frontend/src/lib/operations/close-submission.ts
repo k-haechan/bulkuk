@@ -310,6 +310,10 @@ interface RunCloseAttemptInput extends PrepareCloseSubmissionInput {
     /** Removes the draft for good and leaves the closed screen. */
     finishClosed: () => void;
     recordAwayFailure: (failure: AwayCloseFailure) => void;
+    /** A wizard for this draft is on screen (the user came back to it). */
+    isWizardOpen: () => boolean;
+    /** Takes the user to the wizard, which shows the recorded failure. */
+    openWizard: () => void;
   };
 }
 
@@ -317,9 +321,12 @@ interface RunCloseAttemptInput extends PrepareCloseSubmissionInput {
  * Runs a close attempt to its end, whether or not the user stays on the screen.
  *
  * The tap on the final button is the decision to close: opening another screen
- * while the location is measured or the request is sent does not cancel it. A
- * failure the user was not there to see is kept in the draft and shown when the
- * wizard is opened again (GitHub Issue #33 · M-8).
+ * while the location is measured or the request is sent does not cancel it.
+ *
+ * A failure is reported as visibly as a success. A success takes the user to
+ * the operations screen; a failure the user was not there to see is kept in the
+ * draft and the user is taken back to the wizard, which shows it. Staying where
+ * they are with no reaction would read as "closed" (GitHub Issue #33 · M-8).
  */
 export async function runCloseAttempt({
   screen,
@@ -348,7 +355,12 @@ export async function runCloseAttempt({
   store.setPhase(null);
   if (screen.isOnScreen()) {
     screen.show(result);
-  } else {
-    store.recordAwayFailure(describeAwayCloseFailure(result));
+    return;
   }
+  // Recorded before moving: if the move fails, the wizard still shows the
+  // failure the next time it is opened.
+  store.recordAwayFailure(describeAwayCloseFailure(result));
+  // A wizard that is already open shows it by itself; moving again would only
+  // add a history entry.
+  if (!store.isWizardOpen()) store.openWizard();
 }

@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   closeWizardDraftKey,
+  isCloseWizardOpen,
   parseCloseWizardDraft,
   readCloseSubmissionPhase,
   readCloseWizardDraftRaw,
   readCloseWizardDraftViewRaw,
+  registerOpenCloseWizard,
   releaseClosedCloseWizardDraft,
   removeStaleCloseWizardDrafts,
   sealClosedCloseWizardDraft,
@@ -38,6 +40,8 @@ interface CloseWizardDraftApi {
   setSubmissionPhase: (phase: "measuring" | "submitting" | null) => void;
   /** The operation is closed: removes the draft and locks what is shown. */
   sealClosedDraft: () => void;
+  /** Whether a wizard for this draft is on screen right now (this or a later one). */
+  isWizardOpen: () => boolean;
 }
 
 function getServerSnapshot(): null {
@@ -72,6 +76,7 @@ export function useCloseWizardDraft(
   useEffect(() => {
     removeStaleCloseWizardDrafts(storageKey);
     releaseClosedCloseWizardDraft(storageKey);
+    return registerOpenCloseWizard(storageKey);
   }, [storageKey]);
 
   const readLatestDraft = useCallback(
@@ -107,6 +112,11 @@ export function useCloseWizardDraft(
     sealClosedCloseWizardDraft(storageKey);
   }, [storageKey]);
 
+  const isWizardOpen = useCallback(
+    () => isCloseWizardOpen(storageKey),
+    [storageKey],
+  );
+
   return {
     draft,
     updateDraft,
@@ -115,5 +125,6 @@ export function useCloseWizardDraft(
     readSubmissionPhase,
     setSubmissionPhase,
     sealClosedDraft,
+    isWizardOpen,
   };
 }
