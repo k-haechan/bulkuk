@@ -27,6 +27,7 @@
 | **[`cloudflare.md`](cloudflare.md)** | Cloudflare Workers (`@opennextjs/cloudflare`) | `wrangler.jsonc` 해설, `bulkuk-dev`/`bulkuk-prod` GitHub 자동 배포, `keep_vars`·`next@16.4.6` 고정·`bulkuk-prod` preview builds 비활성화 트러블슈팅 |
 | **[`supabase.md`](supabase.md)** | Supabase (PostgreSQL 17 · Auth · Storage) | 2단계 조직/프로젝트, `backend/supabase/migrations/` CLI 워크플로우, `seed.sql` 원칙, 비공개 Storage 버킷 3종, Auth URL 설정, Keep-Alive 및 소유권 이관 |
 | **[`integrations.md`](integrations.md)** | GitHub Actions · Kakao OAuth · Discord Webhook | CI/CD·06:00 KST Cron 워크플로우 4종, 카카오 개인 개발자 비즈 앱 OAuth 설정, 디스코드 운영/DEV 채널 분리 및 Layer 1 Webhook 구성 |
+| **[`handover-data.md`](handover-data.md)** | 인계 전 `prod` 데이터 교체 | `prod` 현황 확인 쿼리(읽기 전용), Day-0 `OWNER` 부트스트랩 SQL 템플릿, 테스트 기록 초기화 순서, 자료 입력 순서, `dev` → `main` 릴리스 전 체크리스트 |
 
 ---
 
