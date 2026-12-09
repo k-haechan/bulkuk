@@ -210,7 +210,7 @@ RETURNING name, role;
 
 ### 4.2 삭제 순서 (외래 키 기준)
 
-아래 순서를 어기면 `violates foreign key constraint` 오류(`23503`)로 전체가 취소됩니다. 급여 두 테이블(순서 1·2)에 행이 있으면 순서와 무관하게 불변 트리거가 먼저 거부합니다([4.5절](#45-급여-스냅샷-불변성-트리거)).
+아래 순서를 어기면 `violates foreign key constraint` 오류(`23503`)로 전체가 취소됩니다. 급여 두 테이블(순서 1·2)에 행이 있으면 순서를 지켜도 그 두 테이블의 `DELETE`를 불변 트리거가 거부해 전체가 취소됩니다([4.5절](#45-급여-스냅샷-불변성-트리거)).
 
 | 순서 | 테이블 | 먼저 지워야 하는 이유 |
 | :--- | :--- | :--- |
@@ -409,7 +409,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 
 ## 7. SQL 템플릿 검증 방법
 
-이 문서의 SQL은 원격 DB가 아니라 로컬 임시 PostgreSQL 17에서 검증합니다. `backend/supabase/tests/ci_bootstrap.sql` → 마이그레이션 전체 → `seed.sql` 순으로 적용한 뒤, RPC(`create_staff_profile`·`create_shift`·`open_store`·`record_attendance`·`close_store`·`confirm_payroll`)로 운영 기록을 만들고 각 블록을 실행합니다. 블록은 슈퍼유저가 아니라 `public` 테이블·함수를 소유한 일반 역할로 실행합니다. 템플릿을 고치면 같은 방법으로 다시 확인합니다.
+이 문서의 SQL은 원격 DB가 아니라 로컬 임시 PostgreSQL 17에서 검증합니다. `backend/supabase/tests/ci_bootstrap.sql` → 마이그레이션 전체 → `seed.sql` 순으로 적용한 뒤, RPC(`create_staff_profile`·`create_shift`·`open_store`·`record_attendance`·`close_store`·`confirm_payroll`)로 운영 기록을 만들고 각 블록을 실행합니다. `confirm_payroll`은 확정 급여가 있는 경우를 확인할 때만 씁니다. 블록은 슈퍼유저가 아니라 `public` 테이블·함수를 소유한 일반 역할로 실행합니다. 템플릿을 고치면 같은 방법으로 다시 확인합니다.
 
 | 블록 | 로컬 검증 | 비고 |
 | :--- | :--- | :--- |
