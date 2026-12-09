@@ -73,10 +73,11 @@ M1에서는 별도 상시 봇 호스팅 없이 **월 0원 Layer 1 Webhook**으�
 ### 3.2 Webhook 발급 및 개발자 멘션 ID 확인
 1. 각 채널 → **채널 편집 → 연동(Integrations) → 웹후크(Webhooks) → 새 웹후크** 생성 후 URL을 복사합니다.
 2. 복사한 URL은 절대 Git이나 문서에 남기지 않고 즉시 **Cloudflare Workers Secrets**(`bulkuk-dev` / `bulkuk-prod`)에 등록합니다.
-3. **`DISCORD_DEVELOPER_USER_ID` 확인:** 디스코드 설정 → 고급 → **개발자 모드** 활성화 → 개발자 프로필 우클릭 → **사용자 ID 복사** → Cloudflare 환경 변수에 등록합니다.
+3. **`DISCORD_DEVELOPER_USER_ID` 확인:** 디스코드 설정 → 고급 → **개발자 모드** 활성화 → 개발자 프로필 우클릭 → **사용자 ID 복사** → Cloudflare 환경 변수에 등록합니다. 값은 숫자로만 된 사용자 ID여야 합니다(`<@...>` 형태나 역할 ID를 넣으면 멘션 없이 알림만 발송됩니다).
 
 ### 3.3 보안 · 장애 격리 · 이관 원칙
 - **PII 전송 금지:** 직원의 시급·월급여액·계좌번호·연락처·JWT·환경변수 시크릿은 어떤 채널에도 전송하지 않습니다.
+- **입력 텍스트 멘션 차단:** 모든 Webhook 발송은 `allowed_mentions: { "parse": [] }`로 멘션 파싱을 끄고, `URGENT` 문의의 `DISCORD_DEVELOPER_USER_ID` 한 명만 `users`로 허용합니다. 직원이 입력한 `@everyone`·역할 멘션은 텍스트로만 표시됩니다.
 - **비동기 장애 격리 (Non-Blocking):** 모든 발송은 서버 전용 모듈(`frontend/src/lib/discord/notify.ts`, `import "server-only"`)을 통해 DB 커밋 완료 후 Next.js `after()`(Cloudflare `ctx.waitUntil`) 내부에서 **최대 3초 타임아웃**으로 실행합니다. 디스코드 API 장애·429 Rate Limit 시에도 출퇴근·오픈·마감 저장은 정상 완료됩니다.
 - **소유권 이관:** 선물 시점에 친구 계정을 벌컥 서버에 초대하고 **서버 소유권 이전(Transfer Ownership)**을 실행합니다(Webhook URL 무변경).
 - **Layer 2 상주 AI 봇 (M1.5+):** Orca Bot / OpenClaw 연동 및 `POST /api/bot-query` 경량 CQRS 설정은 [`docs/bots/README.md`](../bots/README.md)를 참조합니다.

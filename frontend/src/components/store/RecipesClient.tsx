@@ -8,6 +8,7 @@ import {
   RecipeEditorSheet,
   type EditableRecipe,
 } from "@/components/store/RecipeEditorSheet";
+import { SignedImage } from "@/components/store/SignedImage";
 import { StoreHubNav } from "@/components/store/StoreHubNav";
 import type { RecipeCategory } from "@/app/actions/recipes";
 
@@ -17,6 +18,18 @@ interface RecipesClientProps {
   isOwner: boolean;
   pendingSuppliesCount: number;
   recipes: EditableRecipe[];
+}
+
+function RecipeCardIcon({ category }: { category: RecipeCategory }) {
+  return (
+    <div className="flex h-full w-full items-center justify-center text-accent-amber/40">
+      {category === "DRINK" ? (
+        <Beer className="h-10 w-10" />
+      ) : (
+        <Utensils className="h-10 w-10" />
+      )}
+    </div>
+  );
 }
 
 export function RecipesClient({
@@ -147,21 +160,17 @@ export function RecipesClient({
               className="group overflow-hidden rounded-[14px] border border-border-line bg-bg-surface transition-colors hover:border-[#5b5138]"
             >
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#1a1d19]">
-                {recipe.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                {recipe.imagePath ? (
+                  // 카드 전체가 링크라 버튼을 넣을 수 없습니다. 사진을 못 불러오면
+                  // 아이콘 자리표시로 바꾸고 주소 재발급만 자동으로 시도합니다.
+                  <SignedImage
                     src={recipe.imageUrl}
                     alt={recipe.name}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    fallback={<RecipeCardIcon category={recipe.category} />}
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-accent-amber/40">
-                    {recipe.category === "DRINK" ? (
-                      <Beer className="h-10 w-10" />
-                    ) : (
-                      <Utensils className="h-10 w-10" />
-                    )}
-                  </div>
+                  <RecipeCardIcon category={recipe.category} />
                 )}
                 <span className="absolute left-2 top-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-bold text-[#ffd283]">
                   {recipe.category === "DRINK" ? "주류" : "음식"}

@@ -270,6 +270,15 @@
 ### 1.3 Supabase Storage 비공개 버킷 (`inquiry-screenshots`, `recipe-images`, `manual-images`)
 * **공통 정책 ([ADR-0006](../../adr/0006-클라이언트-직통-storage-업로드-및-고유-uuid-경로.md)):** 비공개(Private) 버킷, 허용 MIME(`image/jpeg`, `image/png`, `image/webp`), 최대 파일 크기 **5MB**. 프론트엔드에서 최대 폭 `1280px`로 리사이즈·압축한 뒤 **클라이언트에서 Supabase Storage로 직접 업로드**하고 Server Action에는 경로 문자열만 전달한다.
 * **고유 파일 UUID 경로 규칙:** 매 업로드마다 새 고유 UUID(`file_uuid = crypto.randomUUID()`)를 부여하며, DB 업데이트 성공 후 **`old_image_path !== new_image_path`**인 경우에만 이전 파일을 서버에서 Best-Effort 삭제한다.
+* **크기 검사 순서 (`lib/storage/images.ts`의 `prepareImageForUpload`):** 5MB 제한은 원본이 아니라 **리사이즈한 결과**에 적용한다. 폰 카메라 원본(5MB 초과)도 긴 변 `1280px`로 줄인 결과가 5MB 이하면 업로드한다. 클라이언트 제한값(`MAX_IMAGE_BYTES`)과 허용 MIME은 버킷의 `file_size_limit`(`5242880`)·`allowed_mime_types`와 같은 값으로 유지한다.
+  * 허용 MIME이 아닌 파일(HEIC 등)과 원본 30MB 초과 파일은 디코딩하지 않고 거부한다.
+  * 줄일 수 없는 파일(디코딩 실패, 캔버스 미지원)은 원본이 5MB 이하일 때만 그대로 업로드하고, 5MB를 넘으면 사유를 안내하며 거부한다.
+  * 긴 변이 `1280px` 이하여도 원본이 5MB를 넘으면 같은 크기로 다시 압축한다. PNG는 PNG로, 그 외는 JPEG(품질 0.85)으로 압축한다.
+* **저장하지 않은 업로드 정리 (Best-Effort):** 사진은 파일을 고르는 순간 버킷에 올라가므로, 편집 창(레시피·매뉴얼·개발자 문의)은 **이번 편집에서 올렸고 아직 저장되지 않은 파일**을 ① 다른 사진으로 교체 ② `사진 제거`·`첨부 제거` ③ 저장 없이 닫기·화면 이탈 ④ 닫힌 뒤 업로드 완료 시점에 `discardUnsavedUpload` Server Action으로 삭제 요청한다(`lib/storage/unsaved-uploads.ts`).
+  * 이미 레코드가 가리키는 기존 파일은 `사진 제거`를 눌러도 저장 전에는 지우지 않는다(저장 없이 닫으면 기존 사진 유지). 기존 파일 정리는 위 `old !== new` 규칙대로 DB 커밋 후 서버가 수행한다.
+  * 서버는 세션·역할·경로 모양(`{store_id}/{file_uuid}.{ext}` 또는 `{store_id}/{reporter_id}/{file_uuid}.{ext}`)을 검증하고, **어떤 레코드도 그 경로를 가리키지 않을 때만** 삭제한다. 참조 확인이 실패하면 삭제하지 않는다.
+  * 삭제 실패는 사용자에게 알리지 않으며 닫기·교체·저장 흐름을 막지 않는다. 탭 종료·앱 강제 종료·오프라인 상태에서는 요청을 보낼 수 없어 미연결 파일이 남을 수 있다(정리 배치는 두지 않는다 — ADR-0006).
+* **Signed URL 만료 처리:** Signed URL 유효 시간은 **5분**(`SIGNED_URL_TTL_SECONDS = 300`)이며 서버가 화면을 렌더할 때 발급한다. 만료된 주소로 사진을 불러오지 못하면 깨진 이미지 대신 자리표시와 `[다시 불러오기]`를 보여 주고, 서버 도달을 확인한 뒤 `router.refresh()`로 주소를 재발급한다(`components/store/SignedImage.tsx`). 자동 재발급은 사진당 1회이며 동시에 실패한 사진은 갱신 1회로 묶는다(없는 파일로 인한 무한 갱신 방지). 서버가 주소를 발급하지 못한 사진(`image_path`는 있으나 URL 없음)도 같은 자리표시를 보여 준다.
 * **`inquiry-screenshots` (개발자 문의 스크린샷):**
   * 경로 규칙: `{store_id}/{reporter_id}/{file_uuid}.{ext}`
   * Storage RLS: `(storage.foldername(name))[1] = current_store_id()::text`, 업로드는 본인 폴더(`(storage.foldername(name))[2] = current_profile_id()::text`)만 허용. 열람은 본인(`CREW`/`MANAGER`) 및 소속 매장 `OWNER`가 앱 상세 화면(`/support/<id>`) 진입 시 신선한 단기 Signed URL로 수행.
@@ -323,7 +332,7 @@
 | `support_inquiries` | 소속 매장 SELECT / INSERT / UPDATE(상태·답변 메모) | 본인 행 SELECT / INSERT | 본인 행 SELECT / INSERT |
 | `recipes` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
 | `operation_manuals` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
-| `supply_requests` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(구매 완료·재오픈·본인 미완료 수정) / 본인 미완료(`NEEDED`) 건 DELETE | 소속 매장 SELECT / INSERT / 본인 미완료(`NEEDED`) 건 UPDATE(`WITH CHECK (status = 'NEEDED' AND purchased_by IS NULL AND purchased_at IS NULL)`) · DELETE |
+| `supply_requests` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(구매 완료·재오픈·수정 — RLS는 행 상태·등록자를 구분하지 않으며, 완료(`PURCHASED`) 건의 내용 수정 차단은 `updateSupplyRequest` Server Action이 강제) / 본인 미완료(`NEEDED`) 건 DELETE | 소속 매장 SELECT / INSERT / 본인 미완료(`NEEDED`) 건 UPDATE(`WITH CHECK (status = 'NEEDED' AND purchased_by IS NULL AND purchased_at IS NULL)`) · DELETE |
 
 * **개발자(`DEVELOPER`) 문의 상태 갱신:** M1에서는 개발자가 Supabase `Developer` 권한(대시보드/SQL 또는 추후 운영 도구)으로 `support_inquiries`의 `status`·`resolution_note`·`resolved_at`을 갱신하며, `OWNER`도 앱 내에서 상태·메모를 갱신할 수 있다.
 
@@ -349,6 +358,8 @@
   1. 인증 사용자 재직 `profiles` 및 소속 `stores` 조회.
   2. `lib/gps/verify.ts` Haversine 공식으로 매장 기준 좌표와의 거리(`distance_m`) 산출.
   3. `distance_m > stores.allowed_radius_m`이면 `403` + `{ "ok": false, "code": "OUT_OF_RADIUS", "distance_m": 78.4, "allowed_radius_m": 40 }` 반환.
+     * 본문이 JSON 객체가 아니면(`null`·배열·문자열·파싱 실패 포함) `400 INVALID_PAYLOAD`, `action`·좌표가 잘못되면 `400 INVALID_ACTION` / `INVALID_COORDINATES`를 JSON으로 반환한다.
+     * `accuracy`는 요청 계약에 포함되지만 서버 판정에는 쓰지 않는다. 정확도 불량 시 재측정 유도는 클라이언트(`M1-B01`) 책임이며, 서버는 거리만으로 통과·거절을 결정한다.
   4. GPS를 통과하면 서버 전용 `record_attendance` RPC를 호출한다. RPC는 매장 잠금을 획득하고 시각·권한·영업일 상태를 검증한다.
      * **`CLOCK_IN`**은 오전 6시 기준 `business_date`를 사용한다. 이전 영업일이 열려 있으면 `409 PREV_OPERATION_UNCLOSED`, 해당 영업일이 마감됐으면 `409 OPERATION_CLOSED`를 반환한다. 같은 영업일에 출근 기록이 있거나 기존 미퇴근 행이 있으면 `409 ALREADY_CLOCKED_IN`을 반환한다. 같은 영업일이 `OPENED`이면 연결하고 오픈 전이면 `operation_id = NULL`로 저장한다.
      * **`CLOCK_OUT`**은 같은 매장·직원의 미퇴근 행을 찾는다. 없으면 `409 NOT_CLOCKED_IN`을 반환한다. 기존 영업일과 `operation_id`는 유지하고 서버 시각·좌표·거리만 갱신한다.
@@ -376,6 +387,7 @@
   * Cloudflare 런타임 Secrets: `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, 선택 `DISCORD_DEVELOPER_USER_ID` (`dev`는 테스트 채널, `prod`는 실제 매장 관제실 채널 분리).
   * 요청 페이로드에 채널별 `username`(`벌컥 근태봇` / `벌컥 운영봇` / `벌컥 서포트봇`)과 구조화된 `embeds[]`를 담아(아바타는 페이로드로 보내지 않고 Discord 채널 Webhook 설정값을 따른다) Discord Webhook API로 `POST` 전송한다. 추후 M3~M4에서 Bot REST API로 교체할 때도 호출부 수정 없이 이 단일 내부 모듈만 교체한다.
   * `INQUIRY_CREATED` 발송 시 `category === "URGENT"`이고 `DISCORD_DEVELOPER_USER_ID`가 설정되어 있으면 `content`에 `<@DISCORD_DEVELOPER_USER_ID>` 멘션을 포함한다. Embed에는 스크린샷 첨부 여부와 관계없이 **앱 내 상세 확인 링크(`https://<app-domain>/support/<inquiry_id>`)**를 항상 포함하며, 스크린샷은 만료되는 Signed URL을 싣지 않고 이 링크로 확인한다. `<app-domain>`은 환경 변수 `NEXT_PUBLIC_APP_URL`(`lib/config/app-url.ts`에서 `http(s)` origin만 허용)로만 결정하며, 호출자가 조작할 수 있는 요청 헤더(`Host` / `X-Forwarded-Host`)로 대체하지 않는다. 값이 없거나 잘못되면 서버 로그를 남기고 상대 경로(`/support/<inquiry_id>`)만 싣되 문의 저장은 정상 완료한다.
+  * 모든 발송에 `allowed_mentions: { "parse": [] }`를 넣어 `@everyone`·`@here`·역할·사용자 멘션 파싱을 끈다(직원 입력 텍스트가 누군가를 호출하지 못하게 함). `URGENT` 문의의 개발자 멘션만 `allowed_mentions.users = [DISCORD_DEVELOPER_USER_ID]`로 허용한다. `DISCORD_DEVELOPER_USER_ID`가 숫자 ID(snowflake) 형식이 아니면 멘션 없이 알림만 발송한다(잘못된 ID를 `users`에 넣으면 Discord가 메시지 전체를 거부함).
 * **장애 격리 (Non-Blocking):**
   * 호출부에서는 반드시 Next.js `after(() => notifyDiscord(...))` (Cloudflare Workers `ctx.waitUntil` 자동 연동)로 실행해 응답 지연과 조기 종료를 모두 방지한다.
   * `AbortController` 기반 **최대 3초 타임아웃** 적용. HTTP 429 · 5xx · 네트워크 오류 시 예외를 전파하지 않고 구조화된 오류 로그만 남긴 뒤 정상 종료한다.
@@ -402,8 +414,9 @@
 | `updateInquiryStatus` | `OWNER` | 소속 매장 `support_inquiries`의 `status`, `resolution_note`, `resolved_at` 갱신 | *(없음)* |
 | `createRecipe` / `updateRecipe` / `deleteRecipe` | **`OWNER` 단독** | `recipes` INSERT/UPDATE/DELETE(`image_path` 소속 `store_id` 접두사 검증, `ingredients` 정형 JSON 검증, DB 커밋 후 `old !== new`일 때 이전 `recipe-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
 | `createManual` / `updateManual` / `deleteManual` | **`OWNER` 단독** | `operation_manuals` INSERT/UPDATE/DELETE(`phase`·`is_required`·`display_order` 반영, `image_path` 소속 `store_id` 접두사 검증, DB 커밋 후 `old !== new`일 때 이전 `manual-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
+| `discardUnsavedUpload` | 레시피·매뉴얼 사진: **`OWNER` 단독** / 문의 스크린샷: `OWNER`, `MANAGER`, `CREW` 본인 폴더 | 저장하지 않은 업로드 파일 Best-Effort 삭제. 경로 모양·소속 `store_id`(문의는 `profile_id`까지) 검증 후 `recipes.image_path` / `operation_manuals.image_path` / `support_inquiries.screenshot_path` 어디에도 참조가 없을 때만 Storage에서 삭제. 실패해도 예외를 던지지 않음 | *(없음)* |
 | `createSupplyRequest` | `OWNER`, `MANAGER`, `CREW` | `supply_requests` INSERT(`status = 'NEEDED'`, `requested_by = current_profile_id()`, `urgency`) | **`urgency === 'URGENT'` 시에만** `SUPPLY_URGENT_REQUESTED` (`#오픈-마감`) |
-| `markSupplyPurchased` / `reopenSupplyRequest` / `updateSupplyRequest` / `deleteSupplyRequest` | 구매 완료·재오픈: `OWNER`, `MANAGER` / 수정·삭제: `OWNER` 전체, `MANAGER`·`CREW` 본인 `NEEDED` 건 | `markSupplyPurchased`: `status = 'PURCHASED'`, `purchased_by`, `purchased_at = now()` 기록 / `reopenSupplyRequest`: `status = 'NEEDED'`, `purchased_by = NULL`, `purchased_at = NULL` 복원 / `updateSupplyRequest`·`deleteSupplyRequest`: 소유권·`NEEDED` 상태 검증 후 처리 | *(피로도 방지 — 디스코드 미발송)* |
+| `markSupplyPurchased` / `reopenSupplyRequest` / `updateSupplyRequest` / `deleteSupplyRequest` | 구매 완료·재오픈: `OWNER`, `MANAGER` / 수정: `OWNER` 전체, `MANAGER` 미완료(`NEEDED`) 건 전체(타인 등록 건 포함), `CREW` 본인 `NEEDED` 건 / 삭제: `OWNER` 전체, `MANAGER`·`CREW` 본인 `NEEDED` 건 | `markSupplyPurchased`: `status = 'PURCHASED'`, `purchased_by`, `purchased_at = now()` 기록 / `reopenSupplyRequest`: `status = 'NEEDED'`, `purchased_by = NULL`, `purchased_at = NULL` 복원 / `updateSupplyRequest`: `OWNER`가 아니면 `status = 'NEEDED'` 조건을 걸어 완료 건 수정을 차단(등록자 범위는 RLS가 판정) / `deleteSupplyRequest`: RLS(등록자·`NEEDED`)가 판정 / 네 액션 모두 `.select("id")`로 반영된 행을 확인해 **0행이면 실패 응답**(PostgREST는 조건·RLS에 걸려 0행이 처리돼도 오류를 내지 않음) | *(피로도 방지 — 디스코드 미발송)* |
 
 ### 3.4 `POST /api/cron/daily-sync` (정기 배치 · Keep-Alive Route Handler)
 * **인증:** 요청 헤더 `X-Cron-Secret`과 Cloudflare 런타임 시크릿 `CRON_SECRET`을 상수 시간 비교(timing-safe compare) 검증 (`401` 차단).

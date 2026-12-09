@@ -315,7 +315,7 @@ export function HomeDashboardClient({
             {storeName}
           </h2>
           <p className="mt-1 text-xs text-[#e0dac7] md:text-sm">
-            송파구 백제고분로41길 36 · GPS 허용 반경 {allowedRadiusM}m
+            송파구 백제고분로41길 36 101호 · GPS 허용 반경 {allowedRadiusM}m
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <button
