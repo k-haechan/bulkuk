@@ -37,6 +37,7 @@ major_version = 17
 | `20261206000100_m1_rpc_integrity_hardening.sql` | 기존 RPC 재정의(매장 잠금 후 행위자의 활성·역할 재확인 등 정합성 보강)와 내부 헬퍼(`_lock_store_and_get_actor` 등) |
 | `20261207000100_m1_storage_buckets.sql` | 비공개 Storage 버킷 3종 멱등 생성(5MB · JPEG/PNG/WebP 제한) |
 | `20261208000100_m1_server_read_lookups.sql` | 서버 전용 읽기 함수 2종(`get_staff_break_defaults`, `get_store_operation_states`) — `service_role`에만 `EXECUTE`, 금액·연락처·계좌 미반환 ([ADR-0011](../adr/0011-m1-서버-전용-읽기-조회.md)) |
+| `20261209000100_m1_rpc_input_integrity.sql` | RPC 입력 정합성 보강(Issue #33): 근태 보정 영업일·시각 범위 검증과 휴게 단독 수정 감사 기록([ADR-0012](../adr/0012-근태-보정-입력-검증과-본인-보정-허용.md)), 초대 코드 계정당 시도 제한 테이블 `invite_code_attempts`·`lookup_invite_code`·잠금 순서 통일·암호학적 난수 생성([ADR-0013](../adr/0013-초대-코드-계정당-시도-제한.md)), `update_staff_pay_profile`의 비움/유지 구분(인자 3개 추가로 이전 시그니처 삭제 후 재생성), 같은 직원·같은 영업일 근무 일정 중복 거부([ADR-0014](../adr/0014-같은-직원-같은-영업일-근무-일정-1건.md)), 급여 확정 테이블 `UPDATE`·`DELETE`·`TRUNCATE` 차단 트리거, 필요 물품 구매 완료 건 내용 수정 차단 트리거 |
 
 ### 2.2 스키마 변경 표준 워크플로우
 
@@ -55,7 +56,7 @@ supabase --workdir backend db push --remote --yes
 ```
 
 - **자동 배포 연계:** `dev` 브랜치 푸시 시 [`deploy-dev.yml`](../../.github/workflows/deploy-dev.yml), `main` 브랜치 머지 시 [`deploy-prod.yml`](../../.github/workflows/deploy-prod.yml)이 `backend/supabase/migrations/**` 변경을 감지해 각 환경에 `db push --remote --yes`를 자동 실행합니다.
-- **회귀 검증 (`backend/supabase/tests/`):** 스키마·RLS·RPC를 바꾸면 SQL 회귀 테스트를 함께 추가하고 아래 스크립트로 확인합니다. 빈 PostgreSQL 17 데이터베이스에 Supabase 호환 부트스트랩(`ci_bootstrap.sql`) → 전체 마이그레이션 → `m1_rpc_regression.sql` → `m1_server_read_lookups.sql` → 2세션 동시성 테스트 → 직접 쓰기·서버 전용 RPC 호출 차단 검증 순으로 실행합니다. PR에서는 [`ci.yml`](../../.github/workflows/ci.yml)의 `db-verify` 잡이 같은 스크립트를 실행합니다.
+- **회귀 검증 (`backend/supabase/tests/`):** 스키마·RLS·RPC를 바꾸면 SQL 회귀 테스트를 함께 추가하고 아래 스크립트로 확인합니다. 빈 PostgreSQL 17 데이터베이스에 Supabase 호환 부트스트랩(`ci_bootstrap.sql`) → 전체 마이그레이션 → `m1_rpc_regression.sql` → `m1_server_read_lookups.sql` → 2세션 동시성 테스트(퇴사 처리↔출근 체크, 초대 코드 재발급↔등록 잠금 순서) → `m1_rpc_input_integrity.sql` → 직접 쓰기·서버 전용 RPC 호출 차단 검증 순으로 실행합니다. PR에서는 [`ci.yml`](../../.github/workflows/ci.yml)의 `db-verify` 잡이 같은 스크립트를 실행합니다.
 
 ```bash
 # 대상 DB는 PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE 또는 DATABASE_URL로 지정 (dev·prod DB에 실행 금지)
