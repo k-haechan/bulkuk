@@ -343,6 +343,16 @@ export function SuppliesClient({
                       다시 필요로 되돌리기
                     </button>
                   )}
+                  {canEditItem(item) && (
+                    <button
+                      type="button"
+                      onClick={() => openEdit(item)}
+                      aria-label="완료 이력 수정"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-[7px] border border-[#454a40] bg-[#2a2e27] text-ink-muted hover:text-ink-primary"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   {isOwner && (
                     <button
                       type="button"
