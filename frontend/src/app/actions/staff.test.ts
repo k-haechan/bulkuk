@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   isValidIsoCalendarDate,
+  mapStaffRpcError,
   validateCreateStaffInput,
 } from "@/lib/auth/staff";
 import { getKstBusinessDate } from "@/lib/time/business-date";
@@ -33,7 +34,11 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { createStaffProfileAction, reissueInviteCodeAction } from "./staff";
+import {
+  createStaffProfileAction,
+  reissueInviteCodeAction,
+  updateStaffPayProfileAction,
+} from "./staff";
 
 describe("staff registration pure validation", () => {
   it("computes KST 06:00 business-day boundary accurately", () => {
@@ -358,5 +363,184 @@ describe("createStaffProfileAction & reissueInviteCodeAction", () => {
       message: "계정 프로필을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     });
     expect(mockAdminRpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateStaffPayProfileAction", () => {
+  const TARGET_ID = "22222222-2222-2222-2222-222222222203";
+
+  function signInAsOwner() {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: "auth-owner-1" } },
+      error: null,
+    });
+    mockResolveProfile.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        profile: {
+          id: "prof-owner-1",
+          storeId: "store-1",
+          authUserId: "auth-owner-1",
+          name: "사장님",
+          role: "OWNER",
+          isActive: true,
+        },
+        storeName: "송리단길 벌컥",
+      },
+    });
+  }
+
+  function lastRpcArgs(): Record<string, unknown> {
+    const call = mockAdminRpc.mock.calls.at(-1);
+    expect(call?.[0]).toBe("update_staff_pay_profile");
+    return call?.[1] as Record<string, unknown>;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAdminRpc.mockResolvedValue({ data: { profile_id: TARGET_ID }, error: null });
+  });
+
+  // 기본 휴게시간은 0~480분의 정수만 받는다.
+  it.each([
+    [-1, false],
+    [0, true],
+    [480, true],
+    [481, false],
+    [30.5, false],
+    [Number.NaN, false],
+  ])("validates HOURLY defaultBreakMinutes=%s (accepted: %s)", async (minutes, accepted) => {
+    signInAsOwner();
+
+    const res = await updateStaffPayProfileAction({
+      targetProfileId: TARGET_ID,
+      effectiveFrom: "2027-01-01",
+      payType: "HOURLY",
+      hourlyWage: 12000,
+      roundingUnit: 10,
+      defaultBreakMinutes: minutes,
+    });
+
+    if (accepted) {
+      expect(res).toEqual({ ok: true });
+      expect(lastRpcArgs().p_default_break_minutes).toBe(minutes);
+    } else {
+      expect(res).toEqual({
+        ok: false,
+        message: "기본 휴게시간은 0분 이상 480분 이하의 정수로 입력해 주세요.",
+      });
+      expect(mockAdminRpc).not.toHaveBeenCalled();
+    }
+  });
+
+  it("ignores defaultBreakMinutes for MONTHLY pay and never forwards it", async () => {
+    signInAsOwner();
+
+    const res = await updateStaffPayProfileAction({
+      targetProfileId: TARGET_ID,
+      effectiveFrom: "2027-01-01",
+      payType: "MONTHLY",
+      monthlySalary: 2800000,
+      defaultBreakMinutes: 999,
+    });
+
+    expect(res).toEqual({ ok: true });
+    const args = lastRpcArgs();
+    expect(args.p_default_break_minutes).toBeNull();
+    expect(args.p_hourly_wage).toBeNull();
+    expect(args.p_monthly_salary).toBe(2800000);
+  });
+
+  it("leaves the break untouched (null) when HOURLY defaultBreakMinutes is not given", async () => {
+    signInAsOwner();
+
+    await updateStaffPayProfileAction({
+      targetProfileId: TARGET_ID,
+      effectiveFrom: "2027-01-01",
+      payType: "HOURLY",
+      hourlyWage: 13000,
+    });
+
+    expect(lastRpcArgs().p_default_break_minutes).toBeNull();
+  });
+
+  // GitHub Issue #33 · M-7: 빈 값은 "건드리지 않음", 지우려면 clear 플래그를 명시한다.
+  it("treats blank phone and bank account as untouched and sends no clear flags", async () => {
+    signInAsOwner();
+
+    const res = await updateStaffPayProfileAction({
+      targetProfileId: TARGET_ID,
+      phone: "   ",
+      bankAccount: "",
+    });
+
+    expect(res).toEqual({ ok: true });
+    const args = lastRpcArgs();
+    expect(args.p_phone).toBeNull();
+    expect(args.p_bank_account).toBeNull();
+    expect(args.p_employment_ended_on).toBeNull();
+    // 평소 요청은 이전 함수 시그니처와도 맞도록 clear 인자를 아예 보내지 않는다.
+    expect(Object.keys(args).filter((k) => k.startsWith("p_clear_"))).toEqual([]);
+  });
+
+  it("sends only the clear flags that were requested", async () => {
+    signInAsOwner();
+
+    const res = await updateStaffPayProfileAction({
+      targetProfileId: TARGET_ID,
+      phone: "010-1234-5678",
+      clearBankAccount: true,
+      clearEmploymentEndedOn: true,
+    });
+
+    expect(res).toEqual({ ok: true });
+    const args = lastRpcArgs();
+    expect(args.p_phone).toBe("010-1234-5678");
+    expect(args.p_bank_account).toBeNull();
+    expect(args.p_clear_bank_account).toBe(true);
+    expect(args.p_clear_employment_ended_on).toBe(true);
+    expect("p_clear_phone" in args).toBe(false);
+  });
+
+  it.each([
+    [{ phone: "010-1234-5678", clearPhone: true }],
+    [{ bankAccount: "국민 123-45", clearBankAccount: true }],
+    [{ employmentEndedOn: "2027-01-31", clearEmploymentEndedOn: true }],
+  ])("rejects clearing and setting the same field together: %o", async (fields) => {
+    signInAsOwner();
+
+    const res = await updateStaffPayProfileAction({
+      targetProfileId: TARGET_ID,
+      ...fields,
+    });
+
+    expect(res).toEqual({
+      ok: false,
+      message: "같은 항목을 지우면서 동시에 새 값으로 바꿀 수는 없습니다.",
+    });
+    expect(mockAdminRpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("mapStaffRpcError", () => {
+  it("uses a PAYROLL_LOCKED message that fits hire date, end date, and pay effective date alike", () => {
+    const message = mapStaffRpcError("PAYROLL_LOCKED:2026-11");
+    expect(message).toContain("급여가 확정된 달");
+    expect(message).not.toContain("입사일");
+    expect(message).not.toContain("퇴사일");
+  });
+
+  it.each([
+    ["CONFLICTING_CLEAR_AND_VALUE", "지우면서 동시에"],
+    ["CANNOT_CLEAR_END_DATE_OF_INACTIVE_STAFF", "퇴사 처리된 직원"],
+    ["PAY_TERM_CONFLICT_WITH_LATER_TERM:2027-02-15", "이후에 적용되는"],
+    ["PAY_TERM_CONFLICT_IN_MONTH:2027-02-15", "같은 달"],
+    ["MID_MONTH_TERM_REQUIRES_EXISTING_HOURLY_TERM", "시급제인 직원"],
+    ["MID_MONTH_CHANGE_ONLY_HOURLY_WAGE_ALLOWED", "시급만"],
+    ["INVALID_DEFAULT_BREAK_MINUTES", "기본 휴게시간"],
+  ])("maps %s to a specific Korean message", (rpcMessage, phrase) => {
+    const message = mapStaffRpcError(rpcMessage);
+    expect(message).toContain(phrase);
+    expect(message).not.toContain("입력 값을 확인한 뒤 다시 시도");
   });
 });

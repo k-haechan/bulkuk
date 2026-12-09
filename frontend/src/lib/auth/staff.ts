@@ -167,13 +167,32 @@ export function mapStaffRpcError(errorMessage: string): string {
     return "사장(OWNER) 계정은 급여 정산 대상이 아니므로 직원 등록으로 생성할 수 없습니다.";
   }
   if (msg.includes("PAYROLL_LOCKED")) {
-    return "이미 급여가 확정된 월에 영향을 주는 입사일로는 등록할 수 없습니다.";
+    // 직원 등록(입사일)·급여 조건 변경(적용일)·퇴사 처리(퇴사일) 어디서 나도 맞는 문구로 둔다.
+    return "이미 급여가 확정된 달에 걸리는 날짜입니다. 급여가 확정되지 않은 달의 날짜로 입력해 주세요.";
   }
   if (msg.includes("PROFILE_ALREADY_LINKED")) {
     return "이미 카카오 계정이 연결된 직원은 초대 코드를 재발급할 수 없습니다.";
   }
   if (msg.includes("STAFF_NOT_FOUND_OR_INACTIVE")) {
     return "재직 중인 직원 프로필을 찾지 못했습니다.";
+  }
+  if (msg.includes("CONFLICTING_CLEAR_AND_VALUE")) {
+    return "같은 항목을 지우면서 동시에 새 값으로 바꿀 수는 없습니다.";
+  }
+  if (msg.includes("CANNOT_CLEAR_END_DATE_OF_INACTIVE_STAFF")) {
+    return "이미 퇴사 처리된 직원의 퇴사일은 지울 수 없습니다.";
+  }
+  if (msg.includes("PAY_TERM_CONFLICT_WITH_LATER_TERM")) {
+    return "이후에 적용되는 월중 시급 조건과 맞지 않습니다. 급여 형태·절사 단위는 그 조건과 같아야 합니다.";
+  }
+  if (msg.includes("PAY_TERM_CONFLICT_IN_MONTH")) {
+    return "같은 달에 이미 다른 급여 조건이 있어 이 날짜로는 저장할 수 없습니다.";
+  }
+  if (msg.includes("MID_MONTH_TERM_REQUIRES_EXISTING_HOURLY_TERM")) {
+    return "월 중간 날짜의 급여 조건은 이미 시급제인 직원에게만 추가할 수 있습니다.";
+  }
+  if (msg.includes("MID_MONTH_CHANGE_ONLY_HOURLY_WAGE_ALLOWED")) {
+    return "월 중간에는 시급만 바꿀 수 있습니다. 급여 형태·절사 단위는 매월 1일부터 바꿔 주세요.";
   }
   if (msg.includes("INVALID_DEFAULT_BREAK_MINUTES")) {
     return "기본 휴게시간은 0분 이상으로 입력해 주세요.";
