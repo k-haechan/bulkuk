@@ -167,3 +167,31 @@ export function writeAdjustmentDraftRaw(key: string, raw: string | null): void {
     listener();
   }
 }
+
+/**
+ * Drops every payroll adjustment draft in this browser tab, for every owner and month.
+ * Called after a successful sign-out so the amounts and reasons typed on a shared
+ * device are not left readable in that tab for the next person.
+ */
+export function clearAllAdjustmentDrafts(): void {
+  const keys = new Set<string>(memory.keys());
+  try {
+    const storage = window.sessionStorage;
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key?.startsWith(STORAGE_KEY_PREFIX)) keys.add(key);
+    }
+    for (const key of keys) {
+      storage.removeItem(key);
+    }
+  } catch {
+    // Storage unavailable: only the in-memory copies below exist.
+  }
+  // Null (not delete) so a removal that failed above cannot be read back from storage.
+  for (const key of keys) {
+    memory.set(key, null);
+  }
+  for (const listener of listeners) {
+    listener();
+  }
+}

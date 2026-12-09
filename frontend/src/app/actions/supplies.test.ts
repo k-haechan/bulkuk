@@ -423,6 +423,20 @@ describe("supply request Server Actions (GitHub Issue #33 · M-3)", () => {
 
       expect(res.ok).toBe(false);
     });
+
+    it("keeps the first purchaser when the request was already marked purchased", async () => {
+      signInAs(MANAGER);
+      seedPurchased({ id: "s-done" });
+
+      const res = await markSupplyPurchasedAction("s-done");
+
+      expect(res.ok).toBe(false);
+      expect(findRow("s-done")).toMatchObject({
+        status: "PURCHASED",
+        purchased_by: OWNER.id,
+        purchased_at: "2026-12-08T10:00:00.000Z",
+      });
+    });
   });
 
   describe("reopenSupplyRequestAction", () => {
@@ -456,6 +470,16 @@ describe("supply request Server Actions (GitHub Issue #33 · M-3)", () => {
       const res = await reopenSupplyRequestAction("s-gone");
 
       expect(res.ok).toBe(false);
+    });
+
+    it("leaves a request that is already NEEDED untouched", async () => {
+      signInAs(OWNER);
+      seed({ id: "s-1" });
+
+      const res = await reopenSupplyRequestAction("s-1");
+
+      expect(res.ok).toBe(false);
+      expect(findRow("s-1")?.status).toBe("NEEDED");
     });
   });
 
