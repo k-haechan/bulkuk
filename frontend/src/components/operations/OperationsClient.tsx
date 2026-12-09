@@ -17,6 +17,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { openStoreAction } from "@/app/actions/operations";
+import { runAction } from "@/lib/actions/run-action";
 import {
   AttendanceSheet,
   type ActiveAttendanceSummary,
@@ -165,13 +166,13 @@ export function OperationsClient({
     }));
 
     startTransition(async () => {
-      const res = await openStoreAction({
+      const res = await runAction(() => openStoreAction({
         prevHandoverConfirmed,
         checklist,
         gps: ownerGps
           ? { latitude: ownerGps.latitude, longitude: ownerGps.longitude }
           : null,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);
@@ -327,7 +328,7 @@ export function OperationsClient({
                     필수 항목 없음
                   </span>
                 ) : missingRequiredCount > 0 ? (
-                  <span className="rounded-md bg-[#423522] px-2.5 py-0.5 text-xs font-bold text-status-gold tabular-nums">
+                  <span className="rounded-md bg-[#473b25] px-2.5 py-0.5 text-xs font-bold text-status-gold tabular-nums">
                     필수 {missingRequiredCount}건 남음
                   </span>
                 ) : (
@@ -546,7 +547,7 @@ export function OperationsClient({
                             {shift.staffName}
                           </span>
                           {shift.isOpenShift ? (
-                            <span className="rounded bg-[#423522] px-1.5 py-0.5 text-[10px] font-bold text-status-gold">
+                            <span className="rounded bg-[#473b25] px-1.5 py-0.5 text-[10px] font-bold text-status-gold">
                               오픈 담당
                             </span>
                           ) : (
@@ -794,7 +795,7 @@ export function OperationsClient({
                 관리자 확인 필요 · 오픈 없이 지난 미연결 출근 기록
               </h2>
             </div>
-            <span className="rounded-md bg-[#423522] px-2 py-0.5 text-xs font-bold text-status-gold tabular-nums">
+            <span className="rounded-md bg-[#473b25] px-2 py-0.5 text-xs font-bold text-status-gold tabular-nums">
               {unlinkedNoOpenAttendances.length}건
             </span>
           </div>

@@ -27,6 +27,7 @@
 | **[`cloudflare.md`](cloudflare.md)** | Cloudflare Workers (`@opennextjs/cloudflare`) | `wrangler.jsonc` 해설, `bulkuk-dev`/`bulkuk-prod` GitHub 자동 배포, `keep_vars`·`next@16.4.6` 고정·`bulkuk-prod` preview builds 비활성화 트러블슈팅 |
 | **[`supabase.md`](supabase.md)** | Supabase (PostgreSQL 17 · Auth · Storage) | 2단계 조직/프로젝트, `backend/supabase/migrations/` CLI 워크플로우, `seed.sql` 원칙, 비공개 Storage 버킷 3종, Auth URL 설정, Keep-Alive 및 소유권 이관 |
 | **[`integrations.md`](integrations.md)** | GitHub Actions · Kakao OAuth · Discord Webhook | CI/CD·06:00 KST Cron 워크플로우 4종, 카카오 개인 개발자 비즈 앱 OAuth 설정, 디스코드 운영/DEV 채널 분리 및 Layer 1 Webhook 구성 |
+| **[`handover-data.md`](handover-data.md)** | 인계 전 `prod` 데이터 교체 | `prod` 현황 확인 쿼리(읽기 전용), Day-0 `OWNER` 부트스트랩 SQL 템플릿, 테스트 기록 초기화 순서, 자료 입력 순서, `dev` → `main` 릴리스 전 체크리스트 |
 
 ---
 
@@ -83,7 +84,7 @@ flowchart LR
 
 ## 4. 통합 환경 변수 및 Secrets 매트릭스
 
-### 4.1 Cloudflare Workers 런타임 변수 · Secrets (M1 기준 8종)
+### 4.1 Cloudflare Workers 런타임 변수 · Secrets (M1 기준 9종)
 
 기준 템플릿은 [`frontend/.env.example`](../../frontend/.env.example)입니다. `bulkuk-dev`와 `bulkuk-prod`에 **반드시 환경별 값을 분리 등록**합니다.
 
@@ -91,6 +92,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Plaintext (클라이언트 공개) | 환경별 Supabase URL | 브라우저·서버 `@supabase/ssr` 연결 대상 |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Plaintext (클라이언트 공개) | 환경별 Anon Key | RLS 적용 일반 세션 요청 키 |
+| `NEXT_PUBLIC_APP_URL` | Plaintext (클라이언트 공개 가능) | 환경별 앱 베이스 URL (`bulkuk-dev` / `bulkuk-prod` Worker 도메인, 로컬은 `http://localhost:3000`) | 앱 밖으로 나가는 절대 링크의 유일한 기준(`INQUIRY_CREATED` 디스코드 상세 링크). `http(s)` origin만 허용하며, 요청 헤더(`Host`/`X-Forwarded-Host`) 폴백은 없음. 미설정·오류 시 문의 저장은 정상 완료되고 링크만 상대 경로(`/support/<id>`)로 내려감 |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Secret (서버 전용)** | 환경별 Service Role Key | `createSupabaseAdminClient()`, 서버 전용 원자적 RPC·Keep-Alive |
 | `CRON_SECRET` | **Secret (서버 전용)** | 환경별 랜덤 문자열 (`prod`는 GH Secret 일치) | `POST /api/cron/daily-sync`의 `X-Cron-Secret` 상수 시간 검증 |
 | `DISCORD_WEBHOOK_ATTENDANCE` | **Secret (서버 전용)** | `dev` 테스트 / `prod` `#출퇴근-근무표` | 출퇴근 체크·보정·대타 요청/결재 알림 |

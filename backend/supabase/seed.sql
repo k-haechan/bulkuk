@@ -88,7 +88,7 @@ BEGIN
 END;
 $$;
 
--- Sample recipes (4 signature draft beer pours + 1 food item)
+-- Sample recipes (4 signature draft beer pours)
 INSERT INTO public.recipes (id, store_id, category, name, ingredients, description, display_order, created_by, updated_by)
 VALUES
   (
@@ -132,17 +132,6 @@ VALUES
     '[{"name": "전용 칠링 잔", "amount": "1잔"}]'::jsonb,
     '조밀하고 달콤한 거품으로 잔을 가득 채워 한 번에 마시는 체코식 밀코 푸어링입니다.',
     4,
-    '22222222-2222-2222-2222-222222222201',
-    '22222222-2222-2222-2222-222222222201'
-  ),
-  (
-    '33333333-3333-3333-3333-333333333305',
-    '11111111-1111-1111-1111-111111111111',
-    'FOOD',
-    '명란 구이',
-    '[{"name": "저염 명란", "amount": "2줄"}, {"name": "오이 슬라이스", "amount": "6조각"}, {"name": "마요네즈", "amount": "1스푼"}]'::jsonb,
-    '겉면만 노릇하게 구워 한입 크기로 썰고 오이·마요네즈와 함께 플레이팅합니다.',
-    1,
     '22222222-2222-2222-2222-222222222201',
     '22222222-2222-2222-2222-222222222201'
   )

@@ -293,8 +293,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   return buildNextResponse();
 }
 
+// 이미지 확장자 제외는 루트 바로 아래 파일(`/apple-touch-icon.png` 등 브라우저가 직접 찾는 정적 파일)로 한정한다.
+// 깊이 제한이 없으면 `/store/recipes/<id>.png`처럼 확장자로 끝나는 앱 경로가 프록시(세션 갱신·리다이렉트·
+// 위조 세션 헤더 제거)를 건너뛴다. 하위 폴더의 정적 자산은 `brand/`·`icons/`·`images/` 접두사로 제외한다.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|api/cron|brand/|icons/|images/|manifest\\.json|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|api/cron|brand/|icons/|images/|manifest\\.json|favicon\\.ico|[^/]+\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

@@ -44,7 +44,7 @@ BKShell.mount({
     const reporter = BK.member(ctx.st, q.reporter);
     const cat = BK.inquiryCats[q.category] || BK.inquiryCats.BUG;
     const stInfo = BK.inquiryStatuses[q.status] || BK.inquiryStatuses.OPEN;
-    const dc = q.deviceContext || { route: "/", os: "iOS 18 · Safari", pwa: true, version: "M1.0.0" };
+    const dc = q.deviceContext || { routePath: "/support", viewport: "390x844", appMode: "standalone", platform: "iPhone", online: true };
 
     const bodyHtml =
       '<div class="attperson">' + avatar(reporter) +
@@ -58,10 +58,10 @@ BKShell.mount({
         : '') +
       '<div class="divider"></div>' +
       '<div class="diag-box">' +
-      '<div><strong>발생 화면 경로</strong>' + e(dc.route || "/") + '</div>' +
-      '<div><strong>기기 · 브라우저</strong>' + e(dc.os || "Mobile Web") + '</div>' +
-      '<div><strong>PWA 실행 여부</strong>' + (dc.pwa ? "Standalone PWA" : "일반 브라우저") + '</div>' +
-      '<div><strong>앱 버전</strong>' + e(dc.version || "M1.0.0") + '</div>' +
+      '<div><strong>화면 경로</strong>' + e(dc.routePath || "-") + '</div>' +
+      '<div><strong>화면 크기</strong>' + e(dc.viewport || "-") + '</div>' +
+      '<div><strong>실행 모드</strong>' + e(dc.appMode || "-") + '</div>' +
+      '<div><strong>플랫폼</strong>' + e(dc.platform || "-") + '</div>' +
       '</div>' +
       (q.resolutionNote ? '<div class="res-note" style="margin-top:16px"><small>처리 답변 메모</small>' + e(q.resolutionNote) + '</div>' : '');
 

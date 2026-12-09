@@ -12,11 +12,13 @@ import {
   Trash2,
 } from "lucide-react";
 import { deleteRecipeAction } from "@/app/actions/recipes";
+import { runAction } from "@/lib/actions/run-action";
 import { ImageLightbox } from "@/components/store/ImageLightbox";
 import {
   RecipeEditorSheet,
   type EditableRecipe,
 } from "@/components/store/RecipeEditorSheet";
+import { SignedImage } from "@/components/store/SignedImage";
 
 interface RecipeDetailClientProps {
   storeId: string;
@@ -31,7 +33,7 @@ export function RecipeDetailClient({
 }: RecipeDetailClientProps) {
   const router = useRouter();
   const [editorOpen, setEditorOpen] = useState(false);
-  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -46,7 +48,7 @@ export function RecipeDetailClient({
     }
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await deleteRecipeAction(recipe.id);
+      const res = await runAction(() => deleteRecipeAction(recipe.id));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;
@@ -129,23 +131,27 @@ export function RecipeDetailClient({
       </header>
 
       {/* Representative Photo (tap to zoom) */}
-      {recipe.imageUrl && (
-        <button
-          type="button"
-          onClick={() => setLightboxSrc(recipe.imageUrl)}
-          className="group relative overflow-hidden rounded-[15px] border border-border-line bg-bg-surface text-left"
+      {recipe.imagePath && (
+        <SignedImage
+          src={recipe.imageUrl}
+          alt={recipe.name}
+          className="max-h-[360px] w-full object-cover"
+          fallbackClassName="rounded-[15px]"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={recipe.imageUrl}
-            alt={recipe.name}
-            className="max-h-[360px] w-full object-cover"
-          />
-          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-md bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
-            <Expand className="h-3.5 w-3.5" />
-            탭하여 확대
-          </span>
-        </button>
+          {(image) => (
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              className="group relative overflow-hidden rounded-[15px] border border-border-line bg-bg-surface text-left"
+            >
+              {image}
+              <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-md bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
+                <Expand className="h-3.5 w-3.5" />
+                탭하여 확대
+              </span>
+            </button>
+          )}
+        </SignedImage>
       )}
 
       {/* Ingredients Table (hidden when empty) */}
@@ -184,9 +190,9 @@ export function RecipeDetailClient({
       </section>
 
       <ImageLightbox
-        src={lightboxSrc}
+        src={lightboxOpen ? recipe.imageUrl : null}
         alt={recipe.name}
-        onClose={() => setLightboxSrc(null)}
+        onClose={() => setLightboxOpen(false)}
       />
 
       <RecipeEditorSheet

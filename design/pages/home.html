@@ -19,67 +19,59 @@
 <script src="../shared/shell.js"></script>
 <script>
 "use strict";
-let ack = false;
-let openChecks = {};
 
 BKShell.mount({
   route: "/",
   title: "운영 홈",
   defaultRole: "manager",
   renderMain(ctx) {
-    const { heading, btn, noteCard, openBlock, hero, metric, panel, staffList, supplyQuickCard } = BKShell;
+    const { heading, btn, pill, noteCard, hero, metric, panel, staffList, supplyQuickCard } = BKShell;
     const rows = ctx.dayRows();
-    const unresolvedCount = rows.filter(r => r.flag || (!r.absent && r.cin == null)).length;
-    const pendingReq = ctx.isLead() ? ctx.waiting().length : ctx.waiting().filter(r => r.emp === ctx.me().id).length;
+    const pendingReq = ctx.waiting().length;
+    const myRows = rows.filter(r => r.emp === ctx.me().id && !r.absent);
+    const myRow = myRows[0];
+    const myStatus = !myRow || myRow.cin == null ? "출근 전" : myRow.cout == null ? "근무 중" : "퇴근 완료";
+    const neededSupply = (ctx.st.supplies || []).filter(x => x.status === "NEEDED");
+    const urgentSupply = neededSupply.some(x => x.urgency === "URGENT");
     const needsOpen = !ctx.record() && BK.allowedOpen(ctx.st, ctx.me());
+    const me = ctx.me();
+    const needClockIn = me.role !== "OWNER" && (!myRow || myRow.cin == null);
+    const openGuide = '<div class="openbox" style="display:block">' +
+      pill(me.role === "CREW" ? "오늘 오픈 담당 배정됨" : "매장 오픈 대기", "gold") +
+      '<h2 style="margin:8px 0 4px;font-size:18px">전일 전달사항과 오픈 매뉴얼 확인 후 매장을 열어주세요</h2>' +
+      '<p class="hint">' + (me.role === "OWNER"
+        ? "사장님은 출근 체크 없이도 매장 반경 내 GPS 확인으로 바로 오픈할 수 있습니다."
+        : needClockIn
+          ? "먼저 출근 체크를 완료한 뒤 매장 오픈을 진행할 수 있습니다."
+          : "출근 체크가 완료되었습니다. 오픈 화면에서 필수 매뉴얼 체크 후 오픈을 시작하세요.") + '</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+      (needClockIn ? btn("출근 체크 먼저 하기", "attendance", "btn amber small", "gps", ctx.st.offline) : "") +
+      btn("오픈·마감으로 이동", "nav:/operations", "btn secondary small") +
+      '</div></div>';
 
     return heading(
       "운영 홈",
       BK.fmt(ctx.st.day, { year: "numeric", month: "long", day: "numeric", weekday: "long" }) + " 영업일",
       btn("내 출퇴근", "attendance", "btn amber", "gps")
     ) +
-    (needsOpen ? '<div class="priority">' + noteCard(ctx.st) + openBlock(ctx.st, ctx.me(), ack, openChecks) + "</div>" : "") +
+    (needsOpen ? '<div class="priority">' + openGuide + "</div>" : "") +
     hero(ctx.st, ctx.me()) +
     '<div class="sectiontitle"><h2>오늘의 운영 현황</h2><span class="meta">영업일 기준 · 서버 시각</span></div>' +
     '<div class="metrics">' +
-    metric("people", "amber-ink", "근무 예정자", rows.filter(r => !r.absent).length, "명", "schedule-today") +
-    metric("checkUser", "green-ink", "출근 체크", rows.filter(r => r.cin != null).length, "명", "attendance-list") +
-    metric("alert", "rose-ink", "근태 확인", unresolvedCount, "건", ctx.isLead() ? "issues" : "attendance") +
-    metric("requests", "violet-ink", ctx.isLead() ? "결재 대기" : "내 변경 요청", pendingReq, "건", "requests") +
+    metric("gps", "green-ink", "내 출퇴근", myStatus, "", "attendance") +
+    (ctx.isLead()
+      ? metric("people", "amber-ink", "현재 근무 중", rows.filter(r => r.cin != null && r.cout == null).length, "명", "schedule-today")
+      : metric("people", "amber-ink", "오늘 예정 근무", myRows.length || "없음", myRows.length ? "건" : "", "schedule-today")) +
+    metric("cart", urgentSupply ? "rose-ink" : "amber-ink", "필요 물품", neededSupply.length, "건", "nav:/store/supplies") +
+    (ctx.isLead()
+      ? metric("requests", "violet-ink", "대타·변경 결재", pendingReq, "건", "requests")
+      : metric("payroll", "violet-ink", "내 급여", "조회", "", "nav:/payroll")) +
     "</div>" +
     supplyQuickCard(ctx.st) +
     '<div class="homegrid">' +
     panel("오늘의 근무자", staffList(ctx.st, rows), btn("근무표 보기", "schedule-today", "textbtn", "shifts")) +
-    (needsOpen ? "" : noteCard(ctx.st)) +
+    noteCard(ctx.st) +
     "</div>";
-  },
-  onAction(act, _id, _extra, ctx) {
-    if (act === "open-store") {
-      const openManuals = (ctx.st.manuals || []).filter(m => m.phase === "OPEN").sort((a, b) => a.order - b.order);
-      ctx.st.records[ctx.st.day] = {
-        day: ctx.st.day,
-        openBy: ctx.me().id,
-        opened: BK.clock(),
-        closed: null,
-        openChecklist: openManuals.map(m => ({ manual_id: m.id, title: m.title, is_required: m.required, checked: Boolean(openChecks[m.id]) })),
-        ack: true
-      };
-      ack = false;
-      openChecks = {};
-      ctx.st.events.unshift({ text: ctx.me().name + " · 매장 오픈 완료 (매뉴얼 체크 스냅샷 저장 · #오픈-마감)", at: ctx.st.day });
-      ctx.persist("매장을 오픈했어요.");
-      ctx.render();
-    }
-  },
-  onChange(t, ctx) {
-    if (t.dataset.change === "ack") {
-      ack = t.checked;
-      ctx.render();
-    } else if (t.dataset.change?.startsWith("open-check:")) {
-      const mid = t.dataset.change.slice("open-check:".length);
-      openChecks[mid] = t.checked;
-      ctx.render();
-    }
   }
 });
 </script>

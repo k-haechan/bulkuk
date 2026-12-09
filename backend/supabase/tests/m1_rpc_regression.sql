@@ -278,16 +278,17 @@ BEGIN
 
   -- --------------------------------------------------------------------------
   -- Test 5: adjust_attendance (non-VOID) clears is_absent on another day
+  -- (어제 영업일을 쓴다. 미래 영업일 보정은 20261209000100 부터 거부된다 — Issue #33 M-2)
   -- --------------------------------------------------------------------------
   v_res := public.create_shift(
-    v_owner_auth, v_crew2_id, v_today + 1,
-    now() + interval '1 day', now() + interval '1 day 4 hours', false
+    v_owner_auth, v_crew2_id, v_today - 1,
+    now() - interval '1 day', now() - interval '20 hours', false
   );
   v_shift_id := (v_res ->> 'shift_id')::uuid;
   PERFORM public.mark_shift_absent(v_owner_auth, v_shift_id, '초기 결근');
   PERFORM public.adjust_attendance(
-    v_owner_auth, v_crew2_id, v_today + 1,
-    now() + interval '1 day', now() + interval '1 day 4 hours', 0,
+    v_owner_auth, v_crew2_id, v_today - 1,
+    now() - interval '1 day', now() - interval '20 hours', 0,
     '현장 정상 근무 확인', NULL, false
   );
   SELECT is_absent INTO v_is_absent FROM public.shifts WHERE id = v_shift_id;

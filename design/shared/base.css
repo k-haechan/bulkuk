@@ -169,11 +169,11 @@ main { padding: 28px clamp(18px, 3.5vw, 56px) 54px; max-width: 1440px; margin: a
 }
 .pill i { width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
 .neutral { background: #33362f; color: #c0c3b7; }
-.green { background: #2e4033; color: #a8d7ad; }
+.green { background: #2e4033; color: #a0c9a5; }
 .gold { background: #473b25; color: #f0c47d; }
-.rose { background: #46332f; color: #efac96; }
-.violet { background: #383542; color: #cbc2eb; }
-.blue { background: #28363e; color: #b7d2e0; }
+.rose { background: #46332f; color: #e9a78e; }
+.violet { background: #383542; color: #bab0df; }
+.blue { background: #273742; color: #b7d2e0; }
 .hero .green { background: #304635; color: #c4e5b9; }
 
 /* Metrics */
@@ -705,7 +705,7 @@ dialog #toast:not(.show) { display: none; }
 }
 .step-btn:not(:disabled):hover { background: #22251f; color: var(--ink); }
 .step-btn.active { background: #2c2f27; border-color: #615232; color: var(--ink); }
-.step-btn.done .step-badge { background: #2e4033; color: #a8d7ad; border-color: #3f5a46; }
+.step-btn.done .step-badge { background: #2e4033; color: #a0c9a5; border-color: #3f5a46; }
 .step-btn.active .step-badge { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
 .step-badge {
   width: 24px; height: 24px; border-radius: 7px; flex: none;

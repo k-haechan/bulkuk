@@ -13,7 +13,46 @@ export type InviteErrorCode =
   | "INACTIVE_PROFILE"
   | "PROFILE_ALREADY_LINKED"
   | "AUTH_USER_ALREADY_LINKED"
+  | "TOO_MANY_ATTEMPTS"
   | "UNKNOWN_ERROR";
+
+/** 초대 코드 시도 제한(계정당 15분에 5회 실패, ADR-0013)의 안내 문구용 기본 대기 시간. */
+const INVITE_LOCKOUT_FALLBACK_SECONDS = 15 * 60;
+
+/** `INVITE_ATTEMPTS_EXCEEDED:<남은 초>` 예외 메시지에서 남은 초를 읽는다. */
+export function parseInviteRetryAfterSeconds(errorMessage: string): number {
+  const match = /INVITE_ATTEMPTS_EXCEEDED:(\d+)/i.exec(errorMessage);
+  const seconds = match ? Number(match[1]) : Number.NaN;
+  return Number.isFinite(seconds) && seconds > 0
+    ? seconds
+    : INVITE_LOCKOUT_FALLBACK_SECONDS;
+}
+
+export function buildInviteAttemptsExceededMessage(
+  retryAfterSeconds: number,
+): string {
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  return `초대 코드를 여러 번 잘못 입력했습니다. 약 ${minutes}분 뒤에 다시 시도해 주세요.`;
+}
+
+/** 틀린·만료 코드 안내에 남은 시도 횟수를 덧붙인다(횟수를 모르면 기본 문구만). */
+export function buildInvalidInviteMessage(
+  remainingAttempts: number | null | undefined,
+): string {
+  if (
+    typeof remainingAttempts !== "number" ||
+    !Number.isInteger(remainingAttempts) ||
+    remainingAttempts < 0
+  ) {
+    return INVALID_OR_EXPIRED_INVITE_MESSAGE;
+  }
+  if (remainingAttempts === 0) {
+    return `${INVALID_OR_EXPIRED_INVITE_MESSAGE} ${buildInviteAttemptsExceededMessage(
+      INVITE_LOCKOUT_FALLBACK_SECONDS,
+    )}`;
+  }
+  return `${INVALID_OR_EXPIRED_INVITE_MESSAGE} (남은 시도 ${remainingAttempts}회)`;
+}
 
 export interface InviteLookupRecord {
   code: string;
@@ -104,6 +143,14 @@ export function mapRedeemRpcError(errorMessage: string): {
 } {
   const msg = errorMessage.toUpperCase();
 
+  if (msg.includes("INVITE_ATTEMPTS_EXCEEDED")) {
+    return {
+      code: "TOO_MANY_ATTEMPTS",
+      message: buildInviteAttemptsExceededMessage(
+        parseInviteRetryAfterSeconds(errorMessage),
+      ),
+    };
+  }
   if (msg.includes("UNAUTHENTICATED")) {
     return {
       code: "UNAUTHENTICATED",

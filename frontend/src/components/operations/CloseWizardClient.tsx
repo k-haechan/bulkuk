@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -18,6 +18,7 @@ import {
   PackagePlus,
 } from "lucide-react";
 import { closeStoreAction } from "@/app/actions/operations";
+import { runAction } from "@/lib/actions/run-action";
 import {
   AdjustAttendanceSheet,
   type AdjustAttendanceTarget,
@@ -29,11 +30,26 @@ import {
 import type { OperationManualItem } from "@/components/operations/OperationsClient";
 import { QuickSupplySheet } from "@/components/supplies/QuickSupplySheet";
 import type { UserRole } from "@/types/auth";
+import { measureHighAccuracyGps, type BrowserGpsFix } from "@/lib/gps/browser";
+import { breakInputKey } from "@/lib/operations/break-minutes";
 import {
-  HIGH_ACCURACY_GPS_THRESHOLD_M,
-  measureHighAccuracyGps,
-  type BrowserGpsFix,
-} from "@/lib/gps/browser";
+  evaluateCloseReadiness,
+  findSelfOpenRow,
+  runCloseAttempt,
+  type CloseAttemptFailure,
+  type CloseSubmissionInput,
+} from "@/lib/operations/close-submission";
+import {
+  HANDOVER_MEMO_MAX_LENGTH,
+  clearAwayCloseFailure,
+  clearDraftBreakInputs,
+  formatAwayCloseFailure,
+  pruneCloseWizardDraft,
+  recordAwayCloseFailure,
+  setDraftBreakInput,
+  setDraftManualChecked,
+} from "@/lib/operations/close-wizard-draft";
+import { useCloseWizardDraft } from "@/lib/operations/use-close-wizard-draft";
 import { formatBusinessDateKr, formatKstTime } from "@/lib/time/format";
 
 export interface CloseWorkerRow {
@@ -87,35 +103,105 @@ export function CloseWizardClient({
   urgentSuppliesCount,
 }: CloseWizardClientProps) {
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2>(1);
+  // Where this wizard is shown (/operations/close): a close attempt that fails
+  // after the screen was left brings the user back here.
+  const wizardPath = usePathname();
+
+  // Every input of the wizard lives in a per-operation session draft, so it
+  // survives leaving the screen (supply list, bottom tabs) and coming back. The
+  // progress of the close attempt lives next to it for the same reason: the
+  // attempt goes on after the screen is left.
+  const {
+    draft: storedDraft,
+    updateDraft,
+    readLatestDraft,
+    submissionPhase,
+    readSubmissionPhase,
+    setSubmissionPhase,
+    sealClosedDraft,
+    isWizardOpen,
+  } = useCloseWizardDraft(actorProfileId, operationId);
+
+  const draftScope = useMemo(
+    () => ({
+      breakKeys: workerRows.map((row) => breakInputKey(row)),
+      manualIds: closeManuals.map((manual) => manual.id),
+    }),
+    [closeManuals, workerRows],
+  );
+  const draft = useMemo(
+    () => pruneCloseWizardDraft(storedDraft, draftScope),
+    [draftScope, storedDraft],
+  );
+
+  const screen = useMemo(
+    () => ({
+      operationId,
+      actorProfileId,
+      actorRole,
+      isPayrollLocked,
+      workerRows,
+      closeManuals,
+      draftScope,
+    }),
+    [
+      actorProfileId,
+      actorRole,
+      closeManuals,
+      draftScope,
+      isPayrollLocked,
+      operationId,
+      workerRows,
+    ],
+  );
+  const readiness = useMemo(
+    () => evaluateCloseReadiness({ ...screen, draft }),
+    [draft, screen],
+  );
+
+  // The final submit reads the screen again after the GPS measurement; the ref
+  // gives that code the props of the latest render instead of the tapped one.
+  // Once the screen is left it keeps the last props, which is all there is to
+  // know about the attendance and manuals; the inputs come from the draft store.
+  const screenRef = useRef(screen);
+  useEffect(() => {
+    screenRef.current = screen;
+  }, [screen]);
 
   const selfOpenRow = useMemo(
-    () =>
-      actorRole === "MANAGER"
-        ? (workerRows.find(
-            (r) =>
-              r.profileId === actorProfileId &&
-              Boolean(r.clockInAt) &&
-              !r.clockOutAt,
-          ) ?? null)
-        : null,
+    () => findSelfOpenRow(workerRows, actorProfileId, actorRole),
     [actorProfileId, actorRole, workerRows],
   );
 
-  const [clockOutSelf, setClockOutSelf] = useState<boolean>(Boolean(selfOpenRow));
-  // Stores only inline user overrides; unedited rows always reflect latest server props
-  const [breakInputs, setBreakInputs] = useState<Record<string, string>>({});
-  const [attendanceConfirmed, setAttendanceConfirmed] = useState(false);
-
-  // STEP 2 state (preserved when switching back to STEP 1)
-  const [checkedManuals, setCheckedManuals] = useState<Record<string, boolean>>(
-    {},
+  const {
+    clockOutSelf,
+    breakInputs,
+    attendanceConfirmed,
+    handoverMemo,
+    noHandoverIssue,
+  } = draft;
+  const checkedManualIds = useMemo(
+    () => new Set(draft.checkedManualIds),
+    [draft.checkedManualIds],
   );
+  const { isSelfCovered, unresolvedCount, canProceedToStep2, canSubmitClose } =
+    readiness;
+  const missingRequiredCloseCount = readiness.missingRequiredManualCount;
+
+  // A restored STEP 2 is only shown while STEP 1 still holds.
+  const step: 1 | 2 = draft.step === 2 && canProceedToStep2 ? 2 : 1;
+
+  useEffect(() => {
+    // Without this, resolving the last blocker in STEP 1 would jump the screen
+    // to a STEP 2 that was stored before the blocker appeared.
+    if (storedDraft.step === 2 && !canProceedToStep2) {
+      updateDraft((current) => ({ ...current, step: 1 }));
+    }
+  }, [canProceedToStep2, storedDraft.step, updateDraft]);
+
   const [expandedManualIds, setExpandedManualIds] = useState<
     Record<string, boolean>
   >({});
-  const [handoverMemo, setHandoverMemo] = useState("");
-  const [noHandoverIssue, setNoHandoverIssue] = useState(false);
 
   // Modals & status
   const [adjustTarget, setAdjustTarget] =
@@ -124,68 +210,89 @@ export function CloseWizardClient({
     null,
   );
   const [showSupplySheet, setShowSupplySheet] = useState(false);
-  const [gpsPhase, setGpsPhase] = useState<"idle" | "measuring" | "low_accuracy">(
-    "idle",
+  // A fix too coarse to use without asking; the user decides in the panel.
+  const [lowAccuracyFix, setLowAccuracyFix] = useState<BrowserGpsFix | null>(
+    null,
   );
-  const [pendingFix, setPendingFix] = useState<BrowserGpsFix | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  // A new object per error, so the same message shown twice scrolls twice.
+  const [error, setError] = useState<{ message: string } | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const isMountedRef = useRef(false);
+
+  // "closed" keeps the screen locked while it is being left for /operations.
+  const isSubmitting =
+    submissionPhase === "submitting" || submissionPhase === "closed";
+  const isMeasuringGps = submissionPhase === "measuring";
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // A close attempt that failed after the screen was left waits in the draft,
+  // and the user is brought back here to see it. It is shown once: moved into
+  // this screen's error and removed from the draft, so it does not come back on
+  // the next visit or reload.
+  const { awayFailure } = storedDraft;
+  const [shownAwayFailure, setShownAwayFailure] = useState<string | null>(null);
+  if (awayFailure !== shownAwayFailure) {
+    // Adjusting state while rendering: the draft is an external store, and the
+    // error has to be on screen in the same paint that restores STEP 2.
+    setShownAwayFailure(awayFailure);
+    if (awayFailure !== null) {
+      setError({ message: formatAwayCloseFailure(awayFailure) });
+    }
+  }
+  useEffect(() => {
+    if (awayFailure !== null) updateDraft(clearAwayCloseFailure);
+  }, [awayFailure, updateDraft]);
+
+  useEffect(() => {
+    if (!error) return;
+    // The alert sits next to what was tapped; long lists still need the scroll.
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    errorRef.current?.scrollIntoView({
+      block: "center",
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  }, [error]);
 
   const sortedWorkers = useMemo(() => {
     function getPriority(row: CloseWorkerRow): number {
-      const isSelfCovered =
-        clockOutSelf &&
-        selfOpenRow !== null &&
-        row.profileId === actorProfileId;
+      const isCoveredSelfRow = isSelfCovered && row.profileId === actorProfileId;
       const isUnclosed = Boolean(row.clockInAt) && !row.clockOutAt;
-      if (isUnclosed && !isSelfCovered) return 0; // 퇴근 미체크
+      if (isUnclosed && !isCoveredSelfRow) return 0; // 퇴근 미체크
       if (!row.clockInAt && row.shiftId && !row.isAbsent) return 1; // 미출근 예정자
-      if (isUnclosed && isSelfCovered) return 2; // 매니저 본인 동시 퇴근 예정
+      if (isUnclosed && isCoveredSelfRow) return 2; // 매니저 본인 동시 퇴근 예정
       if (row.clockInAt && row.clockOutAt) return 3; // 완료 근태
       return 4; // 미근무 처리됨
     }
     return [...workerRows].sort((a, b) => getPriority(a) - getPriority(b));
-  }, [actorProfileId, clockOutSelf, selfOpenRow, workerRows]);
-
-  const unresolvedCount = useMemo(() => {
-    let count = 0;
-    for (const row of workerRows) {
-      const isSelfCovered =
-        clockOutSelf &&
-        selfOpenRow !== null &&
-        row.profileId === actorProfileId;
-      if (row.clockInAt && !row.clockOutAt && !isSelfCovered) {
-        count += 1;
-      } else if (!row.clockInAt && row.shiftId && !row.isAbsent) {
-        count += 1;
-      }
-    }
-    return count;
-  }, [actorProfileId, clockOutSelf, selfOpenRow, workerRows]);
+  }, [actorProfileId, isSelfCovered, workerRows]);
 
   const requiredCloseManuals = closeManuals.filter((m) => m.isRequired);
-  const missingRequiredCloseCount = requiredCloseManuals.filter(
-    (m) => !checkedManuals[m.id],
-  ).length;
 
-  const canProceedToStep2 =
-    !isPayrollLocked && unresolvedCount === 0 && attendanceConfirmed;
-
-  const canSubmitClose =
-    canProceedToStep2 &&
-    missingRequiredCloseCount === 0 &&
-    (noHandoverIssue || handoverMemo.trim().length > 0);
+  /** Moving between steps by hand also dismisses the error of the last attempt. */
+  function setStep(next: 1 | 2) {
+    setError(null);
+    updateDraft((current) => ({ ...current, step: next }));
+  }
 
   function getBreakValue(row: CloseWorkerRow): string {
-    const key = row.attendanceId ?? row.profileId;
-    if (breakInputs[key] !== undefined) return breakInputs[key];
+    const edited = breakInputs[breakInputKey(row)];
+    if (edited !== undefined) return edited;
     return String(row.breakMinutes ?? row.defaultBreakMinutes ?? 0);
   }
 
   function setBreakValue(row: CloseWorkerRow, value: string) {
-    const key = row.attendanceId ?? row.profileId;
-    setBreakInputs((prev) => ({ ...prev, [key]: value }));
+    updateDraft((current) =>
+      setDraftBreakInput(current, breakInputKey(row), value),
+    );
   }
 
   function showToastAndRefresh(message: string) {
@@ -193,85 +300,74 @@ export function CloseWizardClient({
     router.refresh();
   }
 
-  function submitClose(selfFix: BrowserGpsFix | null) {
-    setErrorMsg(null);
-    setPendingFix(null);
-    setGpsPhase("idle");
+  /** The screen as it is now: latest props and the latest stored draft. */
+  function readSubmissionInput(): CloseSubmissionInput {
+    const { draftScope: scope, ...latest } = screenRef.current;
+    return { ...latest, draft: pruneCloseWizardDraft(readLatestDraft(), scope) };
+  }
 
-    const breakMinutesMap: Record<string, number> = {};
-    for (const row of workerRows) {
-      if (row.payType !== "HOURLY") continue;
-      const isSelfCovered =
-        clockOutSelf &&
-        selfOpenRow !== null &&
-        row.profileId === actorProfileId;
-      if (!(row.clockInAt && row.clockOutAt) && !isSelfCovered) continue;
-
-      const raw = getBreakValue(row);
-      const parsed = Number(raw);
-      if (!Number.isInteger(parsed) || parsed < 0) {
-        setErrorMsg(
-          `${row.staffName}님의 휴게시간(분)은 0 이상의 정수로 입력해 주세요.`,
-        );
-        setStep(1);
-        return;
-      }
-      const key = row.attendanceId ?? row.profileId;
-      breakMinutesMap[key] = parsed;
+  function showCloseFailure(failure: CloseAttemptFailure) {
+    if (failure.kind === "low_accuracy") {
+      setLowAccuracyFix(failure.fix);
+      return;
     }
+    if (failure.backToStep1) {
+      // The alert is rendered and scrolled to in STEP 1, where the value is.
+      updateDraft((current) => ({ ...current, step: 1 }));
+    }
+    setError({ message: failure.message });
+  }
 
-    const checklist = closeManuals.map((m) => ({
-      manual_id: m.id,
-      checked: Boolean(checkedManuals[m.id]),
-    }));
+  function handleFinalCloseClick(acceptedFix: BrowserGpsFix | null) {
+    // Read from the store, not from this render: neither a double tap nor a
+    // wizard opened again while an attempt is running starts a second one.
+    if (readSubmissionPhase() !== null) return;
+    setError(null);
+    setLowAccuracyFix(null);
+    updateDraft(clearAwayCloseFailure);
 
-    startTransition(async () => {
-      const res = await closeStoreAction({
-        operationId,
-        attendanceConfirmed,
-        breakMinutesMap,
-        checklist,
-        closingHandoverMemo: noHandoverIssue ? null : handoverMemo.trim(),
-        noHandoverIssue,
-        clockOutSelf: Boolean(clockOutSelf && selfOpenRow),
-        selfGps: selfFix
-          ? { latitude: selfFix.latitude, longitude: selfFix.longitude }
-          : null,
-      });
-
-      if (!res.ok) {
-        setErrorMsg(res.message);
-        return;
-      }
-
-      router.push("/operations");
-      router.refresh();
+    // The tap is the decision to close: the attempt runs to its end even when
+    // the screen is left meanwhile. From here on only `screen.show` touches
+    // this component, and only while it is mounted; the rest goes through the
+    // draft store and the router, which outlive it.
+    void runCloseAttempt({
+      // Edits made while the location is measured are part of the payload:
+      // the screen is read again after the measurement.
+      readInput: readSubmissionInput,
+      measureGps: () => measureHighAccuracyGps(8000),
+      acceptedFix,
+      submit: (payload) => runAction(() => closeStoreAction(payload)),
+      screen: {
+        isOnScreen: () => isMountedRef.current,
+        show: showCloseFailure,
+      },
+      store: {
+        setPhase: setSubmissionPhase,
+        finishClosed: () => {
+          // The operation is closed: its draft must not come back.
+          sealClosedDraft();
+          router.push("/operations");
+          router.refresh();
+        },
+        recordAwayFailure: (failure) =>
+          updateDraft((current) => recordAwayCloseFailure(current, failure)),
+        isWizardOpen,
+        // push, not replace: back returns to the screen the user was taken from.
+        openWizard: () => router.push(wizardPath),
+      },
     });
   }
 
-  async function handleFinalCloseClick() {
-    if (isPending || gpsPhase === "measuring" || !canSubmitClose) return;
-    setErrorMsg(null);
-
-    if (clockOutSelf && selfOpenRow) {
-      setGpsPhase("measuring");
-      const measured = await measureHighAccuracyGps(8000);
-      if (!measured.ok) {
-        setGpsPhase("idle");
-        setErrorMsg(measured.message);
-        return;
-      }
-      if (measured.fix.accuracy > HIGH_ACCURACY_GPS_THRESHOLD_M) {
-        setPendingFix(measured.fix);
-        setGpsPhase("low_accuracy");
-        return;
-      }
-      submitClose(measured.fix);
-      return;
-    }
-
-    submitClose(null);
-  }
+  const errorAlert = error ? (
+    <div
+      ref={errorRef}
+      role="alert"
+      className="flex items-start gap-2 rounded-[11px] border border-[#6b433b] bg-[#2e201d] p-3.5 text-xs leading-relaxed text-status-rose"
+    >
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+      <span>{error.message}</span>
+    </div>
+  ) : null;
 
   return (
     <div className="mx-auto flex w-full max-w-[820px] flex-col gap-5 pb-12">
@@ -302,8 +398,9 @@ export function CloseWizardClient({
         <div className="grid grid-cols-2 gap-2 rounded-[13px] border border-border-line bg-bg-surface p-1.5">
           <button
             type="button"
+            disabled={isSubmitting || isMeasuringGps}
             onClick={() => setStep(1)}
-            className={`flex min-h-[44px] items-center justify-center gap-2 rounded-[9px] px-3 text-xs font-extrabold transition-colors ${
+            className={`flex min-h-[44px] items-center justify-center gap-2 rounded-[9px] px-3 text-xs font-extrabold transition-colors disabled:cursor-not-allowed ${
               step === 1
                 ? "bg-accent-amber text-accent-amber-ink"
                 : "text-ink-primary hover:bg-bg-elevated"
@@ -371,16 +468,8 @@ export function CloseWizardClient({
         </div>
       )}
 
-      {/* Error */}
-      {errorMsg && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-[11px] border border-[#6b433b] bg-[#2e201d] p-3.5 text-xs leading-relaxed text-status-rose"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
+      {/* Error (STEP 2 shows it next to the submit button instead) */}
+      {step === 1 && errorAlert}
 
       {/* ================= STEP 1: ATTENDANCE VERIFICATION ================= */}
       {step === 1 && (
@@ -393,7 +482,13 @@ export function CloseWizardClient({
                   type="checkbox"
                   disabled={isPayrollLocked}
                   checked={clockOutSelf}
-                  onChange={(e) => setClockOutSelf(e.target.checked)}
+                  onChange={(e) => {
+                    const { checked } = e.target;
+                    updateDraft((current) => ({
+                      ...current,
+                      clockOutSelf: checked,
+                    }));
+                  }}
                   className="mt-0.5 h-5 w-5 shrink-0 rounded accent-accent-amber"
                 />
                 <div className="space-y-1">
@@ -473,10 +568,8 @@ export function CloseWizardClient({
             ) : (
               <ul className="mt-4 space-y-3">
                 {sortedWorkers.map((row) => {
-                  const isSelfCovered =
-                    clockOutSelf &&
-                    selfOpenRow !== null &&
-                    row.profileId === actorProfileId;
+                  const isCoveredSelfRow =
+                    isSelfCovered && row.profileId === actorProfileId;
                   const isUnclosed = Boolean(row.clockInAt) && !row.clockOutAt;
                   const isMissingShift =
                     !row.clockInAt && Boolean(row.shiftId) && !row.isAbsent;
@@ -486,7 +579,7 @@ export function CloseWizardClient({
                     <li
                       key={row.key}
                       className={`rounded-[12px] border p-4 ${
-                        isUnclosed && !isSelfCovered
+                        isUnclosed && !isCoveredSelfRow
                           ? "border-[#6b433b] bg-[#2a1f1d]"
                           : isMissingShift
                             ? "border-[#6b5732] bg-[#292318]"
@@ -502,18 +595,18 @@ export function CloseWizardClient({
                             <span className="rounded bg-[#33362f] px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted">
                               {row.payType === "MONTHLY" ? "월급제" : "시급제"}
                             </span>
-                            {isUnclosed && !isSelfCovered && (
+                            {isUnclosed && !isCoveredSelfRow && (
                               <span className="rounded bg-[#46332f] px-2 py-0.5 text-[11px] font-bold text-status-rose">
                                 퇴근 미체크
                               </span>
                             )}
-                            {isUnclosed && isSelfCovered && (
+                            {isUnclosed && isCoveredSelfRow && (
                               <span className="rounded bg-[#3c3324] px-2 py-0.5 text-[11px] font-bold text-[#ffd283]">
                                 마감 시 동시 퇴근 예정
                               </span>
                             )}
                             {isMissingShift && (
-                              <span className="rounded bg-[#423522] px-2 py-0.5 text-[11px] font-bold text-status-gold">
+                              <span className="rounded bg-[#473b25] px-2 py-0.5 text-[11px] font-bold text-status-gold">
                                 미출근 예정자
                               </span>
                             )}
@@ -536,7 +629,7 @@ export function CloseWizardClient({
                               ? `출근 ${formatKstTime(row.clockInAt)} · 퇴근 ${
                                   row.clockOutAt
                                     ? formatKstTime(row.clockOutAt)
-                                    : isSelfCovered
+                                    : isCoveredSelfRow
                                       ? "마감 시 자동 기록"
                                       : "미체크"
                                 }`
@@ -551,7 +644,7 @@ export function CloseWizardClient({
 
                         {/* Row Action Buttons */}
                         <div className="flex flex-wrap items-center gap-2">
-                          {isUnclosed && !isSelfCovered && (
+                          {isUnclosed && !isCoveredSelfRow && (
                             <button
                               type="button"
                               disabled={isPayrollLocked}
@@ -697,7 +790,13 @@ export function CloseWizardClient({
                 type="checkbox"
                 disabled={unresolvedCount > 0 || isPayrollLocked}
                 checked={attendanceConfirmed}
-                onChange={(e) => setAttendanceConfirmed(e.target.checked)}
+                onChange={(e) => {
+                  const { checked } = e.target;
+                  updateDraft((current) => ({
+                    ...current,
+                    attendanceConfirmed: checked,
+                  }));
+                }}
                 className="h-5 w-5 shrink-0 rounded accent-accent-amber"
               />
               <span className="text-sm font-bold text-ink-primary">
@@ -773,7 +872,7 @@ export function CloseWizardClient({
                   필수 항목 없음
                 </span>
               ) : missingRequiredCloseCount > 0 ? (
-                <span className="rounded-md bg-[#423522] px-2.5 py-0.5 text-xs font-bold text-status-gold tabular-nums">
+                <span className="rounded-md bg-[#473b25] px-2.5 py-0.5 text-xs font-bold text-status-gold tabular-nums">
                   필수 {missingRequiredCloseCount}건 남음
                 </span>
               ) : (
@@ -790,7 +889,7 @@ export function CloseWizardClient({
             ) : (
               <ul className="mt-4 space-y-2.5">
                 {closeManuals.map((manual) => {
-                  const checked = Boolean(checkedManuals[manual.id]);
+                  const checked = checkedManualIds.has(manual.id);
                   const expanded = Boolean(expandedManualIds[manual.id]);
                   return (
                     <li
@@ -806,12 +905,17 @@ export function CloseWizardClient({
                           type="checkbox"
                           id={`close-manual-${manual.id}`}
                           checked={checked}
-                          onChange={(e) =>
-                            setCheckedManuals((prev) => ({
-                              ...prev,
-                              [manual.id]: e.target.checked,
-                            }))
-                          }
+                          disabled={isSubmitting}
+                          onChange={(e) => {
+                            const isChecked = e.target.checked;
+                            updateDraft((current) =>
+                              setDraftManualChecked(
+                                current,
+                                manual.id,
+                                isChecked,
+                              ),
+                            );
+                          }}
                           className="mt-0.5 h-5 w-5 shrink-0 rounded accent-accent-amber"
                         />
                         <div className="min-w-0 flex-1">
@@ -870,7 +974,8 @@ export function CloseWizardClient({
                 내일 오픈 전달사항
               </h2>
               <span className="text-xs tabular-nums text-ink-muted">
-                {handoverMemo.length} / 1,000자
+                {handoverMemo.length} /{" "}
+                {HANDOVER_MEMO_MAX_LENGTH.toLocaleString("ko-KR")}자
               </span>
             </div>
 
@@ -878,7 +983,14 @@ export function CloseWizardClient({
               <input
                 type="checkbox"
                 checked={noHandoverIssue}
-                onChange={(e) => setNoHandoverIssue(e.target.checked)}
+                disabled={isSubmitting}
+                onChange={(e) => {
+                  const { checked } = e.target;
+                  updateDraft((current) => ({
+                    ...current,
+                    noHandoverIssue: checked,
+                  }));
+                }}
                 className="h-4 w-4 rounded accent-accent-amber"
               />
               전달할 특이사항 없음
@@ -886,35 +998,40 @@ export function CloseWizardClient({
 
             <textarea
               rows={4}
-              maxLength={1000}
-              disabled={noHandoverIssue}
+              maxLength={HANDOVER_MEMO_MAX_LENGTH}
+              disabled={noHandoverIssue || isSubmitting}
               value={handoverMemo}
-              onChange={(e) => setHandoverMemo(e.target.value)}
+              onChange={(e) => {
+                const { value } = e.target;
+                updateDraft((current) => ({ ...current, handoverMemo: value }));
+              }}
               placeholder="내일 오픈 담당자에게 전달할 재고·설비·예약·청소 특이사항을 적어 주세요."
               className="mt-3 w-full rounded-[10px] border border-[#454a40] bg-[#1a1d19] p-3.5 text-sm leading-relaxed text-ink-primary placeholder:text-ink-muted/60 focus:border-accent-amber focus:outline-none disabled:cursor-not-allowed disabled:opacity-45"
             />
 
             {/* Low accuracy warning for MANAGER solo close */}
-            {gpsPhase === "low_accuracy" && pendingFix && (
+            {lowAccuracyFix && (
               <div
                 role="alert"
                 className="mt-4 space-y-3 rounded-[11px] border border-[#6b5732] bg-[#2c2519] p-3.5"
               >
                 <p className="text-xs font-bold text-status-gold">
-                  동시 퇴근 GPS 정확도 낮음 (±{Math.round(pendingFix.accuracy)}m)
+                  동시 퇴근 GPS 정확도 낮음 (±{Math.round(lowAccuracyFix.accuracy)}m)
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => void handleFinalCloseClick()}
-                    className="min-h-[40px] rounded-[9px] bg-accent-amber px-3 text-xs font-bold text-accent-amber-ink"
+                    disabled={isSubmitting}
+                    onClick={() => handleFinalCloseClick(null)}
+                    className="min-h-[40px] rounded-[9px] bg-accent-amber px-3 text-xs font-bold text-accent-amber-ink disabled:opacity-45"
                   >
                     다시 측정
                   </button>
                   <button
                     type="button"
-                    onClick={() => submitClose(pendingFix)}
-                    className="min-h-[40px] rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-semibold text-ink-primary"
+                    disabled={isSubmitting}
+                    onClick={() => handleFinalCloseClick(lowAccuracyFix)}
+                    className="min-h-[40px] rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-semibold text-ink-primary disabled:opacity-45"
                   >
                     현재 값으로 마감 시도
                   </button>
@@ -922,10 +1039,13 @@ export function CloseWizardClient({
               </div>
             )}
 
+            {/* Shown where the submit was tapped, not at the top of the screen */}
+            {errorAlert && <div className="mt-4">{errorAlert}</div>}
+
             <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <button
                 type="button"
-                disabled={isPending || gpsPhase === "measuring"}
+                disabled={isSubmitting || isMeasuringGps}
                 onClick={() => setStep(1)}
                 className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[10px] border border-[#454a40] bg-[#2a2e27] px-4 text-sm font-bold text-ink-primary hover:bg-[#333830]"
               >
@@ -935,18 +1055,16 @@ export function CloseWizardClient({
 
               <button
                 type="button"
-                disabled={
-                  !canSubmitClose || isPending || gpsPhase === "measuring"
-                }
-                onClick={() => void handleFinalCloseClick()}
+                disabled={!canSubmitClose || isSubmitting || isMeasuringGps}
+                onClick={() => handleFinalCloseClick(null)}
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] hover:bg-accent-amber-hover disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-2"
               >
-                {gpsPhase === "measuring" ? (
+                {isMeasuringGps ? (
                   <>
                     <LocateFixed className="h-4 w-4 animate-pulse" />
                     동시 퇴근 GPS 확인 중…
                   </>
-                ) : isPending ? (
+                ) : isSubmitting ? (
                   <>
                     <Moon className="h-4 w-4 animate-pulse" />
                     일일 마감 저장 중…
@@ -954,7 +1072,7 @@ export function CloseWizardClient({
                 ) : (
                   <>
                     <Moon className="h-4 w-4" />
-                    {clockOutSelf && selfOpenRow
+                    {isSelfCovered
                       ? "일일 마감 + 내 퇴근 완료하기"
                       : "일일 마감 완료하기"}
                   </>
@@ -971,17 +1089,16 @@ export function CloseWizardClient({
         onClose={() => setAdjustTarget(null)}
         onSuccess={(message) => {
           if (adjustTarget) {
+            // The sheet saved the break itself: drop the inline edit so the row
+            // shows the saved value and the close does not send the old one.
+            const { targetProfileId } = adjustTarget;
             const matched = workerRows.find(
-              (r) => r.profileId === adjustTarget.targetProfileId,
+              (r) => r.profileId === targetProfileId,
             );
-            setBreakInputs((prev) => {
-              const next = { ...prev };
-              delete next[adjustTarget.targetProfileId];
-              if (matched?.attendanceId) {
-                delete next[matched.attendanceId];
-              }
-              return next;
-            });
+            const editedKeys = matched?.attendanceId
+              ? [targetProfileId, matched.attendanceId]
+              : [targetProfileId];
+            updateDraft((current) => clearDraftBreakInputs(current, editedKeys));
           }
           showToastAndRefresh(message);
         }}

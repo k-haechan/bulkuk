@@ -3,7 +3,7 @@
 /* ==========================================================================
    벌컥 (Bulkuk) M1 — Shared Domain Model, Seed Data & Query State Helper
    Synced with origin/main (6d9a798):
-   - M1-F8 Recipes (DRINK 4 pouring styles + sake / FOOD)
+   - M1-F8 Recipes (DRINK 4 pouring styles + sake; FOOD 카테고리는 샘플 없음)
    - M1-F9 Open & Close Manuals + Checklist Snapshots
    - M1-F10 Store Supply Requests (NEEDED / PURCHASED + URGENT)
    - Monthly Salary (MONTHLY) + Adjustment Amount/Note + 409 PAYROLL_LOCKED
@@ -11,7 +11,7 @@
    ========================================================================== */
 
 window.BK = (() => {
-  const KEY = "bulkuk.m1.v3.design";
+  const KEY = "bulkuk.m1.v5.design";
 
   const roles = { OWNER: "사장", MANAGER: "매니저", CREW: "크루" };
   const payTypes = { HOURLY: "시급제", MONTHLY: "월급제" };
@@ -64,10 +64,7 @@ window.BK = (() => {
   function formatPayRules(pr, payType = "HOURLY") {
     if (payType === "MONTHLY") return "고정 월급제 · 출퇴근 기록 연동";
     if (!pr) return "기본 시급 적용";
-    const parts = [];
-    parts.push(pr.breakPolicy === "STATUTORY" ? "법정 휴게(4h/30분·8h/60분)" : "휴게 공제 없음");
-    parts.push((pr.roundingUnit || 10) + "원 절사");
-    return parts.join(" · ");
+    return (pr.roundingUnit || 10) + "원 절사 · 기본 휴게 " + (pr.defaultBreakMinutes || 0) + "분";
   }
 
   function seed() {
@@ -75,12 +72,12 @@ window.BK = (() => {
     const prev = offset(day, -1);
 
     const people = [
-      { id: "d", name: "김도윤", role: "MANAGER", payType: "MONTHLY", rate: 0, monthlySalary: 2800000, tone: "ochre", active: true, payRules: { breakPolicy: "NONE", roundingUnit: 10 }, phone: "010-****-1234", bankAccount: "카카오뱅크 3333-**-******" },
-      { id: "s", name: "이서윤", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "sage", active: true, payRules: { breakPolicy: "STATUTORY", roundingUnit: 10 }, phone: "010-****-2345", bankAccount: "토스뱅크 1000-**-******" },
-      { id: "j", name: "박지후", role: "CREW", payType: "HOURLY", rate: 12500, monthlySalary: 0, tone: "slate", active: true, payRules: { breakPolicy: "STATUTORY", roundingUnit: 10 }, phone: "010-****-3456", bankAccount: "국민은행 123-**-******" },
-      { id: "h", name: "정하늘", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "plum", active: true, payRules: { breakPolicy: "NONE", roundingUnit: 10 }, phone: "010-****-4567", bankAccount: "신한은행 110-**-******" },
-      { id: "o", name: "한유진", role: "OWNER", payType: "MONTHLY", rate: 0, monthlySalary: 0, tone: "ochre", active: true, payRules: { breakPolicy: "NONE", roundingUnit: 10 }, phone: "", bankAccount: "" },
-      { id: "y", name: "최유나", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "slate", active: true, payRules: { breakPolicy: "STATUTORY", roundingUnit: 10 }, phone: "010-****-5678", bankAccount: "우리은행 1002-**-******" }
+      { id: "d", name: "김도윤", role: "MANAGER", payType: "MONTHLY", rate: 0, monthlySalary: 2800000, tone: "ochre", active: true, payRules: { defaultBreakMinutes: 0, roundingUnit: 10 }, phone: "010-****-1234", bankAccount: "카카오뱅크 3333-**-******" },
+      { id: "s", name: "이서윤", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "sage", active: true, payRules: { defaultBreakMinutes: 30, roundingUnit: 10 }, phone: "010-****-2345", bankAccount: "토스뱅크 1000-**-******" },
+      { id: "j", name: "박지후", role: "CREW", payType: "HOURLY", rate: 12500, monthlySalary: 0, tone: "slate", active: true, payRules: { defaultBreakMinutes: 30, roundingUnit: 10 }, phone: "010-****-3456", bankAccount: "국민은행 123-**-******" },
+      { id: "h", name: "정하늘", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "plum", active: true, payRules: { defaultBreakMinutes: 0, roundingUnit: 10 }, phone: "010-****-4567", bankAccount: "신한은행 110-**-******" },
+      { id: "o", name: "한유진", role: "OWNER", payType: "MONTHLY", rate: 0, monthlySalary: 0, tone: "ochre", active: true, payRules: { defaultBreakMinutes: 0, roundingUnit: 10 }, phone: "", bankAccount: "" },
+      { id: "y", name: "최유나", role: "CREW", payType: "HOURLY", rate: 12000, monthlySalary: 0, tone: "slate", active: true, payRules: { defaultBreakMinutes: 30, roundingUnit: 10 }, phone: "010-****-5678", bankAccount: "우리은행 1002-**-******" }
     ].map(p => ({
       ...p,
       extra: formatPayRules(p.payRules, p.payType),
@@ -166,16 +163,6 @@ window.BK = (() => {
           { name: "칠링 온도", amount: "5 ~ 8°C (냉사케 기본)" }
         ],
         description: "1. 냉장 보관된 사케를 도쿠리에 8부(180ml) 계량해 담습니다.\n2. 얼음 칠링 요청 시 아이스 버킷에 소량 얼음을 담아 함께 제공합니다.\n3. 잔은 미리 차갑게 식혀둔 오초코를 코스터 위에 올려 서빙합니다."
-      },
-      {
-        id: "rec-food1", category: "FOOD", order: 6, name: "명란 버터 구이 & 오이 스틱", image: "storefront",
-        ingredients: [
-          { name: "저염 백명란", amount: "2덩이 (약 90g)" },
-          { name: "가염 버터", amount: "15g" },
-          { name: "신선 오이", amount: "1/2개 (사선 슬라이스 8조각)" },
-          { name: "마요네즈 · 쪽파", amount: "디핑 20g · 소량 토핑" }
-        ],
-        description: "1. 팬을 중불로 예열한 뒤 버터를 녹이고 명란 겉면이 노릇해지도록 앞뒤 2분씩 굽습니다.\n2. 한 입 크기(1.5cm)로 사선 컷팅해 속이 촉촉하게 보이도록 접시 중앙에 올립니다.\n3. 차가운 오이 슬라이스를 부채꼴로 곁들이고, 마요네즈 위에 쪽파를 올려 마무리합니다."
       }
     ];
 
@@ -214,7 +201,7 @@ window.BK = (() => {
     };
 
     const s = {
-      version: 3,
+      version: 5,
       active: "d",
       day,
       offline: false,
@@ -245,7 +232,7 @@ window.BK = (() => {
           status: "IN_PROGRESS",
           resolutionNote: "입구·카운터 기준 좌표로 재보정하고 허용 반경을 45m로 테스트 중입니다.",
           hasShot: true,
-          deviceContext: { route: "/", os: "iOS 18 · Safari", pwa: true, version: "M1.0.0" },
+          deviceContext: { routePath: "/", viewport: "390x844", appMode: "standalone", platform: "iPhone", online: true },
           createdAt: prev + " 18:12"
         },
         {
@@ -255,7 +242,7 @@ window.BK = (() => {
           status: "RESOLVED",
           resolutionNote: "오픈·마감 매뉴얼 체크리스트(M1-F9)로 정식 반영했습니다!",
           hasShot: false,
-          deviceContext: { route: "/operations/close", os: "Android 15 · Chrome", pwa: true, version: "M1.0.0" },
+          deviceContext: { routePath: "/operations/close", viewport: "412x915", appMode: "standalone", platform: "Linux armv8l", online: true },
           createdAt: offset(day, -3) + " 01:34"
         }
       ],
@@ -375,7 +362,7 @@ window.BK = (() => {
   function loadRaw() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s?.version === 3 && s.people && s.records && s.recipes && s.manuals && s.supplies) return s;
+      if (s?.version === 5 && s.people && s.records && s.recipes && s.manuals && s.supplies) return s;
     } catch {}
     return seed();
   }

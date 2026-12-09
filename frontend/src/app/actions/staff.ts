@@ -176,6 +176,13 @@ export async function updateStaffPayProfileAction(input: {
   bankAccount?: string | null;
   employmentStartedOn?: string | null;
   employmentEndedOn?: string | null;
+  /**
+   * 값을 비울 때만 true 로 보낸다. 연락처·계좌·퇴사일은 null(또는 빈 문자열)이면
+   * "건드리지 않음"이고, 지우려면 아래 플래그를 명시해야 한다. (#33 M-7)
+   */
+  clearPhone?: boolean;
+  clearBankAccount?: boolean;
+  clearEmploymentEndedOn?: boolean;
 }): Promise<SimpleAdminActionResult> {
   const ownerCheck = await requireActiveOwnerContext();
   if (!ownerCheck.ok) {
@@ -184,6 +191,23 @@ export async function updateStaffPayProfileAction(input: {
 
   if (!UUID_PATTERN.test(input.targetProfileId)) {
     return { ok: false, message: "올바르지 않은 직원 식별자입니다." };
+  }
+
+  const phone = input.phone?.trim() || null;
+  const bankAccount = input.bankAccount?.trim() || null;
+  const clearPhone = input.clearPhone === true;
+  const clearBankAccount = input.clearBankAccount === true;
+  const clearEmploymentEndedOn = input.clearEmploymentEndedOn === true;
+
+  if (
+    (clearPhone && phone) ||
+    (clearBankAccount && bankAccount) ||
+    (clearEmploymentEndedOn && input.employmentEndedOn)
+  ) {
+    return {
+      ok: false,
+      message: "같은 항목을 지우면서 동시에 새 값으로 바꿀 수는 없습니다.",
+    };
   }
 
   if (input.effectiveFrom && !DATE_PATTERN.test(input.effectiveFrom)) {
@@ -197,6 +221,18 @@ export async function updateStaffPayProfileAction(input: {
   }
   if (input.employmentEndedOn && !DATE_PATTERN.test(input.employmentEndedOn)) {
     return { ok: false, message: "퇴사일 형식이 올바르지 않습니다." };
+  }
+  if (
+    input.payType === "HOURLY" &&
+    typeof input.defaultBreakMinutes === "number" &&
+    (!Number.isInteger(input.defaultBreakMinutes) ||
+      input.defaultBreakMinutes < 0 ||
+      input.defaultBreakMinutes > 480)
+  ) {
+    return {
+      ok: false,
+      message: "기본 휴게시간은 0분 이상 480분 이하의 정수로 입력해 주세요.",
+    };
   }
 
   const admin = createSupabaseAdminClient();
@@ -220,12 +256,16 @@ export async function updateStaffPayProfileAction(input: {
         : null,
     p_default_break_minutes:
       input.payType === "HOURLY" && typeof input.defaultBreakMinutes === "number"
-        ? Math.max(0, Math.trunc(input.defaultBreakMinutes))
+        ? input.defaultBreakMinutes
         : null,
-    p_phone: input.phone?.trim() ? input.phone.trim() : null,
-    p_bank_account: input.bankAccount?.trim() ? input.bankAccount.trim() : null,
+    p_phone: phone,
+    p_bank_account: bankAccount,
     p_employment_started_on: input.employmentStartedOn || null,
     p_employment_ended_on: input.employmentEndedOn || null,
+    // 비움 플래그는 true 일 때만 보낸다. 평소 요청은 이전 함수 시그니처와도 그대로 맞는다.
+    ...(clearPhone ? { p_clear_phone: true } : {}),
+    ...(clearBankAccount ? { p_clear_bank_account: true } : {}),
+    ...(clearEmploymentEndedOn ? { p_clear_employment_ended_on: true } : {}),
   });
 
   if (error) {

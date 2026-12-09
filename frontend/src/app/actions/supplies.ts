@@ -15,6 +15,20 @@ export type SupplyActionResult =
   | { ok: true; id?: string }
   | { ok: false; message: string };
 
+interface AffectedSupplyRow {
+  id: string;
+}
+
+/**
+ * PostgREST reports a write that matched no row (wrong id, a status filter, or
+ * RLS narrowing the rows) as success with an empty result, so every mutation
+ * chains `.select("id")` and treats "no row came back" as a failure
+ * (GitHub Issue #33 · M-3).
+ */
+function affectedNoRows(data: AffectedSupplyRow[] | null): boolean {
+  return !data || data.length === 0;
+}
+
 function revalidateSupplyRoutes() {
   revalidatePath("/");
   revalidatePath("/store");
@@ -104,7 +118,7 @@ export async function markSupplyPurchasedAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("supply_requests")
     .update({
       status: "PURCHASED",
@@ -112,12 +126,23 @@ export async function markSupplyPurchasedAction(
       purchased_at: new Date().toISOString(),
     })
     .eq("id", id)
-    .eq("store_id", session.profile.storeId);
+    .eq("store_id", session.profile.storeId)
+    // 이미 구매 완료된 행은 건드리지 않는다. 두 사람이 거의 동시에 눌러도 처음 구매자·시각이 남는다.
+    .eq("status", "NEEDED")
+    .select("id");
 
   if (error) {
     return {
       ok: false,
       message: "구매 완료 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+    };
+  }
+  if (affectedNoRows(data)) {
+    revalidateSupplyRoutes();
+    return {
+      ok: false,
+      message:
+        "구매 완료 처리할 물품을 찾지 못했습니다. 이미 다른 사람이 구매 완료했거나 삭제된 항목일 수 있어요.",
     };
   }
 
@@ -140,7 +165,7 @@ export async function reopenSupplyRequestAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("supply_requests")
     .update({
       status: "NEEDED",
@@ -148,12 +173,23 @@ export async function reopenSupplyRequestAction(
       purchased_at: null,
     })
     .eq("id", id)
-    .eq("store_id", session.profile.storeId);
+    .eq("store_id", session.profile.storeId)
+    // 이미 다시 필요로 돌아간 행은 건드리지 않는다.
+    .eq("status", "PURCHASED")
+    .select("id");
 
   if (error) {
     return {
       ok: false,
       message: "상태 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+    };
+  }
+  if (affectedNoRows(data)) {
+    revalidateSupplyRoutes();
+    return {
+      ok: false,
+      message:
+        "되돌릴 물품을 찾지 못했습니다. 이미 다시 필요로 돌아갔거나 삭제된 항목일 수 있어요.",
     };
   }
 
@@ -182,7 +218,7 @@ export async function updateSupplyRequestAction(input: {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
+  let query = supabase
     .from("supply_requests")
     .update({
       item_name: itemName,
@@ -192,10 +228,28 @@ export async function updateSupplyRequestAction(input: {
     .eq("id", input.id)
     .eq("store_id", session.profile.storeId);
 
+  // PRD M1-F10: MANAGER·CREW may edit NEEDED requests only; the OWNER may edit
+  // every request. RLS (`supply_requests_update_admin`) has no status condition
+  // for MANAGER, so the completed-request rule is enforced here. Whose request
+  // it is stays with RLS (MANAGER any NEEDED request, CREW their own).
+  if (session.profile.role !== "OWNER") {
+    query = query.eq("status", "NEEDED");
+  }
+
+  const { data, error } = await query.select("id");
+
   if (error) {
     return {
       ok: false,
-      message: "물품 정보를 수정하지 못했습니다. 권한을 확인해 주세요.",
+      message: "물품 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+    };
+  }
+  if (affectedNoRows(data)) {
+    revalidateSupplyRoutes();
+    return {
+      ok: false,
+      message:
+        "물품 정보를 수정하지 못했습니다. 이미 구매 완료됐거나 삭제된 항목이거나, 수정 권한이 없는 항목입니다.",
     };
   }
 
@@ -212,16 +266,25 @@ export async function deleteSupplyRequestAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("supply_requests")
     .delete()
     .eq("id", id)
-    .eq("store_id", session.profile.storeId);
+    .eq("store_id", session.profile.storeId)
+    .select("id");
 
   if (error) {
     return {
       ok: false,
-      message: "물품을 삭제하지 못했습니다. 권한을 확인해 주세요.",
+      message: "물품을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+    };
+  }
+  if (affectedNoRows(data)) {
+    revalidateSupplyRoutes();
+    return {
+      ok: false,
+      message:
+        "물품을 삭제하지 못했습니다. 이미 삭제됐거나 삭제 권한이 없는 항목입니다.",
     };
   }
 

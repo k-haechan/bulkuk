@@ -107,22 +107,22 @@ export function PayrollClient({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {payType === "MONTHLY" ? (
-              <span className="rounded-md bg-[#203044] px-2.5 py-1 text-xs font-bold text-[#93c5fd]">
+              <span className="rounded-md bg-[#273742] px-2.5 py-1 text-xs font-bold text-status-blue">
                 고정 월급제 · MONTHLY
               </span>
             ) : (
-              <span className="rounded-md bg-[#33362f] px-2.5 py-1 text-xs font-bold text-[#d2d5c9]">
+              <span className="rounded-md bg-[#33362f] px-2.5 py-1 text-xs font-bold text-[#c0c3b7]">
                 시급제 · HOURLY
               </span>
             )}
             {isConfirmed ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-[#2e4033] px-2.5 py-1 text-xs font-bold text-status-green">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#383542] px-2.5 py-1 text-xs font-bold text-status-violet">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 확정 완료 · 불변 스냅샷
               </span>
             ) : (
-              <span className="rounded-md bg-[#423522] px-2.5 py-1 text-xs font-bold text-status-gold">
-                실시간 예상 집계 (미확정)
+              <span className="rounded-md bg-[#473b25] px-2.5 py-1 text-xs font-bold text-status-gold">
+                확정 전 집계
               </span>
             )}
           </div>
@@ -133,14 +133,24 @@ export function PayrollClient({
 
         <div className="mt-5">
           <p className="text-xs font-medium text-ink-muted">
-            {isConfirmed ? "최종 확정 정산 금액 (내부 정산 기준)" : "현재 예상 정산 금액"}
+            {isConfirmed
+              ? "최종 확정 정산 금액 (내부 정산 기준)"
+              : payType === "MONTHLY"
+                ? "이번 달 월급 (확정 전)"
+                : "마감된 근무까지의 급여 (확정 전)"}
           </p>
           <p className="mt-1 text-3xl font-extrabold tracking-tight tabular-nums text-accent-amber sm:text-4xl">
             {formatWon(snapshot ? snapshot.totalPay : (estimate?.totalPay ?? 0))}
           </p>
-          {snapshot && (
+          {snapshot ? (
             <p className="mt-1.5 text-xs text-ink-muted tabular-nums">
               확정 일시: {formatKstDateTime(snapshot.confirmedAt)}
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs text-ink-muted">
+              {payType === "MONTHLY"
+                ? "근무 일수와 관계없이 월급 전액 기준이에요."
+                : "마감하지 않은 오늘 근무와 남은 근무 일정은 아직 포함되지 않아요."}
             </p>
           )}
         </div>
@@ -262,7 +272,7 @@ export function PayrollClient({
                       {formatBusinessDateKr(item.businessDate)}
                     </span>
                     {item.status === "ADJUSTED" ? (
-                      <span className="rounded bg-[#423522] px-1.5 py-0.5 text-[10px] font-bold text-status-gold">
+                      <span className="rounded bg-[#473b25] px-1.5 py-0.5 text-[10px] font-bold text-status-gold">
                         관리자 보정
                       </span>
                     ) : (

@@ -83,6 +83,19 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/*
+ * iOS Safari는 글자가 16px보다 작은 입력칸에 초점이 가면 화면을 확대하고, 키보드를 닫아도
+ * 확대를 풀지 않는다. 터치 기기에서만 입력칸 글자를 16px로 맞춰 자동 확대를 막는다.
+ * @layer 밖에 두어 Tailwind의 text-xs·text-sm 유틸리티보다 우선한다. 손가락 확대는 그대로 된다.
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

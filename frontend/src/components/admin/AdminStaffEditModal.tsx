@@ -7,7 +7,24 @@ import {
   deactivateStaffAction,
   updateStaffPayProfileAction,
 } from "@/app/actions/staff";
+import { runAction } from "@/lib/actions/run-action";
+import {
+  DEFAULT_HOURLY_WAGE,
+  DEFAULT_MONTHLY_SALARY,
+  HOURLY_WAGE_INPUT,
+  MONTHLY_SALARY_INPUT,
+} from "@/lib/admin/pay-input";
+import {
+  EMPTY_CONTACT_FIELD,
+  buildContactClearConfirmMessage,
+  buildStaffUpdateSuccessMessage,
+  resolveContactFieldSubmit,
+  setContactFieldClear,
+  setContactFieldText,
+  type ContactFieldDraft,
+} from "@/lib/admin/staff-contact-draft";
 import type { AdminStaffItem } from "@/lib/admin/staff-list";
+import { isMidMonthResignationOnMonthlyPay } from "@/lib/payroll/calc";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import type { PayType } from "@/types/auth";
 
@@ -55,10 +72,10 @@ function AdminStaffEditModalInner({
     member.payTerm?.payType ?? "HOURLY",
   );
   const [hourlyWage, setHourlyWage] = useState(
-    String(member.payTerm?.hourlyWage ?? 12000),
+    String(member.payTerm?.hourlyWage ?? DEFAULT_HOURLY_WAGE),
   );
   const [monthlySalary, setMonthlySalary] = useState(
-    String(member.payTerm?.monthlySalary ?? 2800000),
+    String(member.payTerm?.monthlySalary ?? DEFAULT_MONTHLY_SALARY),
   );
   const [roundingUnit, setRoundingUnit] = useState<"10" | "1">(
     member.payTerm?.roundingUnit === 1 ? "1" : "10",
@@ -69,9 +86,12 @@ function AdminStaffEditModalInner({
   const [employmentStartedOn, setEmploymentStartedOn] = useState(
     member.employmentStartedOn ?? todayBusinessDate,
   );
-  // Write-only PII overwrite fields (never pre-populated from RSC payload)
-  const [phone, setPhone] = useState("");
-  const [bankAccount, setBankAccount] = useState("");
+  // Write-only PII fields (never pre-populated from RSC payload).
+  // 빈 칸은 "유지", 지우려면 지우기 표시를 켠다 (#33 M-7).
+  const [phoneDraft, setPhoneDraft] =
+    useState<ContactFieldDraft>(EMPTY_CONTACT_FIELD);
+  const [bankAccountDraft, setBankAccountDraft] =
+    useState<ContactFieldDraft>(EMPTY_CONTACT_FIELD);
   const [deactivateDate, setDeactivateDate] = useState(todayBusinessDate);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -79,10 +99,28 @@ function AdminStaffEditModalInner({
   function handleSaveUpdate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (isPending) return;
+
+    const phoneSubmit = resolveContactFieldSubmit(phoneDraft);
+    const bankAccountSubmit = resolveContactFieldSubmit(bankAccountDraft);
+    const cleared = {
+      phone: phoneSubmit.clear,
+      bankAccount: bankAccountSubmit.clear,
+    };
+    const clearConfirmMessage = buildContactClearConfirmMessage(
+      member.name,
+      cleared,
+    );
+    if (
+      clearConfirmMessage &&
+      typeof window !== "undefined" &&
+      !window.confirm(clearConfirmMessage)
+    ) {
+      return;
+    }
     setErrorMsg(null);
 
     startTransition(async () => {
-      const res = await updateStaffPayProfileAction({
+      const res = await runAction(() => updateStaffPayProfileAction({
         targetProfileId: member.id,
         effectiveFrom: updatePayTerm ? effectiveFrom : null,
         payType: updatePayTerm ? payType : null,
@@ -100,27 +138,46 @@ function AdminStaffEditModalInner({
           employmentStartedOn !== member.employmentStartedOn
             ? employmentStartedOn
             : null,
-        phone: phone.trim() || null,
-        bankAccount: bankAccount.trim() || null,
-      });
+        phone: phoneSubmit.value,
+        bankAccount: bankAccountSubmit.value,
+        clearPhone: phoneSubmit.clear,
+        clearBankAccount: bankAccountSubmit.clear,
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);
         return;
       }
 
-      onSuccess(`${member.name}님의 급여·재직 정보를 업데이트했어요.`);
+      onSuccess(buildStaffUpdateSuccessMessage(member.name, cleared));
       onClose();
       router.refresh();
     });
   }
 
+  // 월급제는 일할 계산이 없어 퇴사일이 속한 달의 월급 전액이 정산 대상에 잡힌다 (ADR-0008 · ADR-0010).
+  const deactivateYearMonth = /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(deactivateDate)
+    ? deactivateDate.slice(0, 7)
+    : null;
+  const fullSalaryMonthLabel =
+    deactivateYearMonth &&
+    isMidMonthResignationOnMonthlyPay({
+      payType: member.payTerm?.payType ?? null,
+      employmentEndedOn: deactivateDate,
+      yearMonth: deactivateYearMonth,
+    })
+      ? `${Number(deactivateYearMonth.slice(0, 4))}년 ${Number(deactivateYearMonth.slice(5, 7))}월`
+      : null;
+
   function handleDeactivate() {
     if (isPending) return;
+    const fullSalaryNotice = fullSalaryMonthLabel
+      ? `\n\n⚠ 월급제 직원은 일할 계산이 없어 ${fullSalaryMonthLabel} 급여에 월급 전액이 잡힙니다. 일할 지급이면 월말 급여 확정 화면에서 조정 금액으로 차감해 주세요.`
+      : "";
     if (
       typeof window !== "undefined" &&
       !window.confirm(
-        `${member.name}님을 퇴사(비활성화) 처리하시겠습니까? 즉시 앱 접근이 차단되며 미사용 초대 코드도 만료됩니다.`,
+        `${member.name}님을 퇴사(비활성화) 처리하시겠습니까? 즉시 앱 접근이 차단되며 미사용 초대 코드도 만료됩니다.${fullSalaryNotice}`,
       )
     ) {
       return;
@@ -128,10 +185,10 @@ function AdminStaffEditModalInner({
     setErrorMsg(null);
 
     startTransition(async () => {
-      const res = await deactivateStaffAction({
+      const res = await runAction(() => deactivateStaffAction({
         targetProfileId: member.id,
         employmentEndedOn: deactivateDate,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);
@@ -151,7 +208,7 @@ function AdminStaffEditModalInner({
       aria-labelledby="staff-edit-modal-title"
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#070907bb] backdrop-blur-[2px] sm:items-center sm:p-4"
     >
-      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
+      <div className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
         <div className="flex items-center justify-between border-b border-border-line px-5 py-4">
           <h2
             id="staff-edit-modal-title"
@@ -255,8 +312,10 @@ function AdminStaffEditModalInner({
                         <input
                           type="number"
                           required
-                          min={1}
-                          step={100}
+                          inputMode="numeric"
+                          min={HOURLY_WAGE_INPUT.min}
+                          max={HOURLY_WAGE_INPUT.max}
+                          step={HOURLY_WAGE_INPUT.step}
                           value={hourlyWage}
                           onChange={(e) => setHourlyWage(e.target.value)}
                           className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-sm tabular-nums text-ink-primary"
@@ -285,7 +344,7 @@ function AdminStaffEditModalInner({
                           <input
                             type="number"
                             min={0}
-                            max={240}
+                            max={480}
                             value={defaultBreakMinutes}
                             onChange={(e) =>
                               setDefaultBreakMinutes(e.target.value)
@@ -303,8 +362,10 @@ function AdminStaffEditModalInner({
                       <input
                         type="number"
                         required
-                        min={1}
-                        step={10000}
+                        inputMode="numeric"
+                        min={MONTHLY_SALARY_INPUT.min}
+                        max={MONTHLY_SALARY_INPUT.max}
+                        step={MONTHLY_SALARY_INPUT.step}
                         value={monthlySalary}
                         onChange={(e) => setMonthlySalary(e.target.value)}
                         className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-sm tabular-nums text-ink-primary"
@@ -315,32 +376,24 @@ function AdminStaffEditModalInner({
               )}
             </div>
 
-            {/* Write-only PII overwrite inputs */}
+            {/* Write-only PII inputs: 새 값으로 바꾸거나, 저장된 값을 지운다 */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-primary">
-                  연락처 변경 (비워두면 유지)
-                </span>
-                <input
-                  type="text"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="새 연락처 입력 시에만 갱신"
-                  className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#1a1d19] px-3 text-xs text-ink-primary"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-primary">
-                  계좌번호 변경 (비워두면 유지)
-                </span>
-                <input
-                  type="text"
-                  value={bankAccount}
-                  onChange={(e) => setBankAccount(e.target.value)}
-                  placeholder="새 계좌 입력 시에만 갱신"
-                  className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#1a1d19] px-3 text-xs text-ink-primary"
-                />
-              </label>
+              <ContactFieldInput
+                label="연락처 변경 (비워두면 유지)"
+                placeholder="새 연락처 입력 시에만 갱신"
+                clearLabel="저장된 연락처 지우기"
+                clearPlaceholder="저장하면 연락처를 비워요"
+                draft={phoneDraft}
+                onChange={setPhoneDraft}
+              />
+              <ContactFieldInput
+                label="계좌번호 변경 (비워두면 유지)"
+                placeholder="새 계좌 입력 시에만 갱신"
+                clearLabel="저장된 계좌번호 지우기"
+                clearPlaceholder="저장하면 계좌번호를 비워요"
+                draft={bankAccountDraft}
+                onChange={setBankAccountDraft}
+              />
             </div>
 
             <button
@@ -362,7 +415,22 @@ function AdminStaffEditModalInner({
               <p className="text-[11px] leading-relaxed text-ink-muted">
                 퇴사 처리 시 즉시 모든 앱 접근이 차단되며 미사용 초대 코드도
                 만료됩니다. 과거 급여 스냅샷 및 퇴사월 정산 대상은 유지됩니다.
+                퇴사일은 마지막 근무 영업일로 입력하며, 급여를 이미 확정한 달의
+                날짜는 지정할 수 없습니다.
               </p>
+              {fullSalaryMonthLabel && (
+                <p
+                  role="status"
+                  className="flex items-start gap-1.5 rounded-[8px] border border-[#6b5732] bg-[#2c2519] p-2.5 text-[11px] leading-relaxed text-status-gold"
+                >
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    월급제 직원은 일할 계산이 없어 {fullSalaryMonthLabel}{" "}
+                    급여에 월급 전액이 잡힙니다. 일할 지급이면 월말 급여 확정
+                    화면의 [조정 (+/-)]으로 차감해 주세요.
+                  </span>
+                </p>
+              )}
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="date"
@@ -384,6 +452,61 @@ function AdminStaffEditModalInner({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * 쓰기 전용 PII 입력 한 칸. 저장된 값은 받지 않는다.
+ * 지우기를 켜면 입력 칸이 비워지고 잠겨, 지우기와 새 값이 함께 나가지 않는다.
+ */
+function ContactFieldInput({
+  label,
+  placeholder,
+  clearLabel,
+  clearPlaceholder,
+  draft,
+  onChange,
+}: {
+  label: string;
+  placeholder: string;
+  clearLabel: string;
+  clearPlaceholder: string;
+  draft: ContactFieldDraft;
+  onChange: (update: (draft: ContactFieldDraft) => ContactFieldDraft) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <label className="block space-y-1">
+        <span className="text-xs font-semibold text-ink-primary">{label}</span>
+        <input
+          type="text"
+          value={draft.text}
+          disabled={draft.clear}
+          onChange={(e) =>
+            onChange((current) => setContactFieldText(current, e.target.value))
+          }
+          placeholder={draft.clear ? clearPlaceholder : placeholder}
+          className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#1a1d19] px-3 text-xs text-ink-primary disabled:cursor-not-allowed disabled:opacity-50"
+        />
+      </label>
+      <label
+        className={`flex min-h-[40px] cursor-pointer items-center gap-2.5 text-xs ${
+          draft.clear ? "font-semibold text-status-rose" : "text-ink-muted"
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={draft.clear}
+          onChange={(e) =>
+            onChange((current) =>
+              setContactFieldClear(current, e.target.checked),
+            )
+          }
+          className="h-4 w-4 shrink-0 rounded accent-status-rose"
+        />
+        {clearLabel}
+      </label>
     </div>
   );
 }

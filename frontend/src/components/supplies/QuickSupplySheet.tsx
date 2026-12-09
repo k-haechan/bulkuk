@@ -6,6 +6,7 @@ import {
   createSupplyRequestAction,
   type SupplyUrgency,
 } from "@/app/actions/supplies";
+import { runAction } from "@/lib/actions/run-action";
 
 interface QuickSupplySheetProps {
   open: boolean;
@@ -46,11 +47,11 @@ export function QuickSupplySheet({
 
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await createSupplyRequestAction({
+      const res = await runAction(() => createSupplyRequestAction({
         itemName,
         quantityNote: quantityNote.trim() || null,
         urgency,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);

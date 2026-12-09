@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   measureHighAccuracyGps,
   type BrowserGpsFix,
 } from "@/lib/gps/browser";
+import { isAppReachable } from "@/lib/network/reachability";
 import { formatKstTime } from "@/lib/time/format";
 
 export interface ActiveAttendanceSummary {
@@ -34,6 +36,9 @@ interface AttendanceSheetProps {
   todayClosed: boolean;
   myAttendance: ActiveAttendanceSummary | null;
 }
+
+/** "마감 여부 다시 확인"이 서버에 닿지 못했을 때의 화면 전용 오류 코드. */
+const RECHECK_FAILED_CODE = "RECHECK_FAILED";
 
 interface ApiErrorState {
   code: string;
@@ -57,6 +62,22 @@ export function AttendanceSheet({
   >("idle");
   const [pendingFix, setPendingFix] = useState<BrowserGpsFix | null>(null);
   const [errorState, setErrorState] = useState<ApiErrorState | null>(null);
+  const router = useRouter();
+  const [isRechecking, startRecheck] = useTransition();
+
+  // 전일 미마감·오늘 마감 여부는 다른 직원의 마감으로 바뀝니다. 시트를 열 때마다
+  // 서버 상태를 다시 받아 와, 화면을 열어 둔 사이 풀린 차단이 남지 않게 합니다.
+  // 서버에 닿지 않을 때의 갱신은 전체 페이지 이동으로 폴백하므로 먼저 확인합니다.
+  useEffect(() => {
+    if (!open) return;
+    let isActive = true;
+    void isAppReachable().then((isReachable) => {
+      if (isActive && isReachable) router.refresh();
+    });
+    return () => {
+      isActive = false;
+    };
+  }, [open, router]);
 
   if (!open) return null;
 
@@ -82,6 +103,28 @@ export function AttendanceSheet({
             ? "오늘 영업일 출퇴근 체크가 이미 완료되었습니다."
             : null
       : null;
+  // 매장 마감 상태로 막힌 경우만 다시 확인할 수 있습니다 (본인 출퇴근 완료는 바뀌지 않음).
+  const canRecheckBlock =
+    action === "CLOCK_IN" && Boolean(prevUnclosedDate || todayClosed);
+
+  function handleRecheck() {
+    if (isRechecking) return;
+    setErrorState(null);
+    startRecheck(async () => {
+      const isReachable = await isAppReachable();
+      if (!isReachable) {
+        setErrorState({
+          code: RECHECK_FAILED_CODE,
+          message: "네트워크 연결을 확인한 뒤 다시 시도해 주세요.",
+        });
+        return;
+      }
+      // await 뒤의 갱신도 대기 표시에 포함되도록 transition으로 다시 감쌉니다.
+      startRecheck(() => {
+        router.refresh();
+      });
+    });
+  }
 
   async function submitFix(fix: BrowserGpsFix) {
     setPhase("submitting");
@@ -244,7 +287,23 @@ export function AttendanceSheet({
             className="mt-4 flex items-start gap-2.5 rounded-[10px] border border-[#6b433b] bg-[#2e201d] p-3.5 text-xs leading-relaxed text-status-rose"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{clockInBlockedReason}</span>
+            <div className="min-w-0 flex-1">
+              <p>{clockInBlockedReason}</p>
+              {canRecheckBlock && (
+                <button
+                  type="button"
+                  onClick={handleRecheck}
+                  disabled={isRechecking}
+                  className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border border-[#6b433b] bg-[#3b2622] px-3 text-xs font-semibold text-[#f3c1b0] transition-colors hover:bg-[#46302b] disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isRechecking ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
+                  {isRechecking ? "확인 중…" : "마감 여부 다시 확인"}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -298,7 +357,9 @@ export function AttendanceSheet({
                 <p className="font-bold">
                   {errorState.code === "OUT_OF_RADIUS"
                     ? "허용 반경 초과"
-                    : "출퇴근 체크 실패"}
+                    : errorState.code === RECHECK_FAILED_CODE
+                      ? "마감 여부 확인 실패"
+                      : "출퇴근 체크 실패"}
                 </p>
                 <p>{errorState.message}</p>
                 {errorState.code === "OUT_OF_RADIUS" &&

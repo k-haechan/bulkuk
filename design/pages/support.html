@@ -52,7 +52,7 @@ BKShell.mount({
       '<label class="field">상세 내용<textarea name="description" required rows="4" maxlength="1000" placeholder="어떤 화면에서 어떤 상황이었는지 편하게 적어 주세요."></textarea></label>' +
       '<label class="field">스크린샷 첨부 (선택 · 최대 5MB 자동 리사이즈)<input type="file" accept="image/*" data-change="shot"></label>' +
       '<div id="shot-preview-box">' + (shotPreview ? '<div class="upload-thumb"><img src="' + shotPreview + '" alt="첨부 미리보기"><div><strong>스크린샷 첨부됨</strong><small class="muted">업로드 시 1280px 리사이즈 후 비공개 버킷에 저장됩니다.</small></div></div>' : '') + '</div>' +
-      '<div class="diag-box"><div><strong>자동 첨부 진단 정보 (비식별)</strong>화면 경로: /support</div><div><strong>앱 · 기기 환경</strong>PWA Standalone · vM1.0</div></div>' +
+      '<div class="diag-box"><div><strong>자동 첨부 진단 정보 (비식별)</strong>화면 경로: /support</div><div><strong>화면 크기 · 실행 모드</strong>390x844 · standalone</div></div>' +
       '<button class="btn amber wide" type="submit" ' + (ctx.st.offline ? "disabled" : "") + '>문의 접수하기</button></form>');
 
     const historyList = panel(ctx.isOwner() ? "매장 전체 문의 내역" : "내 문의 처리 상태",

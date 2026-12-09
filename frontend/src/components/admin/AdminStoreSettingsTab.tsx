@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { AlertTriangle, LocateFixed, MapPin, Save } from "lucide-react";
 import { updateStoreSettingsAction } from "@/app/actions/staff";
+import { runAction } from "@/lib/actions/run-action";
 import { measureHighAccuracyGps } from "@/lib/gps/browser";
 
 export interface AdminStoreSettingsData {
@@ -61,11 +62,11 @@ export function AdminStoreSettingsTab({
     const parsedLng = Number(longitude);
 
     startTransition(async () => {
-      const res = await updateStoreSettingsAction({
+      const res = await runAction(() => updateStoreSettingsAction({
         latitude: parsedLat,
         longitude: parsedLng,
         allowedRadiusM: radiusM,
-      });
+      }));
 
       if (!res.ok) {
         setErrorMsg(res.message);

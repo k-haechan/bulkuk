@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { AlertTriangle, LogOut } from "lucide-react";
 import { signOutAction } from "@/app/actions/auth";
+import { clearAllAdjustmentDrafts } from "@/lib/admin/payroll-adjustment-draft";
+import { runAction } from "@/lib/actions/run-action";
 
 export function SignOutButton() {
   const router = useRouter();
@@ -15,11 +17,13 @@ export function SignOutButton() {
     setErrorMessage(null);
 
     startTransition(async () => {
-      const res = await signOutAction();
+      const res = await runAction(() => signOutAction());
       if (!res.ok) {
         setErrorMessage(res.message);
         return;
       }
+      // 공용 기기에서 다음 사람이 같은 탭의 급여 조정 초안(금액·사유)을 읽지 못하게 지운다.
+      clearAllAdjustmentDrafts();
       router.replace("/auth");
       router.refresh();
     });

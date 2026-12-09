@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { AlertTriangle, ImagePlus, Plus, Trash2, X } from "lucide-react";
 import {
   createRecipeAction,
@@ -8,6 +8,9 @@ import {
   type RecipeCategory,
   type RecipeIngredientInput,
 } from "@/app/actions/recipes";
+import { SignedImage } from "@/components/store/SignedImage";
+import { useUnsavedUploads } from "@/components/store/useUnsavedUploads";
+import { runAction } from "@/lib/actions/run-action";
 import { uploadImageToPrivateBucket } from "@/lib/storage/images";
 
 export interface EditableRecipe {
@@ -76,15 +79,30 @@ function RecipeEditorSheetInner({
   const [imagePath, setImagePath] = useState<string | null>(
     editingRecipe?.imagePath ?? null,
   );
-  const [previewUrl, setPreviewUrl] = useState<string | null>(
-    editingRecipe?.imageUrl ?? null,
-  );
+  // 이번 편집에서 새로 고른 사진의 기기 내 미리보기 주소. 저장된 사진은 Signed URL로 보여 줍니다.
+  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const uploads = useUnsavedUploads(
+    "recipe-images",
+    editingRecipe?.imagePath ?? null,
+  );
+
+  const savedImagePath = editingRecipe?.imagePath ?? null;
+  const showsSavedPhoto =
+    !localPreviewUrl && imagePath !== null && imagePath === savedImagePath;
+
+  useEffect(() => {
+    if (!localPreviewUrl) return;
+    return () => URL.revokeObjectURL(localPreviewUrl);
+  }, [localPreviewUrl]);
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    // 같은 파일을 다시 골라도 change 이벤트가 오도록 선택을 비웁니다.
+    input.value = "";
     if (!file) return;
     setErrorMsg(null);
     setUploading(true);
@@ -100,8 +118,19 @@ function RecipeEditorSheetInner({
       return;
     }
 
+    // 올리는 사이 창이 닫혔으면 방금 올린 파일은 이미 버렸습니다.
+    if (!uploads.attach(uploaded.path)) return;
     setImagePath(uploaded.path);
-    setPreviewUrl(URL.createObjectURL(file));
+    setLocalPreviewUrl(URL.createObjectURL(file));
+  }
+
+  function handleRemovePhoto() {
+    // 저장 요청이 가는 중에는 그 요청에 실린 사진을 건드리지 않습니다.
+    if (isPending) return;
+    // 이번 편집에서 올린 사진만 지웁니다. 저장된 사진은 저장 후 서버가 정리합니다.
+    uploads.detach();
+    setImagePath(null);
+    setLocalPreviewUrl(null);
   }
 
   function addIngredientRow() {
@@ -137,14 +166,15 @@ function RecipeEditorSheetInner({
         imagePath,
       };
       const res = editingRecipe
-        ? await updateRecipeAction({ id: editingRecipe.id, ...payload })
-        : await createRecipeAction(payload);
+        ? await runAction(() => updateRecipeAction({ id: editingRecipe.id, ...payload }))
+        : await runAction(() => createRecipeAction(payload));
 
       if (!res.ok) {
         setErrorMsg(res.message);
         return;
       }
 
+      uploads.commit(payload.imagePath);
       onSuccess(
         editingRecipe ? "레시피를 수정했어요." : "새 레시피를 등록했어요.",
       );
@@ -159,7 +189,7 @@ function RecipeEditorSheetInner({
       aria-labelledby="recipe-editor-title"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
     >
-      <div className="max-h-[92vh] w-full max-w-[520px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+      <div className="max-h-[88dvh] w-full max-w-[520px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
         <div className="flex items-center justify-between gap-2">
           <h2
             id="recipe-editor-title"
@@ -235,21 +265,28 @@ function RecipeEditorSheetInner({
             <span className="block text-xs font-semibold text-ink-primary">
               대표 사진 (선택 · JPEG/PNG/WebP · 최대 5MB)
             </span>
-            {previewUrl && (
+            {(localPreviewUrl || showsSavedPhoto) && (
               <div className="relative overflow-hidden rounded-[11px] border border-border-line bg-bg-surface">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={previewUrl}
-                  alt="레시피 미리보기"
-                  className="max-h-44 w-full object-cover"
-                />
+                {localPreviewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={localPreviewUrl}
+                    alt="레시피 미리보기"
+                    className="max-h-44 w-full object-cover"
+                  />
+                ) : (
+                  <SignedImage
+                    src={editingRecipe?.imageUrl ?? null}
+                    alt="레시피 미리보기"
+                    className="max-h-44 w-full object-cover"
+                    fallbackClassName="rounded-none border-0"
+                  />
+                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    setImagePath(null);
-                    setPreviewUrl(null);
-                  }}
-                  className="absolute right-2 top-2 rounded-md bg-black/75 px-2.5 py-1 text-[11px] font-bold text-status-rose"
+                  onClick={handleRemovePhoto}
+                  disabled={isPending}
+                  className="absolute right-2 top-2 rounded-md bg-black/75 px-2.5 py-1 text-[11px] font-bold text-status-rose disabled:opacity-45"
                 >
                   사진 제거
                 </button>
@@ -262,6 +299,7 @@ function RecipeEditorSheetInner({
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={handleFileChange}
+                disabled={uploading || isPending}
                 className="hidden"
               />
             </label>

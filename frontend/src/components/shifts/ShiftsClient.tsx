@@ -24,6 +24,7 @@ import {
   reviewShiftAction,
   updateShiftAction,
 } from "@/app/actions/shifts";
+import { runAction } from "@/lib/actions/run-action";
 import {
   buildKstTimestamp,
   extractKstTimeParts,
@@ -223,19 +224,28 @@ export function ShiftsClient({
     setEditorMode("edit");
   }
 
-  function openRequestModal(preselectShiftId?: string) {
-    const chosenId = preselectShiftId ?? myEligibleShifts[0]?.id ?? "";
-    const chosen = myEligibleShifts.find((s) => s.id === chosenId) ?? null;
-    setReqShiftId(chosenId);
-    setReqSubId("");
-    setReqChangeTime(false);
+  // 변경 희망 시각·'자정 경과' 체크는 항상 지금 고른 일정에서 다시 계산한다.
+  // 고른 일정이 없으면 이전에 열었던 일정의 값이 남지 않도록 기본값으로 되돌린다. (#33)
+  function selectRequestShift(shiftId: string) {
+    const chosen = myEligibleShifts.find((s) => s.id === shiftId) ?? null;
+    setReqShiftId(shiftId);
     if (chosen) {
       const sp = extractKstTimeParts(chosen.scheduledStartAt, chosen.businessDate);
       const ep = extractKstTimeParts(chosen.scheduledEndAt, chosen.businessDate);
       setReqStartHhmm(sp.hhmm);
       setReqEndHhmm(ep.hhmm);
       setReqOvernight(ep.nextDay);
+    } else {
+      setReqStartHhmm("18:00");
+      setReqEndHhmm("23:30");
+      setReqOvernight(false);
     }
+  }
+
+  function openRequestModal(preselectShiftId?: string) {
+    selectRequestShift(preselectShiftId ?? myEligibleShifts[0]?.id ?? "");
+    setReqSubId("");
+    setReqChangeTime(false);
     setReqNote("");
     setReqError(null);
     setShowRequestModal(true);
@@ -262,20 +272,20 @@ export function ShiftsClient({
     startTransition(async () => {
       const res =
         editorMode === "edit" && editingShift
-          ? await updateShiftAction({
+          ? await runAction(() => updateShiftAction({
               shiftId: editingShift.id,
               profileId: formProfileId,
               scheduledStartAt: startIso,
               scheduledEndAt: endIso,
               isOpenShift: formIsOpenShift,
-            })
-          : await createShiftAction({
+            }))
+          : await runAction(() => createShiftAction({
               profileId: formProfileId,
               businessDate: formDate,
               scheduledStartAt: startIso,
               scheduledEndAt: endIso,
               isOpenShift: formIsOpenShift,
-            });
+            }));
 
       if (!res.ok) {
         setModalError(res.message);
@@ -302,7 +312,7 @@ export function ShiftsClient({
     }
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await deleteShiftAction(shift.id);
+      const res = await runAction(() => deleteShiftAction(shift.id));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;
@@ -352,18 +362,14 @@ export function ShiftsClient({
       return;
     }
 
-    const subName =
-      substituteCandidates.find((s) => s.id === reqSubId)?.name ?? null;
-
     startTransition(async () => {
-      const res = await requestShiftChangeAction({
+      const res = await runAction(() => requestShiftChangeAction({
         shiftId: targetShift.id,
         requestedSubstituteId: reqSubId || null,
-        requestedSubstituteName: subName,
         requestedStartAt: reqStartIso,
         requestedEndAt: reqEndIso,
         requestNote: reqNote.trim() || null,
-      });
+      }));
 
       if (!res.ok) {
         setReqError(res.message);
@@ -383,13 +389,10 @@ export function ShiftsClient({
     if (isPending) return;
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await reviewShiftAction({
+      const res = await runAction(() => reviewShiftAction({
         shiftId: shift.id,
         decision,
-        businessDate: shift.businessDate,
-        targetName: shift.staffName,
-        substituteName: shift.requestedSubstituteName,
-      });
+      }));
       if (!res.ok) {
         setErrorMsg(res.message);
         return;
@@ -650,7 +653,7 @@ export function ShiftsClient({
                             {shift.staffName}
                           </span>
                           {shift.isOpenShift ? (
-                            <span className="rounded bg-[#423522] px-2 py-0.5 text-[10px] font-bold text-status-gold">
+                            <span className="rounded bg-[#473b25] px-2 py-0.5 text-[10px] font-bold text-status-gold">
                               오픈 담당
                             </span>
                           ) : (
@@ -761,7 +764,7 @@ export function ShiftsClient({
                           {formatBusinessDateKr(req.businessDate)}
                         </span>
                         {req.requestStatus === "PENDING" ? (
-                          <span className="rounded bg-[#423522] px-2 py-0.5 text-[10px] font-bold text-status-gold">
+                          <span className="rounded bg-[#473b25] px-2 py-0.5 text-[10px] font-bold text-status-gold">
                             결재 대기
                           </span>
                         ) : req.requestStatus === "APPROVED" ? (
@@ -973,7 +976,7 @@ export function ShiftsClient({
           aria-labelledby="shift-request-title"
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
         >
-          <div className="max-h-[92vh] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+          <div className="max-h-[88dvh] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="shift-request-title"
@@ -1014,7 +1017,7 @@ export function ShiftsClient({
                   <select
                     required
                     value={reqShiftId}
-                    onChange={(e) => setReqShiftId(e.target.value)}
+                    onChange={(e) => selectRequestShift(e.target.value)}
                     className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm text-ink-primary focus:border-accent-amber focus:outline-none"
                   >
                     {myEligibleShifts.map((s) => (

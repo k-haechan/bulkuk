@@ -10,12 +10,12 @@
 
 | 워크플로우 파일 | 트리거 | 동시성 제어 | 수행 작업 |
 | :--- | :--- | :--- | :--- |
-| [`ci.yml`](../../.github/workflows/ci.yml) | `pull_request` / `push` (`main`, `dev`) | `ci-${{ github.ref }}` (진행 중 취소) | Node 22 · `frontend/`에서 `npm ci` → `typecheck` → `lint` → `test` → `build` |
+| [`ci.yml`](../../.github/workflows/ci.yml) | `pull_request` / `push` (`main`, `dev`) | `ci-${{ github.ref }}` (진행 중 취소) | `frontend-verify`: Node 22 · `frontend/`에서 `npm ci` → `typecheck` → `lint` → `test` → `build` / `db-verify`: PostgreSQL 17 서비스 컨테이너에서 `bash backend/supabase/tests/run_db_tests.sh`(마이그레이션 적용 + SQL 회귀·동시성·권한 테스트) |
 | [`deploy-dev.yml`](../../.github/workflows/deploy-dev.yml) | `push` (`dev`, `backend/supabase/migrations/**` 등 변경 시) · `workflow_dispatch` | `supabase-db-push-dev` (취소 안 함) | Supabase CLI로 `dev` 프로젝트 `link` → `db push --remote --yes` |
 | [`deploy-prod.yml`](../../.github/workflows/deploy-prod.yml) | `push` (`main`, `backend/supabase/migrations/**` 등 변경 시) · `workflow_dispatch` | `supabase-db-push-prod` (취소 안 함) | Supabase CLI로 `prod` 프로젝트 `link` → `db push --remote --yes` |
 | [`daily-maintenance-sync.yml`](../../.github/workflows/daily-maintenance-sync.yml) | `schedule` (`0 21 * * *` UTC = **06:00 KST**) · `workflow_dispatch` | 기본 | `curl`로 `POST ${PROD_APP_URL}/api/cron/daily-sync` 호출 (`X-Cron-Secret`, 타임아웃 20초) |
 
-> **앱 배포와의 역할 분리:** Next.js 프론트엔드/서버 앱 배포는 GitHub Actions가 아니라 **Cloudflare Workers GitHub 연동**이 담당하며([`cloudflare.md`](cloudflare.md#2-cloudflare-대시보드--github-자동-배포-설정)), GitHub Actions는 **코드 검증(`ci.yml`) · DB 마이그레이션(`deploy-*.yml`) · 일일 Keep-Alive/동기화(`daily-maintenance-sync.yml`)**에 집중합니다.
+> **앱 배포와의 역할 분리:** Next.js 프론트엔드/서버 앱 배포는 GitHub Actions가 아니라 **Cloudflare Workers GitHub 연동**이 담당하며([`cloudflare.md`](cloudflare.md#2-cloudflare-대시보드--github-자동-배포-설정)), GitHub Actions는 **코드·DB 회귀 검증(`ci.yml`) · DB 마이그레이션(`deploy-*.yml`) · 일일 Keep-Alive/동기화(`daily-maintenance-sync.yml`)**에 집중합니다.
 
 ### 1.2 저장소 Secrets 및 운영 수칙
 - 필수 Secrets 7종 목록은 [`README.md` 4.2절](README.md#42-github-actions-저장소-secrets-7종)을 참조합니다.
@@ -67,16 +67,17 @@ M1에서는 별도 상시 봇 호스팅 없이 **월 0원 Layer 1 Webhook**으�
 | 역할 영역 | 운영 채널 (`prod`) | 테스트 채널 (`dev`) | Cloudflare Secret 키 | 주요 알림 이벤트 (M1) |
 | :--- | :--- | :--- | :--- | :--- |
 | **근태·근무표** | `#출퇴근-근무표` | `DEV` 근태 테스트 채널 | `DISCORD_WEBHOOK_ATTENDANCE` | 출근/퇴근 체크, 관리자 근태 보정(`ADJUSTED`), 대타·변경 요청 및 결재 |
-| **오픈·마감** | `#오픈-마감` | `DEV` 오픈·마감 테스트 채널 | `DISCORD_WEBHOOK_OPERATIONS` | 매장 오픈, 일일 마감(출퇴근·매뉴얼·전달사항·미처리 필요 물품 요약), 긴급 필요 물품 등록 |
-| **개발자 문의** | `#개발자-문의` | `DEV` 문의 테스트 채널 | `DISCORD_WEBHOOK_SUPPORT` | 문의 접수(`BUG`/`FEATURE`/`HOWTO`/`URGENT`), 앱 상세 링크 `/support/<id>` (`URGENT` 시 개발자 멘션) |
+| **오픈·마감** | `#오픈-마감` | `DEV` 오픈·마감 테스트 채널 | `DISCORD_WEBHOOK_OPERATIONS` | 매장 오픈, 일일 마감(매뉴얼 확인 건수·미처리 필요 물품·내일 오픈 전달사항), 긴급 필요 물품 등록 |
+| **개발자 문의** | `#개발자-문의` | `DEV` 문의 테스트 채널 | `DISCORD_WEBHOOK_SUPPORT` | 문의 접수(`BUG`/`FEATURE`/`HOWTO`/`URGENT`), 앱 상세 링크 `/support/<id>` (`URGENT` 시 개발자 멘션). 링크 호스트는 `NEXT_PUBLIC_APP_URL`로만 결정 |
 
 ### 3.2 Webhook 발급 및 개발자 멘션 ID 확인
 1. 각 채널 → **채널 편집 → 연동(Integrations) → 웹후크(Webhooks) → 새 웹후크** 생성 후 URL을 복사합니다.
 2. 복사한 URL은 절대 Git이나 문서에 남기지 않고 즉시 **Cloudflare Workers Secrets**(`bulkuk-dev` / `bulkuk-prod`)에 등록합니다.
-3. **`DISCORD_DEVELOPER_USER_ID` 확인:** 디스코드 설정 → 고급 → **개발자 모드** 활성화 → 개발자 프로필 우클릭 → **사용자 ID 복사** → Cloudflare 환경 변수에 등록합니다.
+3. **`DISCORD_DEVELOPER_USER_ID` 확인:** 디스코드 설정 → 고급 → **개발자 모드** 활성화 → 개발자 프로필 우클릭 → **사용자 ID 복사** → Cloudflare 환경 변수에 등록합니다. 값은 숫자로만 된 사용자 ID여야 합니다(`<@...>` 형태나 역할 ID를 넣으면 멘션 없이 알림만 발송됩니다).
 
 ### 3.3 보안 · 장애 격리 · 이관 원칙
 - **PII 전송 금지:** 직원의 시급·월급여액·계좌번호·연락처·JWT·환경변수 시크릿은 어떤 채널에도 전송하지 않습니다.
+- **입력 텍스트 멘션 차단:** 모든 Webhook 발송은 `allowed_mentions: { "parse": [] }`로 멘션 파싱을 끄고, `URGENT` 문의의 `DISCORD_DEVELOPER_USER_ID` 한 명만 `users`로 허용합니다. 직원이 입력한 `@everyone`·역할 멘션은 텍스트로만 표시됩니다.
 - **비동기 장애 격리 (Non-Blocking):** 모든 발송은 서버 전용 모듈(`frontend/src/lib/discord/notify.ts`, `import "server-only"`)을 통해 DB 커밋 완료 후 Next.js `after()`(Cloudflare `ctx.waitUntil`) 내부에서 **최대 3초 타임아웃**으로 실행합니다. 디스코드 API 장애·429 Rate Limit 시에도 출퇴근·오픈·마감 저장은 정상 완료됩니다.
 - **소유권 이관:** 선물 시점에 친구 계정을 벌컥 서버에 초대하고 **서버 소유권 이전(Transfer Ownership)**을 실행합니다(Webhook URL 무변경).
 - **Layer 2 상주 AI 봇 (M1.5+):** Orca Bot / OpenClaw 연동 및 `POST /api/bot-query` 경량 CQRS 설정은 [`docs/bots/README.md`](../bots/README.md)를 참조합니다.
