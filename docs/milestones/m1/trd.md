@@ -355,7 +355,7 @@
 | `support_inquiries` | 소속 매장 SELECT / INSERT / UPDATE(상태·답변 메모) | 본인 행 SELECT / INSERT | 본인 행 SELECT / INSERT |
 | `recipes` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
 | `operation_manuals` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
-| `supply_requests` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(구매 완료·재오픈·수정 — RLS는 행 상태·등록자를 구분하지 않으며, 완료(`PURCHASED`) 건의 내용 수정 차단은 `updateSupplyRequest` Server Action이 강제) / 본인 미완료(`NEEDED`) 건 DELETE | 소속 매장 SELECT / INSERT / 본인 미완료(`NEEDED`) 건 UPDATE(`WITH CHECK (status = 'NEEDED' AND purchased_by IS NULL AND purchased_at IS NULL)`) · DELETE |
+| `supply_requests` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(구매 완료·재오픈·수정 — RLS는 행 상태·등록자를 구분하지 않으며, 완료(`PURCHASED`) 건의 내용 수정 차단은 `updateSupplyRequest` Server Action이 강제하고, 로그인 세션 경로는 DB 트리거 `trg_supply_requests_guard_purchased`(1.2절)로도 2차 강제) / 본인 미완료(`NEEDED`) 건 DELETE | 소속 매장 SELECT / INSERT / 본인 미완료(`NEEDED`) 건 UPDATE(`WITH CHECK (status = 'NEEDED' AND purchased_by IS NULL AND purchased_at IS NULL)`) · DELETE |
 
 * **개발자(`DEVELOPER`) 문의 상태 갱신:** M1에서는 개발자가 Supabase `Developer` 권한(대시보드/SQL 또는 추후 운영 도구)으로 `support_inquiries`의 `status`·`resolution_note`·`resolved_at`을 갱신하며, `OWNER`도 앱 내에서 상태·메모를 갱신할 수 있다.
 
