@@ -178,7 +178,7 @@ function AdjustAttendanceSheetInner({
       aria-modal="true"
       aria-labelledby="adjust-attendance-title"
     >
-      <div className="max-h-[92vh] w-full max-w-[480px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+      <div className="max-h-[88dvh] w-full max-w-[480px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-md bg-[#33362f] px-2 py-0.5 text-[11px] font-semibold text-ink-muted">

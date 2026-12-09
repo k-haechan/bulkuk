@@ -976,7 +976,7 @@ export function ShiftsClient({
           aria-labelledby="shift-request-title"
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
         >
-          <div className="max-h-[92vh] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+          <div className="max-h-[88dvh] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="shift-request-title"
