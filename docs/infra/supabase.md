@@ -38,6 +38,7 @@ major_version = 17
 | `20261207000100_m1_storage_buckets.sql` | 비공개 Storage 버킷 3종 멱등 생성(5MB · JPEG/PNG/WebP 제한) |
 | `20261208000100_m1_server_read_lookups.sql` | 서버 전용 읽기 함수 2종(`get_staff_break_defaults`, `get_store_operation_states`) — `service_role`에만 `EXECUTE`, 금액·연락처·계좌 미반환 ([ADR-0011](../adr/0011-m1-서버-전용-읽기-조회.md)) |
 | `20261209000100_m1_rpc_input_integrity.sql` | RPC 입력 정합성 보강(Issue #33): 근태 보정 영업일·시각 범위 검증과 휴게 단독 수정 감사 기록([ADR-0012](../adr/0012-근태-보정-입력-검증과-본인-보정-허용.md)), 초대 코드 계정당 시도 제한 테이블 `invite_code_attempts`·`lookup_invite_code`·잠금 순서 통일·암호학적 난수 생성([ADR-0013](../adr/0013-초대-코드-계정당-시도-제한.md)), `update_staff_pay_profile`의 비움/유지 구분(인자 3개 추가로 이전 시그니처 삭제 후 재생성), 같은 직원·같은 영업일 근무 일정 중복 거부([ADR-0014](../adr/0014-같은-직원-같은-영업일-근무-일정-1건.md)), 급여 확정 테이블 `UPDATE`·`DELETE`·`TRUNCATE` 차단 트리거, 필요 물품 구매 완료 건 내용 수정 차단 트리거 |
+| `20261210000100_m1_review_followup_integrity.sql` | 리뷰 후속 정합성(Issue #55, [ADR-0015](../adr/0015-리뷰-후속-근무-담당-변경-사장-미퇴근-첫-급여-조건.md)): `confirm_payroll`이 사장 본인 미퇴근도 확정 보류, `update_staff_pay_profile`의 입사일 첫 급여 조건 같은 적용일 덮어쓰기 허용, `update_shift`의 담당자 변경 시 결재 대기 요청·출근 기록 확인 |
 
 ### 2.2 스키마 변경 표준 워크플로우
 
