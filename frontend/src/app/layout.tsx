@@ -29,6 +29,9 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Android Chrome: 키보드가 올라오면 레이아웃 높이를 줄여 하단 시트의 저장 버튼이 키보드 위에 남게 한다.
+  // iOS Safari는 이 값을 무시한다.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({
