@@ -329,6 +329,8 @@
 
 ### 2.2 테이블별 RLS 매트릭스
 
+아래 표의 `SELECT` 범위는 `backend/supabase/tests/m1_rls_select_matrix.sql`이 역할별 로그인 세션(퇴사자·프로필 없는 계정·다른 매장 포함)으로 검증한다. 표를 바꾸면 그 테스트의 기대 행 수도 함께 바꾼다.
+
 | 테이블 | `OWNER` | `MANAGER` | `CREW` |
 | :--- | :--- | :--- | :--- |
 | `stores` | 소속 매장 SELECT / UPDATE | 소속 매장 SELECT | 소속 매장 SELECT |
