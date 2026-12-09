@@ -14,6 +14,15 @@ import {
   HOURLY_WAGE_INPUT,
   MONTHLY_SALARY_INPUT,
 } from "@/lib/admin/pay-input";
+import {
+  EMPTY_CONTACT_FIELD,
+  buildContactClearConfirmMessage,
+  buildStaffUpdateSuccessMessage,
+  resolveContactFieldSubmit,
+  setContactFieldClear,
+  setContactFieldText,
+  type ContactFieldDraft,
+} from "@/lib/admin/staff-contact-draft";
 import type { AdminStaffItem } from "@/lib/admin/staff-list";
 import { isMidMonthResignationOnMonthlyPay } from "@/lib/payroll/calc";
 import { ROLE_LABELS } from "@/lib/auth/guards";
@@ -77,9 +86,12 @@ function AdminStaffEditModalInner({
   const [employmentStartedOn, setEmploymentStartedOn] = useState(
     member.employmentStartedOn ?? todayBusinessDate,
   );
-  // Write-only PII overwrite fields (never pre-populated from RSC payload)
-  const [phone, setPhone] = useState("");
-  const [bankAccount, setBankAccount] = useState("");
+  // Write-only PII fields (never pre-populated from RSC payload).
+  // 빈 칸은 "유지", 지우려면 지우기 표시를 켠다 (#33 M-7).
+  const [phoneDraft, setPhoneDraft] =
+    useState<ContactFieldDraft>(EMPTY_CONTACT_FIELD);
+  const [bankAccountDraft, setBankAccountDraft] =
+    useState<ContactFieldDraft>(EMPTY_CONTACT_FIELD);
   const [deactivateDate, setDeactivateDate] = useState(todayBusinessDate);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -87,6 +99,24 @@ function AdminStaffEditModalInner({
   function handleSaveUpdate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (isPending) return;
+
+    const phoneSubmit = resolveContactFieldSubmit(phoneDraft);
+    const bankAccountSubmit = resolveContactFieldSubmit(bankAccountDraft);
+    const cleared = {
+      phone: phoneSubmit.clear,
+      bankAccount: bankAccountSubmit.clear,
+    };
+    const clearConfirmMessage = buildContactClearConfirmMessage(
+      member.name,
+      cleared,
+    );
+    if (
+      clearConfirmMessage &&
+      typeof window !== "undefined" &&
+      !window.confirm(clearConfirmMessage)
+    ) {
+      return;
+    }
     setErrorMsg(null);
 
     startTransition(async () => {
@@ -108,8 +138,10 @@ function AdminStaffEditModalInner({
           employmentStartedOn !== member.employmentStartedOn
             ? employmentStartedOn
             : null,
-        phone: phone.trim() || null,
-        bankAccount: bankAccount.trim() || null,
+        phone: phoneSubmit.value,
+        bankAccount: bankAccountSubmit.value,
+        clearPhone: phoneSubmit.clear,
+        clearBankAccount: bankAccountSubmit.clear,
       }));
 
       if (!res.ok) {
@@ -117,7 +149,7 @@ function AdminStaffEditModalInner({
         return;
       }
 
-      onSuccess(`${member.name}님의 급여·재직 정보를 업데이트했어요.`);
+      onSuccess(buildStaffUpdateSuccessMessage(member.name, cleared));
       onClose();
       router.refresh();
     });
@@ -344,32 +376,24 @@ function AdminStaffEditModalInner({
               )}
             </div>
 
-            {/* Write-only PII overwrite inputs */}
+            {/* Write-only PII inputs: 새 값으로 바꾸거나, 저장된 값을 지운다 */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-primary">
-                  연락처 변경 (비워두면 유지)
-                </span>
-                <input
-                  type="text"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="새 연락처 입력 시에만 갱신"
-                  className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#1a1d19] px-3 text-xs text-ink-primary"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-primary">
-                  계좌번호 변경 (비워두면 유지)
-                </span>
-                <input
-                  type="text"
-                  value={bankAccount}
-                  onChange={(e) => setBankAccount(e.target.value)}
-                  placeholder="새 계좌 입력 시에만 갱신"
-                  className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#1a1d19] px-3 text-xs text-ink-primary"
-                />
-              </label>
+              <ContactFieldInput
+                label="연락처 변경 (비워두면 유지)"
+                placeholder="새 연락처 입력 시에만 갱신"
+                clearLabel="저장된 연락처 지우기"
+                clearPlaceholder="저장하면 연락처를 비워요"
+                draft={phoneDraft}
+                onChange={setPhoneDraft}
+              />
+              <ContactFieldInput
+                label="계좌번호 변경 (비워두면 유지)"
+                placeholder="새 계좌 입력 시에만 갱신"
+                clearLabel="저장된 계좌번호 지우기"
+                clearPlaceholder="저장하면 계좌번호를 비워요"
+                draft={bankAccountDraft}
+                onChange={setBankAccountDraft}
+              />
             </div>
 
             <button
@@ -428,6 +452,61 @@ function AdminStaffEditModalInner({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * 쓰기 전용 PII 입력 한 칸. 저장된 값은 받지 않는다.
+ * 지우기를 켜면 입력 칸이 비워지고 잠겨, 지우기와 새 값이 함께 나가지 않는다.
+ */
+function ContactFieldInput({
+  label,
+  placeholder,
+  clearLabel,
+  clearPlaceholder,
+  draft,
+  onChange,
+}: {
+  label: string;
+  placeholder: string;
+  clearLabel: string;
+  clearPlaceholder: string;
+  draft: ContactFieldDraft;
+  onChange: (update: (draft: ContactFieldDraft) => ContactFieldDraft) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <label className="block space-y-1">
+        <span className="text-xs font-semibold text-ink-primary">{label}</span>
+        <input
+          type="text"
+          value={draft.text}
+          disabled={draft.clear}
+          onChange={(e) =>
+            onChange((current) => setContactFieldText(current, e.target.value))
+          }
+          placeholder={draft.clear ? clearPlaceholder : placeholder}
+          className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#1a1d19] px-3 text-xs text-ink-primary disabled:cursor-not-allowed disabled:opacity-50"
+        />
+      </label>
+      <label
+        className={`flex min-h-[40px] cursor-pointer items-center gap-2.5 text-xs ${
+          draft.clear ? "font-semibold text-status-rose" : "text-ink-muted"
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={draft.clear}
+          onChange={(e) =>
+            onChange((current) =>
+              setContactFieldClear(current, e.target.checked),
+            )
+          }
+          className="h-4 w-4 shrink-0 rounded accent-status-rose"
+        />
+        {clearLabel}
+      </label>
     </div>
   );
 }
