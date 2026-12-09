@@ -94,6 +94,20 @@
 | `created_by` | `uuid` | FK → `profiles(id)`, NULLABLE | 발급자 (`OWNER`, Day-0 선물 부트스트랩 코드는 `NULL` 허용) |
 | `created_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성 시각 |
 
+* 코드는 `0`·`O`·`1`·`I`를 뺀 32글자에서 6자리를 뽑는다. 난수는 예측 가능한 `random()`이 아니라 `pg_catalog.gen_random_uuid()`의 난수 바이트(암호학적 난수)로 만든다.
+
+#### `invite_code_attempts` — 초대 코드 시도 제한 ([ADR-0013](../../adr/0013-초대-코드-계정당-시도-제한.md))
+| 컬럼 | 타입 | 제약 / 기본값 | 설명 |
+| :--- | :--- | :--- | :--- |
+| `auth_user_id` | `uuid` | PK, FK → `auth.users(id) ON DELETE CASCADE` | 코드를 입력한 로그인 계정 |
+| `failed_count` | `integer` | NOT NULL, DEFAULT `0`, `>= 0` | 현재 창 안의 실패 횟수 |
+| `window_started_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 첫 실패부터 세는 15분 창의 시작 시각 |
+| `last_failed_at` | `timestamptz` | NULLABLE | 마지막 실패 시각 |
+
+* 한 계정이 15분 안에 틀린·만료·사용된 코드를 5번 넣으면 창이 끝날 때까지 조회와 등록을 모두 거부한다(`INVITE_ATTEMPTS_EXCEEDED:<남은 초>`). 형식이 틀린 입력과 이미 연결된 계정의 시도는 세지 않는다. 등록에 성공하면 행을 지운다.
+* 본인 확인 미리보기(`lookup_invite_code`)와 등록(`redeem_invite_code`)이 같은 카운터를 쓴다. 틀린 코드 결과는 예외가 아니라 반환값(`found = false` / `ok = false`)으로 돌려준다. 예외를 던지면 같은 트랜잭션의 실패 횟수 증가도 함께 되돌아가기 때문이다.
+* RLS를 켜고 `anon`·`authenticated`의 테이블 권한을 모두 회수한다(차단 정책 `invite_code_attempts_no_client_access`). 읽기·쓰기는 `SECURITY DEFINER` 함수 안에서만 한다.
+
 #### `shifts` — 근무표 및 대타/근무 변경 결재
 | 컬럼 | 타입 | 제약 / 기본값 | 설명 |
 | :--- | :--- | :--- | :--- |
@@ -171,6 +185,9 @@
 * **유니크 제약:** `UNIQUE (store_id, business_date, profile_id)` (1영업일 1인 1레코드 기본; 분할 근무 필요 시 추후 확장)
 * 같은 매장·직원의 미퇴근 행은 최대 한 건으로 제한한다. `VOID`는 미퇴근 판단에서 제외한다. 퇴근 시각은 출근 시각보다 늦어야 하며 휴게 분은 실제 경과 시간을 넘을 수 없다.
 * `open_store`는 동일 매장·영업일의 미연결 근태를 오픈과 같은 트랜잭션에서 연결한다. 오픈 없이 영업일이 지난 경우 기존 `adjustAttendance`로 실제 근무(`WORKED`) 또는 미근무(`VOID`)를 확인한다. 둘 다 `operation_id IS NULL`과 `ADJUSTED` 감사 필드를 유지한다. `WORKED`에는 유효한 출퇴근 시각과 시급제의 실제 휴게 분이 필요하다. `VOID`는 시각과 사유를 보존하고 집계에서 제외한다.
+* **관리자 보정 입력 검증([ADR-0012](../../adr/0012-근태-보정-입력-검증과-본인-보정-허용.md)).** `adjust_attendance`는 아직 오지 않은 영업일을 거부한다(`ADJUSTMENT_BUSINESS_DATE_IN_FUTURE`). 출근 시각은 해당 영업일 창(당일 06:00 ~ 다음 날 06:00 KST) 안이어야 한다(`CLOCK_IN_OUTSIDE_BUSINESS_DATE`). 퇴근 시각은 현재 시각 이전(`CLOCK_TIME_IN_FUTURE`)이고 출근 후 24시간 이내(`ATTENDANCE_SPAN_TOO_LONG`)여야 한다. 자정을 넘긴 새벽 퇴근과 영업일 창을 넘긴 늦은 퇴근은 이 범위 안에서 정상이다. 오픈 없이 지난 근태를 `WORKED`로 종결할 때도 같은 검사를 적용한다.
+* 매니저는 본인 근태도 보정할 수 있다. 보정자(`adjusted_by`)에 본인이 남고 `ATTENDANCE_ADJUSTED` 알림이 나가므로 사장이 사후에 확인한다.
+* 휴게 분만 고치는 경우에도 사유가 필수이며 `adjusted_by`, `adjusted_at`, `adjustment_reason`을 남긴다. `status`는 기존 GPS 기록 상태를 그대로 둔다.
 
 #### `payroll_runs` — 매장·정산월 확정 기록
 
@@ -196,7 +213,7 @@
 | `confirmed_by` | `uuid` | FK → `profiles(id)`, NOT NULL | 확정자 (`OWNER`) |
 | `confirmed_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 확정 시각 |
 
-* `(store_id, profile_id, year_month)`를 유니크로 유지한다. `confirm_payroll`만 확정 행과 스냅샷을 생성하며 두 테이블의 확정 데이터는 수정·삭제할 수 없다. 귀속 월에 `payroll_runs`가 있으면 해당 월 정산 입력을 변경할 수 없다(`409 PAYROLL_LOCKED`).
+* `(store_id, profile_id, year_month)`를 유니크로 유지한다. `confirm_payroll`만 확정 행과 스냅샷을 생성하며 두 테이블의 확정 데이터는 수정·삭제할 수 없다. 로그인 세션의 DML 권한 회수에 더해, 두 테이블에 `UPDATE`·`DELETE`·`TRUNCATE`를 거부하는 트리거(`PAYROLL_RECORD_IMMUTABLE`)를 걸어 테이블 소유자·`service_role` 경로에서도 막는다. 확정한 달을 되돌리는 절차는 없다. 귀속 월에 `payroll_runs`가 있으면 해당 월 정산 입력을 변경할 수 없다(`409 PAYROLL_LOCKED`).
 * **지급 대상:** 사장을 제외한 직원 중 입·퇴사 영업일 구간이 정산월과 겹치거나 그달에 실제 근무가 확인된 사람을 포함한다. `is_active`는 앱 접근에만 사용한다. 고정 월급은 근무 0건이어도 집계한다.
 * **근태 집계:** `attendance_logs.business_date`의 연월을 기준으로 연결된 `CLOSED` 영업일 또는 `no_open_resolution = 'WORKED'`에 해당하는 완료 근태를 포함한다. 시급제는 유급 초에 시급을 곱한 값을 `numeric`으로 월 합산한다. `div(SUM((worked_seconds - break_minutes * 60) * hourly_wage::numeric), 3600 * rounding_unit) * rounding_unit`으로 월 기본급을 계산한다. `worked_seconds`는 출퇴근 간 경과 초, `rounding_unit`은 해당 월의 적용 단위다. 예상과 확정에 같은 산식을 사용한다. 월급제는 정산월에 유효한 월급, 중도 입사자는 입사일에 시작된 조건을 적용하고 일할 금액은 기존 조정란으로 반영한다.
 * **확정 전 검증:** 다음 달 첫날 오전 6시(KST)부터 확정할 수 있다. 대상 월의 열린 영업일, 사장을 제외한 근태의 미연결·미퇴근, 시급제 실제 휴게 미확인, 지급 대상의 유효 급여 조건 누락이 있으면 `409 PAYROLL_UNRESOLVED`와 일자·대상·사유를 반환한다. `VOID`와 확인된 `WORKED`는 미연결 오류에서 제외한다. 검사를 통과하면 매장·월 확정 행과 직원별 스냅샷을 같은 트랜잭션에서 저장한다.
@@ -266,6 +283,7 @@
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
 
 * **인덱스:** `CREATE INDEX idx_supply_requests_store_status ON supply_requests (store_id, status, urgency DESC, created_at DESC);`
+* **구매 완료 건 보호(DB 2차 강제):** `BEFORE UPDATE` 트리거 `trg_supply_requests_guard_purchased`가 `PURCHASED` 행의 물품명·수량 메모·긴급 여부 변경을 사장이 아닌 로그인 세션에서 거부한다(`PURCHASED_SUPPLY_REQUEST_READ_ONLY`). RLS는 행 단위라 "내용 수정"과 "상태 전환"을 가르지 못하기 때문이다. 내용이 그대로인 구매 완료 처리·되돌리기는 통과하며, 되돌린 뒤에는 미완료 건이므로 매니저도 내용을 고칠 수 있다. `auth.uid()`가 없는 경로(`service_role`, 서버 전용 RPC)는 검사하지 않는다.
 
 ### 1.3 Supabase Storage 비공개 버킷 (`inquiry-screenshots`, `recipe-images`, `manual-images`)
 * **공통 정책 ([ADR-0006](../../adr/0006-클라이언트-직통-storage-업로드-및-고유-uuid-경로.md)):** 비공개(Private) 버킷, 허용 MIME(`image/jpeg`, `image/png`, `image/webp`), 최대 파일 크기 **5MB**. 프론트엔드에서 최대 폭 `1280px`로 리사이즈·압축한 뒤 **클라이언트에서 Supabase Storage로 직접 업로드**하고 Server Action에는 경로 문자열만 전달한다.
@@ -302,7 +320,7 @@
   * **`SECURITY DEFINER STABLE SET search_path = public`**
   * 내부 조회 조건: **`WHERE auth_user_id = auth.uid() AND is_active = true`**
   * 실행 권한: `REVOKE ALL ON FUNCTION ... FROM PUBLIC; GRANT EXECUTE ON FUNCTION ... TO authenticated;`
-* `SECURITY DEFINER` 함수는 `SET search_path = public`을 지정하고 참조 객체의 스키마를 명시한다. `PUBLIC`과 `anon`의 기본 실행 권한을 회수한다. 세션 기반 RPC(`redeem_invite_code`, `request_shift_change`)는 `authenticated`에 실행 권한을 부여하고 함수 내부에서 `auth.uid()`를 검증한다. `request_shift_change`는 소속 매장·역할 검증도 수행하며, `redeem_invite_code`는 아직 프로필이 없는 로그인 사용자를 처리한다.
+* `SECURITY DEFINER` 함수는 `SET search_path = public`을 지정하고 참조 객체의 스키마를 명시한다. `PUBLIC`과 `anon`의 기본 실행 권한을 회수한다. 세션 기반 RPC(`redeem_invite_code`, `request_shift_change`)는 `authenticated`에 실행 권한을 부여하고 함수 내부에서 `auth.uid()`를 검증한다. `request_shift_change`는 소속 매장·역할 검증도 수행하며, `redeem_invite_code`는 아직 프로필이 없는 로그인 사용자를 처리한다. 매장 행 잠금을 쓰는 함수는 매장 → 프로필 → 초대 코드 순서로 잠근다. `redeem_invite_code`도 코드 행을 잠그기 전에 매장을 먼저 잠가 재발급·퇴사 처리와 교착(`40P01`)이 나지 않게 한다.
 * **퇴사자(`is_active = false`) 완전 차단:** 헬퍼 함수가 `NULL`을 반환하므로 과거 급여 명세·매장 허브(레시피북·매뉴얼·필요 물품)를 포함한 모든 테이블 RLS가 즉시 차단되며, Next.js 세션 가드에서도 `/auth/inactive`로 리다이렉트한다.
 
 * **서버 전용 쓰기.** 아래 권한 표에서 서버 경유 쓰기로 표시한 테이블(`profiles`, `employee_pay_profiles`, `employee_pay_terms`, `invite_codes`, `shifts`)과 `daily_operations`, `attendance_logs`, `payroll_runs`, `payroll_snapshots`는 로그인 세션의 직접 DML 권한을 회수하고 읽기 정책만 유지한다. 서버 전용 상태 전이·관리자 쓰기 RPC(`create_staff_profile`, `review_shift`, `record_attendance`, `open_store`, `close_store`, `adjust_attendance`, `confirm_payroll` 및 관련 관리자 쓰기)는 `PUBLIC`, `anon`, `authenticated`의 `EXECUTE`를 회수하고 `service_role`에만 부여한다. Next.js는 세션에서 얻은 `auth_user_id`를 서버 전용 클라이언트로 전달한다. RPC는 해당 계정의 활성 프로필·매장·역할과 대상 매장을 잠금 안에서 재확인한다.
@@ -314,9 +332,13 @@
   | `get_staff_break_defaults(p_actor_auth_user_id)` | `OWNER`, `MANAGER` (`CREW`는 `FORBIDDEN_ROLE`) | 소속 매장 직원(사장 제외)의 `profile_id`, `effective_from`, `pay_type`, `default_break_minutes` | 일일 마감 STEP 1 휴게 프리필, 오픈 없이 지난 근태 보정 프리필 |
   | `get_store_operation_states(p_actor_auth_user_id, p_from, p_to)` | 소속 매장 재직자 전원 | 기간 안의 영업일과 현재 `OPENED` 영업일의 `id`, `business_date`, `status`, `opened_at`, `closed_at` | 홈 매장 상태·이전 영업일 미마감 경고, 내 급여 인정 근태 판정, 오픈·마감 화면 미마감 경고, 근무표 마감일 표시 |
 
+  초대 코드 본인 확인 미리보기도 같은 방식의 서버 전용 함수 `lookup_invite_code(p_actor_auth_user_id, p_code)`로 읽는다. 유효한 코드면 코드·만료 시각·매장명과 대상 프로필의 이름·역할·재직 여부·연결 여부만 돌려주고(`auth_user_id` 미포함), 틀린 코드는 시도 제한 카운터에 실패로 기록한다. 이 함수는 카운터를 쓰므로 `STABLE`이 아니다.
+
   함수 호출이 실패하면 페이지는 기존 RLS 세션 조회로 대체한다. 컬럼 계약과 역할·매장 격리는 `backend/supabase/tests/m1_server_read_lookups.sql`이 검증한다.
 
 ### 2.2 테이블별 RLS 매트릭스
+
+아래 표의 `SELECT` 범위는 `backend/supabase/tests/m1_rls_select_matrix.sql`이 역할별 로그인 세션(퇴사자·프로필 없는 계정·다른 매장 포함)으로 검증한다. 표를 바꾸면 그 테스트의 기대 행 수도 함께 바꾼다.
 
 | 테이블 | `OWNER` | `MANAGER` | `CREW` |
 | :--- | :--- | :--- | :--- |
@@ -324,6 +346,7 @@
 | `profiles` | 소속 매장 SELECT (등록·비활성화는 서버 경유) | 소속 매장 SELECT (이름·역할·재직여부만, PII 0%) | 소속 매장 SELECT (이름·역할·재직여부만, PII 0%) |
 | `employee_pay_profiles`, `employee_pay_terms` | 소속 매장 SELECT (등록·급여 변경은 서버 경유) | **본인 행만 SELECT** (다른 직원의 급여 형태·기본 휴게 분은 서버 전용 `get_staff_break_defaults` 경유, 금액 제외) | **본인 행만 SELECT** |
 | `invite_codes` | 소속 매장 SELECT (발급·재발급·만료는 서버 경유) | 접근 불가 | 코드 검증·바인딩은 `redeem_invite_code` RPC 경유 |
+| `invite_code_attempts` | 접근 불가 | 접근 불가 | 접근 불가 (시도 제한 함수 내부에서만 사용) |
 | `shifts` | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 본인 행 SELECT (변경 신청은 `request_shift_change` RPC 경유) |
 | `daily_operations` | 소속 매장 SELECT | 소속 매장 SELECT | 해당 영업일 오픈 담당인 경우 직전 마감 전달사항과 해당 영업일 `OPENED` 상태 SELECT 허용 (영업일 상태·오픈/마감 시각은 서버 전용 `get_store_operation_states` 경유, 전달사항·체크리스트 제외) |
 | `attendance_logs` | 소속 매장 SELECT | 소속 매장 SELECT | 본인 행 SELECT |
@@ -398,17 +421,18 @@
 
 | Server Action (`frontend/src/app/actions/`, 접미사 `Action` 생략 표기) | 권한 검증 | 핵심 트랜잭션 처리 (서버 `now()` 기준) | 후속 비동기 알림 (`after`) |
 | :--- | :--- | :--- | :--- |
-| `redeemInviteCode` | 로그인 완료(`auth.uid()` 존재) | `redeem_invite_code` RPC(`SECURITY DEFINER`): `used_at IS NULL AND expires_at > now()` 검증 → `profiles.auth_user_id = auth.uid()` + `invite_codes.used_at = now()` 원자적 갱신 (Day-0 `OWNER` 선물 코드 포함) | *(없음)* |
+| `previewInviteCode` | 로그인 완료(`auth.uid()` 존재) | `service_role` 전용 `lookup_invite_code` RPC: 계정당 시도 제한 확인 → 유효한 코드면 대상 직원 이름·역할·매장명 반환, 틀린·만료·사용된 코드는 실패 1회로 기록하고 남은 횟수 반환 | *(없음)* |
+| `redeemInviteCode` | 로그인 완료(`auth.uid()` 존재) | `redeem_invite_code` RPC(`SECURITY DEFINER`): 계정당 시도 제한 확인(15분에 5회 실패 시 `INVITE_ATTEMPTS_EXCEEDED`) → `used_at IS NULL AND expires_at > now()` 검증 → `profiles.auth_user_id = auth.uid()` + `invite_codes.used_at = now()` 원자적 갱신 (Day-0 `OWNER` 선물 코드 포함). 성공은 `{ ok: true, ... }`, 틀린·만료·사용된 코드는 `{ ok: false, remaining_attempts }`로 반환 | *(없음)* |
 | `createStaffProfile` | `OWNER` | `service_role` 전용 `create_staff_profile` RPC(`MANAGER`/`CREW` 전용): `profiles`, 입사일이 담긴 `employee_pay_profiles`, 입사일에 시작하는 `employee_pay_terms`(`default_break_minutes` 기본 `0` 포함), `invite_codes`를 함께 생성 | *(없음)* |
-| `updateStaffPayProfile` / `deactivateStaff` / `reissueInviteCode` | `OWNER` | 급여 조건 적용일 기록·확정 월 변경 차단(월중 시급 변경 시 `pay_type = 'HOURLY'`·`rounding_unit` 일치 검증) / 마지막 근무 영업일 기록 및 계정 비활성화(본인 차단·미사용 코드 만료) / 기존 미사용 코드 만료 후 재발급 | *(없음)* |
+| `updateStaffPayProfile` / `deactivateStaff` / `reissueInviteCode` | `OWNER` | 급여 조건 적용일 기록·확정 월 변경 차단(월중 시급 변경 시 `pay_type = 'HOURLY'`·`rounding_unit` 일치 검증, 바로 뒤에 오는 월중 조건과도 같은 조건을 다시 검증해 어긋나면 `PAY_TERM_CONFLICT_WITH_LATER_TERM`). 연락처·계좌·퇴사일은 값을 보내지 않으면(`NULL`·빈 문자열) 그대로 두고, 지울 때만 `p_clear_phone`·`p_clear_bank_account`·`p_clear_employment_ended_on`을 보낸다(퇴사 처리된 직원의 퇴사일은 지울 수 없다). 시급제 조건을 새로 만들 때 기본 휴게 분·절사 단위를 보내지 않으면 그 시점에 유효한 시급제 조건의 값을 이어받는다 / 마지막 근무 영업일 기록 및 계정 비활성화(본인 차단·미사용 코드 만료) / 기존 미사용 코드 만료 후 재발급 | *(없음)* |
 | `updateStoreSettings` | `OWNER` | 소속 `stores` 좌표(`latitude`/`longitude`) 및 `allowed_radius_m`(30~50m 범위 검증) 갱신 | *(없음)* |
 | `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 담당 `CREW` | 미출근 `OWNER` GPS 검증 후 `open_store` 호출. 오전 6시 영업일 기준으로 이전 미마감·동일 영업일 마감 여부, 출근·배정 권한, 전달사항과 필수 매뉴얼 확인을 검증한다. `OPENED` 생성과 동일 매장·영업일 미연결 근태를 한 번에 연결한다 | `STORE_OPENED` (`#오픈-마감`) |
-| `adjustAttendance` | `OWNER`, `MANAGER` | `adjust_attendance`에서 정산월 잠금과 실제 출퇴근 순서를 검증하고 `ADJUSTED`, `adjusted_by`, `adjusted_at`, `adjustment_reason`을 기록한다. 마감 후 정상 근태의 휴게 분만 사후 수정할 때는 기존 GPS 기록의 상태를 유지한다. 지난 영업일의 미연결 기록은 해당 날짜에 오픈 행이 없을 때만 `WORKED` 또는 `VOID`로 종결한다. `VOID`가 아닌 실제 근무 보정 시 동일 영업일 `shifts.is_absent`는 자동 해제된다 | `ATTENDANCE_ADJUSTED` (`#출퇴근-근무표`, 근태를 보정한 경우) |
+| `adjustAttendance` | `OWNER`, `MANAGER` | `adjust_attendance`에서 정산월 잠금과 실제 출퇴근 순서를 검증하고 `ADJUSTED`, `adjusted_by`, `adjusted_at`, `adjustment_reason`을 기록한다. 영업일·출퇴근 시각 범위 검증은 1.2절 `attendance_logs` 참고. 마감 후 정상 근태의 휴게 분만 사후 수정할 때는 기존 GPS 기록의 상태를 유지하되 사유·보정자·보정 시각을 기록한다. 알림에 넣는 대상 직원 이름과 시각은 RPC 반환값을 쓴다. 지난 영업일의 미연결 기록은 해당 날짜에 오픈 행이 없을 때만 `WORKED` 또는 `VOID`로 종결한다. `VOID`가 아닌 실제 근무 보정 시 동일 영업일 `shifts.is_absent`는 자동 해제된다 | `ATTENDANCE_ADJUSTED` (`#출퇴근-근무표`, 휴게 분만 고친 경우 포함) |
 | `markShiftAbsent` | `OWNER`, `MANAGER` | 영업일과 `payroll_runs`를 확인한다. 잠긴 월은 `409 PAYROLL_LOCKED`를 반환한다. 미출근 예정자만 `shifts.is_absent = true`와 사유를 저장한다(마감 전 지각 출근 또는 비-`VOID` 보정 시 `is_absent` 자동 해제; 급여·근무일수는 `attendance_logs` 단일 기준) | *(없음)* |
 | `closeStore` | `OWNER`, `MANAGER` | 동시 퇴근 선택 시 GPS 검증 후 `close_store` 호출. 기존 `OPENED` 영업일과 정산월 잠금을 확인한다. 동시 퇴근은 서버 시각으로 같은 트랜잭션에서 먼저 기록한다. STEP 1에서 전달받은 시급제 `break_minutes` 맵(화면은 관리자가 직접 수정한 행만 전송하며, 미수정 행은 서버가 기록된 휴게 분 또는 해당 영업일 유효 조건의 `default_break_minutes`, 기본 `0분`으로 확정)을 동일 트랜잭션에서 일괄 저장하고, 사장을 제외한 미해결 출퇴근·근무 예정자, 시급제 휴게 분(`0 <= break_minutes <= 경과 시간`), 관리자 확인, 필수 매뉴얼·전달사항을 검사해 하나라도 실패하면 동시 퇴근을 포함한 전체 쓰기를 되돌린다. 통과 시 마감 확인 시각·서버 조립 체크리스트 스냅샷·전달사항·마감자·시각을 저장해 `CLOSED`로 종결하고 미처리 필요 물품 건수를 요약한다 | `STORE_CLOSED` (`#오픈-마감`) *(동시 퇴근 시 `CLOCK_OUT` 병행)* |
-| `createShift` / `updateShift` / `deleteShift` | `OWNER`, `MANAGER` | 소속 `store_id`의 재직자 대상 `shifts` 등록·수정·삭제 (`scheduled_start_at < scheduled_end_at`, 이미 `CLOSED`된 영업일 변경 차단, 이미 출근 기록(`attendance_logs`)이 존재하는 일정 삭제 차단) | *(없음)* |
-| `requestShiftChange` | 본인 `CREW` / `MANAGER` | `request_shift_change` RPC(`SECURITY DEFINER`): 본인 소유·당일(미마감·미출근·미결근) 및 미래 영업일·`request_status !== 'PENDING'`·자기 자신 대타 금지·동일 매장 재직자(`is_active = true`, `OWNER` 제외) 대타 검증·`requested_start_at < requested_end_at` 검증 후 허용 컬럼만 제한 수정 | `SHIFT_REQUESTED` (`#출퇴근-근무표`) |
-| `reviewShift` | `OWNER`, `MANAGER` | `service_role` 전용 `review_shift` RPC: `request_status`(`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 + `APPROVED` 시 마감 여부와 **원래 담당자 미출근·미결근 상태 재검사** 후 대타(`original_profile_id` 보존 후 `profile_id` 갱신) 및 변경 시각(`scheduled_start_at`/`scheduled_end_at`) 원자 반영 | `SHIFT_REVIEWED` (`#출퇴근-근무표`) |
+| `createShift` / `updateShift` / `deleteShift` | `OWNER`, `MANAGER` | 소속 `store_id`의 재직자 대상 `shifts` 등록·수정·삭제 (`scheduled_start_at < scheduled_end_at`, 이미 `CLOSED`된 영업일 변경 차단, 이미 출근 기록(`attendance_logs`)이 존재하는 일정 삭제 차단, **같은 직원·같은 영업일 일정은 1건**: 등록하거나 담당자를 바꿀 때 그 직원에게 같은 날 일정이 이미 있으면 `SHIFT_ALREADY_EXISTS`. 유니크 인덱스는 두지 않고 RPC에서만 검사하며, 이전에 생긴 중복 행의 시간 수정·삭제는 막지 않는다. 나눠 근무하는 날은 한 건의 시간 범위로 등록한다 — [ADR-0014](../../adr/0014-같은-직원-같은-영업일-근무-일정-1건.md)) | *(없음)* |
+| `requestShiftChange` | 본인 `CREW` / `MANAGER` | `request_shift_change` RPC(`SECURITY DEFINER`): 본인 소유·당일(미마감·미출근·미결근) 및 미래 영업일·`request_status !== 'PENDING'`·자기 자신 대타 금지·동일 매장 재직자(`is_active = true`, `OWNER` 제외) 대타 검증·`requested_start_at < requested_end_at` 검증 후 허용 컬럼만 제한 수정. 알림의 대타 이름은 검증된 대타 ID로 서버가 읽는다 | `SHIFT_REQUESTED` (`#출퇴근-근무표`) |
+| `reviewShift` | `OWNER`, `MANAGER` | `service_role` 전용 `review_shift` RPC: `request_status`(`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 + `APPROVED` 시 마감 여부와 **원래 담당자 미출근·미결근 상태 재검사** 후 대타(`original_profile_id` 보존 후 `profile_id` 갱신) 및 변경 시각(`scheduled_start_at`/`scheduled_end_at`) 원자 반영. 대타 직원에게 같은 영업일 일정이 이미 있으면 `SHIFT_ALREADY_EXISTS:SUBSTITUTE`로 승인을 거부한다(대타 직원이 그날 이미 출근 체크한 것은 막지 않는다). 영업일과 요청자·대타 이름을 반환하며 알림은 이 값으로 만든다 | `SHIFT_REVIEWED` (`#출퇴근-근무표`) |
 | `confirmPayroll` | `OWNER` | `confirm_payroll`에서 입력 정산월과 조정 대상 및 정산 입력을 검증한다. 1.2절의 집계 계약대로 월 확정 행과 불변 스냅샷을 일괄 저장한다. 재확정 요청은 기존 확정 상태를 반환한다 | *(급여 PII 보호 — 디스코드 미발송)* |
 | `createSupportInquiry` | `OWNER`, `MANAGER`, `CREW` | `support_inquiries` INSERT(`status = 'OPEN'`, `screenshot_path` 소속 `store_id/profile_id` 접두사 검증, `device_context` 비식별 검증) | `INQUIRY_CREATED` (`#개발자-문의`) |
 | `updateInquiryStatus` | `OWNER` | 소속 매장 `support_inquiries`의 `status`, `resolution_note`, `resolved_at` 갱신 | *(없음)* |
@@ -449,8 +473,9 @@
 * **외부 알림 장애 격리:** `notifyDiscord` 타임아웃 3초 제한, 실패 시 핵심 업무 저장 성공률 100% 보장 (Cloudflare `dev` 실배포에서 `after()` 완료 동작 실검증 필수).
 * **정확성·감사 추적:**
   * 출퇴근·오픈·마감 시각은 100% 서버 타임스탬프 기준.
-  * 관리자 근태 보정 시 `status = 'ADJUSTED'`, `adjusted_by`, `adjusted_at`, `adjustment_reason` 필수 기록.
-  * 월말 급여 확정(`payroll_runs`, `payroll_snapshots`)은 불변 레코드로 영구 보존.
+  * 관리자 근태 보정 시 `status = 'ADJUSTED'`, `adjusted_by`, `adjusted_at`, `adjustment_reason` 필수 기록. 휴게 분만 고친 경우는 `status`를 유지하고 나머지 세 값을 기록.
+  * 월말 급여 확정(`payroll_runs`, `payroll_snapshots`)은 불변 레코드로 영구 보존(DB 트리거로 `UPDATE`·`DELETE`·`TRUNCATE` 차단).
+  * 디스코드 알림에 넣는 직원 이름·영업일은 브라우저가 보낸 값이 아니라 RPC 반환값 또는 서버 조회 값만 사용.
 * **가용성:** 매일 06:00 KST `/api/cron/daily-sync` 실패 시 GitHub Actions 이메일 알림 수신.
 
 ### 5.1 영업일·급여·쓰기 권한 인수 시나리오

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { AlertTriangle, Clock, X } from "lucide-react";
 import { adjustAttendanceAction } from "@/app/actions/operations";
 import { runAction } from "@/lib/actions/run-action";
+import { resolveDefaultClockOut } from "@/lib/operations/adjust-defaults";
 import {
   buildKstTimestamp,
   extractKstTimeParts,
@@ -70,9 +71,15 @@ function AdjustAttendanceSheetInner({
   const initialIn = target.existingClockInAt
     ? extractKstTimeParts(target.existingClockInAt, target.businessDate)
     : { hhmm: "17:00", nextDay: false };
-  const initialOut = target.existingClockOutAt
-    ? extractKstTimeParts(target.existingClockOutAt, target.businessDate)
-    : { hhmm: "01:00", nextDay: true };
+  // 채워 둘 퇴근 시각이 아직 오지 않은 시각이면 서버가 거부하므로 현재 시각으로 바꾼다.
+  // 시계는 시트를 열 때 한 번만 읽는다(렌더마다 값이 바뀌지 않도록 지연 초기화).
+  const [initialOut] = useState(() =>
+    resolveDefaultClockOut({
+      businessDate: target.businessDate,
+      existingClockOutAt: target.existingClockOutAt,
+      now: new Date(),
+    }),
+  );
 
   const [resolution, setResolution] = useState<"WORKED" | "VOID">("WORKED");
   const [clockInHhmm, setClockInHhmm] = useState(initialIn.hhmm);
@@ -149,7 +156,6 @@ function AdjustAttendanceSheetInner({
     startTransition(async () => {
       const res = await runAction(() => adjustAttendanceAction({
         targetProfileId: target.targetProfileId,
-        targetName: target.targetName,
         businessDate: target.businessDate,
         clockInAt: clockInIso,
         clockOutAt: clockOutIso,
@@ -179,7 +185,7 @@ function AdjustAttendanceSheetInner({
       aria-modal="true"
       aria-labelledby="adjust-attendance-title"
     >
-      <div className="max-h-[92vh] w-full max-w-[480px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+      <div className="max-h-[88dvh] w-full max-w-[480px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-md bg-[#33362f] px-2 py-0.5 text-[11px] font-semibold text-ink-muted">

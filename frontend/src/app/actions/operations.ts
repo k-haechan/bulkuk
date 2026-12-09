@@ -2,6 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import {
+  lookupStoreProfileName,
+  pickRpcText,
+  UNKNOWN_PROFILE_NAME,
+} from "@/lib/auth/profile-name";
 import { getAuthSessionState } from "@/lib/auth/session";
 import {
   buildAttendanceAdjustedPayload,
@@ -45,6 +50,16 @@ interface CloseStoreRpcResponse {
   self_clocked_out: boolean;
   pending_supplies_count: number;
   urgent_supplies_count: number;
+}
+
+/** adjust_attendance 반환값. 이름·시각은 20261209000100 부터 내려온다. */
+interface AdjustAttendanceRpcResponse {
+  status?: string | null;
+  break_minutes?: number | null;
+  no_open_resolution?: string | null;
+  target_name?: string | null;
+  clock_in_at?: string | null;
+  clock_out_at?: string | null;
 }
 
 export type OperationActionResult<T = Record<string, unknown>> =
@@ -147,6 +162,37 @@ function mapOperationsRpcError(raw: string): { code: string; message: string } {
     return {
       code: "SHIFT_ALREADY_ATTENDED",
       message: "이미 출근 기록이 있는 직원은 미근무 처리할 수 없습니다.",
+    };
+  }
+  if (upper.includes("ADJUSTMENT_BUSINESS_DATE_IN_FUTURE")) {
+    return {
+      code: "ADJUSTMENT_BUSINESS_DATE_IN_FUTURE",
+      message: "아직 오지 않은 영업일의 출퇴근 기록은 보정할 수 없습니다.",
+    };
+  }
+  if (upper.includes("CLOCK_IN_OUTSIDE_BUSINESS_DATE")) {
+    return {
+      code: "CLOCK_IN_OUTSIDE_BUSINESS_DATE",
+      message:
+        "출근 시각은 해당 영업일(당일 06:00 ~ 다음 날 06:00) 안이어야 합니다.",
+    };
+  }
+  if (upper.includes("CLOCK_TIME_IN_FUTURE")) {
+    return {
+      code: "CLOCK_TIME_IN_FUTURE",
+      message: "현재 시각보다 늦은 출퇴근 시각은 입력할 수 없습니다.",
+    };
+  }
+  if (upper.includes("ATTENDANCE_SPAN_TOO_LONG")) {
+    return {
+      code: "ATTENDANCE_SPAN_TOO_LONG",
+      message: "퇴근 시각은 출근 후 24시간 이내여야 합니다.",
+    };
+  }
+  if (upper.includes("COMPLETED_ATTENDANCE_REQUIRED")) {
+    return {
+      code: "COMPLETED_ATTENDANCE_REQUIRED",
+      message: "퇴근 체크까지 끝난 기록만 휴게시간을 수정할 수 있습니다.",
     };
   }
   if (upper.includes("INVALID_CLOCK_ORDER")) {
@@ -287,7 +333,6 @@ export async function openStoreAction(input: {
 
 export async function adjustAttendanceAction(input: {
   targetProfileId: string;
-  targetName: string;
   businessDate: string;
   clockInAt?: string | null;
   clockOutAt?: string | null;
@@ -305,7 +350,7 @@ export async function adjustAttendanceAction(input: {
   }
 
   const admin = createSupabaseAdminClient();
-  const { error } = await admin.rpc("adjust_attendance", {
+  const { data, error } = await admin.rpc("adjust_attendance", {
     p_actor_auth_user_id: session.authUserId,
     p_target_profile_id: input.targetProfileId,
     p_business_date: input.businessDate,
@@ -323,23 +368,35 @@ export async function adjustAttendanceAction(input: {
     return { ok: false, code: mapped.code, message: mapped.message };
   }
 
-  if (!input.breakOnly) {
-    after(() =>
-      notifyDiscord(
-        "ATTENDANCE_SHIFT",
-        buildAttendanceAdjustedPayload({
-          businessDate: input.businessDate,
-          targetName: input.targetName,
-          actorName: session.profile.name,
-          actorRole: session.profile.role,
-          reason: input.reason?.trim() || "관리자 보정",
-          resolution: input.noOpenResolution ?? null,
-          clockInAt: input.clockInAt ?? null,
-          clockOutAt: input.clockOutAt ?? null,
-        }),
-      ),
+  // 알림에 넣는 대상 이름·시각은 브라우저가 보낸 값이 아니라 RPC 가 확정해 돌려준 값을 쓴다.
+  // (#33 M-12) 휴게만 고친 경우도 보정 기록이 남으므로 같은 알림을 보낸다. (#33 M-2 · ADR-0012)
+  const result = (data ?? {}) as AdjustAttendanceRpcResponse;
+  const { storeId, name: actorName, role: actorRole } = session.profile;
+  const trimmedReason = input.reason?.trim() || "관리자 보정";
+  const reason =
+    input.breakOnly && typeof result.break_minutes === "number"
+      ? `휴게 ${result.break_minutes}분으로 수정 · ${trimmedReason}`
+      : trimmedReason;
+
+  after(async () => {
+    const targetName =
+      pickRpcText(result.target_name) ??
+      (await lookupStoreProfileName(admin, storeId, input.targetProfileId)) ??
+      UNKNOWN_PROFILE_NAME;
+    await notifyDiscord(
+      "ATTENDANCE_SHIFT",
+      buildAttendanceAdjustedPayload({
+        businessDate: input.businessDate,
+        targetName,
+        actorName,
+        actorRole,
+        reason,
+        resolution: input.noOpenResolution ?? null,
+        clockInAt: result.clock_in_at ?? input.clockInAt ?? null,
+        clockOutAt: result.clock_out_at ?? input.clockOutAt ?? null,
+      }),
     );
-  }
+  });
 
   revalidatePath("/");
   revalidatePath("/operations");

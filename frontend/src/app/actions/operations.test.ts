@@ -139,7 +139,6 @@ describe("Phase 4 operations Server Actions", () => {
 
     const res = await adjustAttendanceAction({
       targetProfileId: "prof-crew",
-      targetName: "김크루",
       businessDate: "2026-12-07",
       clockInAt: "2026-12-07T08:00:00Z",
       clockOutAt: "2026-12-07T14:00:00Z",
@@ -226,5 +225,174 @@ describe("Phase 4 operations Server Actions", () => {
       "ATTENDANCE_SHIFT",
       expect.any(Object),
     );
+  });
+});
+
+// GitHub Issue #33 · M-2 / M-12
+describe("adjustAttendanceAction: server-confirmed names and input validation codes", () => {
+  const managerSession = {
+    status: "active",
+    authUserId: "auth-mgr",
+    storeName: "송리단길 벌컥",
+    profile: {
+      id: "prof-mgr",
+      storeId: "store-1",
+      authUserId: "auth-mgr",
+      name: "이매니저",
+      role: "MANAGER",
+      isActive: true,
+    },
+  };
+
+  function lastEmbedFields(): Record<string, string> {
+    const call = mockNotifyDiscord.mock.calls.at(-1);
+    const payload = call?.[1] as {
+      embeds: { fields: { name: string; value: string }[] }[];
+    };
+    return Object.fromEntries(
+      (payload.embeds[0]?.fields ?? []).map((f) => [f.name, f.value]),
+    );
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockNotifyDiscord.mockResolvedValue(undefined);
+  });
+
+  it("puts the RPC-returned target name in the alert and ignores a client-supplied name", async () => {
+    mockGetSession.mockResolvedValueOnce(managerSession);
+    mockAdminRpc.mockResolvedValueOnce({
+      data: {
+        status: "ADJUSTED",
+        target_name: "김크루",
+        clock_in_at: "2026-12-07T08:00:00Z",
+        clock_out_at: "2026-12-07T16:00:00Z",
+      },
+      error: null,
+    });
+
+    // 브라우저가 옛 인자(targetName)를 끼워 보내도 알림 문구에 쓰이지 않아야 한다.
+    const forged = {
+      targetProfileId: "prof-crew",
+      targetName: "위조된 이름",
+      businessDate: "2026-12-07",
+      clockInAt: "2026-12-07T08:00:00Z",
+      clockOutAt: "2026-12-07T16:00:00Z",
+      reason: "퇴근 체크 누락",
+    } as Parameters<typeof adjustAttendanceAction>[0];
+
+    const res = await adjustAttendanceAction(forged);
+
+    expect(res).toEqual({ ok: true });
+    await vi.waitFor(() => expect(mockNotifyDiscord).toHaveBeenCalledTimes(1));
+    const fields = lastEmbedFields();
+    expect(fields["대상 직원"]).toBe("김크루");
+    expect(JSON.stringify(mockNotifyDiscord.mock.calls)).not.toContain(
+      "위조된 이름",
+    );
+    expect(mockAdminFrom).not.toHaveBeenCalled();
+  });
+
+  it("reads the name from the same store when the database does not return it yet", async () => {
+    mockGetSession.mockResolvedValueOnce(managerSession);
+    mockAdminRpc.mockResolvedValueOnce({
+      data: { status: "ADJUSTED" },
+      error: null,
+    });
+    const eqCalls: [string, string][] = [];
+    mockAdminFrom.mockImplementation((table: string) => {
+      expect(table).toBe("profiles");
+      const chain = {
+        select: () => chain,
+        eq: (column: string, value: string) => {
+          eqCalls.push([column, value]);
+          return chain;
+        },
+        maybeSingle: async () => ({ data: { name: "박크루" }, error: null }),
+      };
+      return chain;
+    });
+
+    const res = await adjustAttendanceAction({
+      targetProfileId: "prof-crew-2",
+      businessDate: "2026-12-07",
+      clockInAt: "2026-12-07T08:00:00Z",
+      clockOutAt: "2026-12-07T16:00:00Z",
+      reason: "퇴근 체크 누락",
+    });
+
+    expect(res).toEqual({ ok: true });
+    await vi.waitFor(() => expect(mockNotifyDiscord).toHaveBeenCalledTimes(1));
+    expect(lastEmbedFields()["대상 직원"]).toBe("박크루");
+    expect(eqCalls).toEqual([
+      ["store_id", "store-1"],
+      ["id", "prof-crew-2"],
+    ]);
+  });
+
+  it("sends the adjustment alert for a break-only edit with the confirmed break minutes", async () => {
+    mockGetSession.mockResolvedValueOnce(managerSession);
+    mockAdminRpc.mockResolvedValueOnce({
+      data: {
+        status: "NORMAL",
+        break_minutes: 0,
+        target_name: "김크루",
+        clock_in_at: "2026-12-07T08:00:00Z",
+        clock_out_at: "2026-12-07T16:00:00Z",
+      },
+      error: null,
+    });
+
+    const res = await adjustAttendanceAction({
+      targetProfileId: "prof-crew",
+      businessDate: "2026-12-07",
+      breakMinutes: 0,
+      reason: "휴게 없이 근무 확인",
+      breakOnly: true,
+    });
+
+    expect(res).toEqual({ ok: true });
+    expect(mockAdminRpc).toHaveBeenCalledWith(
+      "adjust_attendance",
+      expect.objectContaining({
+        p_break_only: true,
+        p_break_minutes: 0,
+        p_reason: "휴게 없이 근무 확인",
+      }),
+    );
+    await vi.waitFor(() => expect(mockNotifyDiscord).toHaveBeenCalledTimes(1));
+    const fields = lastEmbedFields();
+    expect(fields["대상 직원"]).toBe("김크루");
+    expect(fields["보정 사유"]).toBe("휴게 0분으로 수정 · 휴게 없이 근무 확인");
+  });
+
+  it.each([
+    ["ADJUSTMENT_BUSINESS_DATE_IN_FUTURE", "아직 오지 않은 영업일"],
+    ["CLOCK_IN_OUTSIDE_BUSINESS_DATE", "06:00"],
+    ["CLOCK_TIME_IN_FUTURE", "현재 시각보다 늦은"],
+    ["ATTENDANCE_SPAN_TOO_LONG", "24시간 이내"],
+    ["ADJUSTMENT_REASON_REQUIRED", "보정 사유"],
+  ])("maps %s to its own Korean message and sends no alert", async (rpcCode, phrase) => {
+    mockGetSession.mockResolvedValueOnce(managerSession);
+    mockAdminRpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: rpcCode },
+    });
+
+    const res = await adjustAttendanceAction({
+      targetProfileId: "prof-crew",
+      businessDate: "2026-12-07",
+      clockInAt: "2026-12-07T08:00:00Z",
+      clockOutAt: "2026-12-07T16:00:00Z",
+      reason: "보정",
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.code).toBe(rpcCode);
+      expect(res.message).toContain(phrase);
+    }
+    expect(mockAfter).not.toHaveBeenCalled();
+    expect(mockNotifyDiscord).not.toHaveBeenCalled();
   });
 });
