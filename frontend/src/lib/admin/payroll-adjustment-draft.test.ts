@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   adjustmentDraftKey,
+  clearAllAdjustmentDrafts,
   formatAdjustmentSummary,
   parseAdjustmentDraft,
   pruneAdjustmentDraft,
@@ -28,6 +29,10 @@ function stubSessionStorage(initial: Record<string, string> = {}) {
     removeItem: vi.fn((key: string) => {
       data.delete(key);
     }),
+    get length() {
+      return data.size;
+    },
+    key: vi.fn((index: number) => [...data.keys()][index] ?? null),
   };
   vi.stubGlobal("window", { sessionStorage: storage });
   return { storage, data };
@@ -192,5 +197,42 @@ describe("adjustment draft store", () => {
     writeAdjustmentDraftRaw(key, serializeAdjustmentDraft(DRAFT));
 
     expect(parseAdjustmentDraft(readAdjustmentDraftRaw(key))).toEqual(DRAFT);
+  });
+
+  it("clears every owner's drafts on sign-out and leaves other storage alone", () => {
+    const mine = adjustmentDraftKey("owner-1", "2031-05");
+    const other = adjustmentDraftKey("owner-2", "2031-06");
+    const { data } = stubSessionStorage({
+      [mine]: JSON.stringify(DRAFT),
+      [other]: JSON.stringify(DRAFT),
+      "unrelated-key": "keep",
+    });
+    readAdjustmentDraftRaw(mine);
+    const listener = vi.fn();
+    const unsubscribe = subscribeAdjustmentDraft(listener);
+
+    clearAllAdjustmentDrafts();
+
+    expect(data.has(mine)).toBe(false);
+    expect(data.has(other)).toBe(false);
+    expect(data.get("unrelated-key")).toBe("keep");
+    expect(readAdjustmentDraftRaw(mine)).toBeNull();
+    expect(readAdjustmentDraftRaw(other)).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("clears the in-memory draft when sessionStorage is unavailable", () => {
+    const key = adjustmentDraftKey("owner-1", "2031-07");
+    vi.stubGlobal("window", {
+      get sessionStorage(): Storage {
+        throw new Error("SecurityError");
+      },
+    });
+    writeAdjustmentDraftRaw(key, serializeAdjustmentDraft(DRAFT));
+
+    clearAllAdjustmentDrafts();
+
+    expect(readAdjustmentDraftRaw(key)).toBeNull();
   });
 });

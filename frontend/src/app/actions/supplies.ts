@@ -127,6 +127,8 @@ export async function markSupplyPurchasedAction(
     })
     .eq("id", id)
     .eq("store_id", session.profile.storeId)
+    // 이미 구매 완료된 행은 건드리지 않는다. 두 사람이 거의 동시에 눌러도 처음 구매자·시각이 남는다.
+    .eq("status", "NEEDED")
     .select("id");
 
   if (error) {
@@ -140,7 +142,7 @@ export async function markSupplyPurchasedAction(
     return {
       ok: false,
       message:
-        "구매 완료 처리할 물품을 찾지 못했습니다. 이미 삭제된 항목일 수 있어요.",
+        "구매 완료 처리할 물품을 찾지 못했습니다. 이미 다른 사람이 구매 완료했거나 삭제된 항목일 수 있어요.",
     };
   }
 
@@ -172,6 +174,8 @@ export async function reopenSupplyRequestAction(
     })
     .eq("id", id)
     .eq("store_id", session.profile.storeId)
+    // 이미 다시 필요로 돌아간 행은 건드리지 않는다.
+    .eq("status", "PURCHASED")
     .select("id");
 
   if (error) {
@@ -185,7 +189,7 @@ export async function reopenSupplyRequestAction(
     return {
       ok: false,
       message:
-        "되돌릴 물품을 찾지 못했습니다. 이미 삭제된 항목일 수 있어요.",
+        "되돌릴 물품을 찾지 못했습니다. 이미 다시 필요로 돌아갔거나 삭제된 항목일 수 있어요.",
     };
   }
 
