@@ -246,4 +246,89 @@ describe("POST /api/attendance/verify-gps", () => {
       expect.any(Object),
     );
   });
+
+  function arrangeActiveCrew() {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: "auth-crew" } },
+      error: null,
+    });
+    mockResolveProfile.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        profile: {
+          id: "prof-crew",
+          storeId: "store-1",
+          authUserId: "auth-crew",
+          name: "김크루",
+          role: "CREW",
+          isActive: true,
+        },
+        storeName: "송리단길 벌컥",
+      },
+    });
+  }
+
+  // GitHub Issue #33: `request.json()` succeeds for any JSON value, so a body of
+  // `null` used to reach `body.action` and crash into a 500.
+  it.each([
+    ["null", "null"],
+    ["an array", "[]"],
+    ["a string", '"CLOCK_IN"'],
+    ["a number", "42"],
+    ["malformed JSON", "{not-json"],
+    ["an empty body", ""],
+  ])("returns 400 INVALID_PAYLOAD JSON when the body is %s", async (_label, raw) => {
+    arrangeActiveCrew();
+
+    const res = await POST(
+      new NextRequest("https://bulkuk-dev.workers.dev/api/attendance/verify-gps", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: raw,
+      }),
+    );
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json).toMatchObject({ ok: false, code: "INVALID_PAYLOAD" });
+    expect(mockStoreMaybeSingle).not.toHaveBeenCalled();
+    expect(mockAdminRpc).not.toHaveBeenCalled();
+  });
+
+  // PRD M1-F01 / screen-spec M1-B01: a poor `accuracy` only prompts a re-measure
+  // on the client. The server decides on distance alone, so it must not start
+  // rejecting a check that is inside the allowed radius.
+  it.each([
+    ["is poor (120m)", 120],
+    ["is missing", undefined],
+    ["is not a number", "bad"],
+  ])("records attendance inside the radius when accuracy %s", async (_label, accuracy) => {
+    arrangeActiveCrew();
+    mockStoreMaybeSingle.mockResolvedValueOnce({
+      data: { latitude: 37.5085, longitude: 127.1095, allowed_radius_m: 40 },
+      error: null,
+    });
+    mockAdminRpc.mockResolvedValueOnce({
+      data: {
+        attendance_id: "att-2",
+        business_date: "2026-12-07",
+        operation_id: "op-1",
+        action: "CLOCK_IN",
+        recorded_at: "2026-12-07T08:05:00Z",
+      },
+      error: null,
+    });
+
+    const res = await POST(
+      makeRequest({
+        action: "CLOCK_IN",
+        latitude: 37.5086,
+        longitude: 127.1095,
+        accuracy,
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockAdminRpc).toHaveBeenCalledTimes(1);
+  });
 });

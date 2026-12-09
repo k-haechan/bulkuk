@@ -25,7 +25,7 @@ import {
   FORWARDED_SESSION_HEADER,
   FORWARDED_SESSION_SIG_HEADER,
 } from "@/lib/auth/forwarded-session";
-import { proxy } from "./proxy";
+import { config, proxy } from "./proxy";
 
 const CACHE_HEADERS = {
   "Cache-Control":
@@ -267,5 +267,57 @@ describe("proxy session cookie & cache-prevention headers", () => {
     expect(
       res.headers.get(`x-middleware-request-${FORWARDED_SESSION_SIG_HEADER}`),
     ).toBeNull();
+  });
+});
+
+describe("proxy matcher (GitHub Issue #33 · 확장자 제외 범위)", () => {
+  // Next.js anchors each matcher source to the whole pathname. This mirrors that
+  // closely enough to pin which paths run the proxy; `next build` is what proves
+  // the pattern itself still compiles.
+  function runsProxy(pathname: string): boolean {
+    return config.matcher.some((source) =>
+      new RegExp(`^${source}$`).test(pathname),
+    );
+  }
+
+  it("runs the proxy for app routes whose last segment ends in an image extension", () => {
+    // 수정 전에는 `.*\\.(?:png|…)$` 제외 절 때문에 아래 경로가 프록시를 건너뛰었다.
+    for (const path of [
+      "/store/recipes/foo.png",
+      "/store/recipes/00000000-0000-0000-0000-000000000000.jpg",
+      "/support/abc.svg",
+      "/admin/x.webp",
+    ]) {
+      expect(runsProxy(path), path).toBe(true);
+    }
+  });
+
+  it("keeps running the proxy for pages and /api/* route handlers", () => {
+    for (const path of [
+      "/",
+      "/auth",
+      "/store/supplies",
+      "/operations/close",
+      "/api/attendance/verify-gps",
+      "/api/bot-query",
+    ]) {
+      expect(runsProxy(path), path).toBe(true);
+    }
+  });
+
+  it("skips static assets, Next internals, root-level image files and the cron route", () => {
+    for (const path of [
+      "/_next/static/chunks/app.js",
+      "/_next/image",
+      "/brand/bulkuk-favicon.svg",
+      "/icons/icon-192.png",
+      "/images/pour.webp",
+      "/manifest.json",
+      "/favicon.ico",
+      "/apple-touch-icon.png",
+      "/api/cron/daily-sync",
+    ]) {
+      expect(runsProxy(path), path).toBe(false);
+    }
   });
 });

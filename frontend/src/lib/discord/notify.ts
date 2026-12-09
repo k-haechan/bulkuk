@@ -30,6 +30,16 @@ export interface DiscordMessagePayload {
   content?: string;
   embeds: DiscordEmbed[];
   username?: string;
+  /**
+   * Discord user ids this message may ping. Not sent as-is: `notifyDiscord`
+   * turns it into `allowed_mentions.users`. Leave unset for "ping nobody".
+   */
+  mentionUserIds?: string[];
+}
+
+interface DiscordAllowedMentions {
+  parse: [];
+  users?: string[];
 }
 
 const DISCORD_TIMEOUT_MS = 3_000;
@@ -68,6 +78,27 @@ export const DISCORD_COLORS = {
   BLUE: 0xb7d2e0,
 } as const;
 
+// A Discord id (snowflake) is a decimal integer. Anything else in
+// `allowed_mentions.users` makes Discord reject the whole message.
+const DISCORD_SNOWFLAKE_PATTERN = /^\d{1,20}$/;
+
+function isDiscordSnowflake(value: string): boolean {
+  return DISCORD_SNOWFLAKE_PATTERN.test(value);
+}
+
+/**
+ * Staff-typed text (inquiry body, reasons, handover memo, item names) is copied
+ * into the message, so mention parsing is switched off for everything
+ * (`parse: []` blocks `@everyone`, `@here`, role and user mentions) and only
+ * the user ids a builder explicitly asked for are allowed to ping.
+ */
+function buildAllowedMentions(
+  mentionUserIds: readonly string[] | undefined,
+): DiscordAllowedMentions {
+  const users = [...new Set(mentionUserIds ?? [])].filter(isDiscordSnowflake);
+  return users.length > 0 ? { parse: [], users } : { parse: [] };
+}
+
 function truncate(value: string, max: number): string {
   const cleaned = value.trim();
   if (cleaned.length <= max) return cleaned;
@@ -98,6 +129,7 @@ export async function notifyDiscord(
       username: payload.username ?? cfg.defaultUsername,
       content: payload.content,
       embeds: payload.embeds,
+      allowed_mentions: buildAllowedMentions(payload.mentionUserIds),
     };
 
     const response = await fetch(webhookUrl, {
@@ -426,8 +458,13 @@ export function buildInquiryCreatedPayload(params: {
   appBaseUrl?: string | null;
 }): DiscordMessagePayload {
   const devUserId = process.env.DISCORD_DEVELOPER_USER_ID?.trim();
-  const mention =
-    params.category === "URGENT" && devUserId ? `<@${devUserId}>` : undefined;
+  // A malformed id is dropped rather than sent: it could not ping anyone and
+  // would get the whole alert rejected once listed in `allowed_mentions`.
+  const mentionUserId =
+    params.category === "URGENT" && devUserId && isDiscordSnowflake(devUserId)
+      ? devUserId
+      : undefined;
+  const mention = mentionUserId ? `<@${mentionUserId}>` : undefined;
   const cleanBase = params.appBaseUrl?.replace(/\/+$/, "");
   const detailLink = cleanBase
     ? `${cleanBase}/support/${params.inquiryId}`
@@ -442,6 +479,7 @@ export function buildInquiryCreatedPayload(params: {
 
   return {
     content: mention,
+    mentionUserIds: mentionUserId ? [mentionUserId] : undefined,
     embeds: [
       {
         title: `[${params.category}] ${truncate(params.title, 80)}`,
