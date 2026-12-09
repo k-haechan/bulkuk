@@ -520,6 +520,80 @@ describe("updateStaffPayProfileAction", () => {
     });
     expect(mockAdminRpc).not.toHaveBeenCalled();
   });
+
+  // 직원 수정 모달은 지우기 표시를 항상 불리언으로 보낸다(꺼져 있으면 false).
+  it("sends no clear flags when the modal reports them as false", async () => {
+    signInAsOwner();
+
+    const res = await updateStaffPayProfileAction({
+      targetProfileId: TARGET_ID,
+      phone: "010-1234-5678",
+      bankAccount: null,
+      clearPhone: false,
+      clearBankAccount: false,
+    });
+
+    expect(res).toEqual({ ok: true });
+    const args = lastRpcArgs();
+    expect(args.p_phone).toBe("010-1234-5678");
+    expect(args.p_bank_account).toBeNull();
+    expect(Object.keys(args).filter((k) => k.startsWith("p_clear_"))).toEqual([]);
+  });
+
+  it("clears phone and bank account together with no values attached", async () => {
+    signInAsOwner();
+
+    const res = await updateStaffPayProfileAction({
+      targetProfileId: TARGET_ID,
+      phone: null,
+      bankAccount: null,
+      clearPhone: true,
+      clearBankAccount: true,
+    });
+
+    expect(res).toEqual({ ok: true });
+    const args = lastRpcArgs();
+    expect(args.p_phone).toBeNull();
+    expect(args.p_bank_account).toBeNull();
+    expect(args.p_clear_phone).toBe(true);
+    expect(args.p_clear_bank_account).toBe(true);
+    // 퇴사일 지우기는 화면에 조작부가 없다. 요청하지 않으면 보내지 않는다.
+    expect("p_clear_employment_ended_on" in args).toBe(false);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/admin");
+  });
+
+  it("treats whitespace next to a clear flag as no value, not as a conflict", async () => {
+    signInAsOwner();
+
+    const res = await updateStaffPayProfileAction({
+      targetProfileId: TARGET_ID,
+      phone: "   ",
+      clearPhone: true,
+    });
+
+    expect(res).toEqual({ ok: true });
+    const args = lastRpcArgs();
+    expect(args.p_phone).toBeNull();
+    expect(args.p_clear_phone).toBe(true);
+  });
+
+  it.each([
+    ["CONFLICTING_CLEAR_AND_VALUE", "지우면서 동시에"],
+    ["CANNOT_CLEAR_END_DATE_OF_INACTIVE_STAFF", "퇴사 처리된 직원"],
+  ])("returns the mapped message when the RPC raises %s", async (code, phrase) => {
+    signInAsOwner();
+    mockAdminRpc.mockResolvedValue({ data: null, error: { message: code } });
+
+    const res = await updateStaffPayProfileAction({
+      targetProfileId: TARGET_ID,
+      clearPhone: true,
+    });
+
+    expect(res.ok).toBe(false);
+    expect(res.ok ? "" : res.message).toContain(phrase);
+    // 저장이 실패했으면 화면을 다시 그리게 하지 않는다.
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
 });
 
 describe("mapStaffRpcError", () => {
