@@ -309,15 +309,17 @@ export async function requestShiftChangeAction(input: {
 
   // 대타 이름은 브라우저가 보낸 값을 쓰지 않는다. RPC 가 같은 매장·재직 직원으로 검증한
   // 대타 ID 로 서버가 직접 읽는다. (#33 M-12)
+  // 세션 클라이언트는 요청 쿠키에 묶여 있으므로 응답 뒤(after)가 아니라 여기서 읽는다.
+  // 조회는 예외를 던지지 않으므로 이미 끝난 저장을 실패로 만들지 않는다.
   const { storeId, name: requesterName, role: requesterRole } = session.profile;
   const substituteId = input.requestedSubstituteId ?? null;
+  const substituteName = substituteId
+    ? ((await lookupStoreProfileName(supabase, storeId, substituteId)) ??
+      UNKNOWN_PROFILE_NAME)
+    : null;
 
-  after(async () => {
-    const substituteName = substituteId
-      ? ((await lookupStoreProfileName(supabase, storeId, substituteId)) ??
-        UNKNOWN_PROFILE_NAME)
-      : null;
-    await notifyDiscord(
+  after(() =>
+    notifyDiscord(
       "ATTENDANCE_SHIFT",
       buildShiftRequestedPayload({
         businessDate: result.business_date,
@@ -327,8 +329,8 @@ export async function requestShiftChangeAction(input: {
         requestedTimeRange,
         note: input.requestNote?.trim() || null,
       }),
-    );
-  });
+    ),
+  );
 
   revalidatePath("/");
   revalidatePath("/shifts");

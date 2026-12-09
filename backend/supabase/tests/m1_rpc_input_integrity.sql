@@ -773,15 +773,16 @@ BEGIN
 
   -- D5. 대타 직원이 그날 이미 출근 체크했어도(본인 일정 없음) 승인은 된다.
   --     먼저 나와 일하고 승인이 늦게 나는 정상 흐름이다.
+  --     시각은 오늘 영업일 시작(06:00 KST)에 고정한다. 언제 실행해도 현재 시각 이전이다.
+  v_in := (v_today::timestamp + interval '6 hours') AT TIME ZONE 'Asia/Seoul';
   v_res := public.create_shift(
-    v_owner_auth, v_crew1_id, v_today,
-    now() - interval '10 minutes', now() + interval '4 hours', false
+    v_owner_auth, v_crew1_id, v_today, v_in, v_in + interval '20 hours', false
   );
   v_shift_id := (v_res ->> 'shift_id')::uuid;
   PERFORM set_config('request.jwt.claim.sub', v_crew1_auth::text, true);
   PERFORM public.request_shift_change(v_shift_id, v_crew3_id, NULL, NULL, '급한 일정');
   INSERT INTO public.attendance_logs (store_id, business_date, profile_id, clock_in_at, status)
-  VALUES (v_store_id, v_today, v_crew3_id, now() - interval '5 minutes', 'NORMAL');
+  VALUES (v_store_id, v_today, v_crew3_id, v_in, 'NORMAL');
 
   v_res := public.review_shift(v_mgr_auth, v_shift_id, 'APPROVED');
   ASSERT (v_res ->> 'request_status') = 'APPROVED'
