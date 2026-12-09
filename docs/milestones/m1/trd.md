@@ -283,6 +283,7 @@
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
 
 * **인덱스:** `CREATE INDEX idx_supply_requests_store_status ON supply_requests (store_id, status, urgency DESC, created_at DESC);`
+* **구매 완료 건 보호(DB 2차 강제):** `BEFORE UPDATE` 트리거 `trg_supply_requests_guard_purchased`가 `PURCHASED` 행의 물품명·수량 메모·긴급 여부 변경을 사장이 아닌 로그인 세션에서 거부한다(`PURCHASED_SUPPLY_REQUEST_READ_ONLY`). RLS는 행 단위라 "내용 수정"과 "상태 전환"을 가르지 못하기 때문이다. 내용이 그대로인 구매 완료 처리·되돌리기는 통과하며, 되돌린 뒤에는 미완료 건이므로 매니저도 내용을 고칠 수 있다. `auth.uid()`가 없는 경로(`service_role`, 서버 전용 RPC)는 검사하지 않는다.
 
 ### 1.3 Supabase Storage 비공개 버킷 (`inquiry-screenshots`, `recipe-images`, `manual-images`)
 * **공통 정책 ([ADR-0006](../../adr/0006-클라이언트-직통-storage-업로드-및-고유-uuid-경로.md)):** 비공개(Private) 버킷, 허용 MIME(`image/jpeg`, `image/png`, `image/webp`), 최대 파일 크기 **5MB**. 프론트엔드에서 최대 폭 `1280px`로 리사이즈·압축한 뒤 **클라이언트에서 Supabase Storage로 직접 업로드**하고 Server Action에는 경로 문자열만 전달한다.
@@ -343,7 +344,7 @@
 | `support_inquiries` | 소속 매장 SELECT / INSERT / UPDATE(상태·답변 메모) | 본인 행 SELECT / INSERT | 본인 행 SELECT / INSERT |
 | `recipes` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
 | `operation_manuals` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
-| `supply_requests` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(구매 완료·재오픈·미완료 건 내용 수정. 구매 완료 건의 물품명·수량 메모·긴급 여부 변경은 `BEFORE UPDATE` 트리거가 `PURCHASED_SUPPLY_REQUEST_READ_ONLY`로 거부) / 본인 미완료(`NEEDED`) 건 DELETE | 소속 매장 SELECT / INSERT / 본인 미완료(`NEEDED`) 건 UPDATE(`WITH CHECK (status = 'NEEDED' AND purchased_by IS NULL AND purchased_at IS NULL)`) · DELETE |
+| `supply_requests` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(구매 완료·재오픈·본인 미완료 수정) / 본인 미완료(`NEEDED`) 건 DELETE | 소속 매장 SELECT / INSERT / 본인 미완료(`NEEDED`) 건 UPDATE(`WITH CHECK (status = 'NEEDED' AND purchased_by IS NULL AND purchased_at IS NULL)`) · DELETE |
 
 * **개발자(`DEVELOPER`) 문의 상태 갱신:** M1에서는 개발자가 Supabase `Developer` 권한(대시보드/SQL 또는 추후 운영 도구)으로 `support_inquiries`의 `status`·`resolution_note`·`resolved_at`을 갱신하며, `OWNER`도 앱 내에서 상태·메모를 갱신할 수 있다.
 
