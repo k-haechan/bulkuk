@@ -189,7 +189,7 @@ export function mapStaffRpcError(errorMessage: string): string {
     return "같은 달에 이미 다른 급여 조건이 있어 이 날짜로는 저장할 수 없습니다.";
   }
   if (msg.includes("MID_MONTH_TERM_REQUIRES_EXISTING_HOURLY_TERM")) {
-    return "월 중간 날짜의 급여 조건은 이미 시급제인 직원에게만 추가할 수 있습니다.";
+    return "입사일보다 앞선 월 중간 날짜에는 급여 조건을 넣을 수 없습니다. 입사 조건을 고치려면 적용일을 입사일로 골라 주세요.";
   }
   if (msg.includes("MID_MONTH_CHANGE_ONLY_HOURLY_WAGE_ALLOWED")) {
     return "월 중간에는 시급만 바꿀 수 있습니다. 급여 형태·절사 단위는 매월 1일부터 바꿔 주세요.";
