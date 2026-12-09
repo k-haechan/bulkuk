@@ -420,7 +420,7 @@ export function AdminPanelClient({
                             <span
                               className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                                 displayTerm.payType === "MONTHLY"
-                                  ? "bg-[#28363e] text-status-blue"
+                                  ? "bg-[#273742] text-status-blue"
                                   : "bg-[#33362f] text-[#c0c3b7]"
                               }`}
                             >
@@ -584,7 +584,7 @@ export function AdminPanelClient({
           aria-labelledby="create-staff-modal-title"
           className="fixed inset-0 z-50 flex items-end justify-center bg-[#070907bb] backdrop-blur-[2px] sm:items-center sm:p-4"
         >
-          <div className="flex max-h-[89dvh] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
+          <div className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
             <div className="flex items-center justify-between border-b border-border-line px-5 py-4">
               <h2
                 id="create-staff-modal-title"
@@ -904,7 +904,7 @@ export function AdminPanelClient({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-[76px] left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-[10px] bg-[#f1e8d1] px-4 py-2.5 text-sm font-bold text-[#28251e] shadow-xl md:bottom-6"
+          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-[10px] bg-[#f1e8d1] px-4 py-2.5 text-sm font-bold text-[#28251e] shadow-xl md:bottom-6"
         >
           {toastMessage}
         </div>
