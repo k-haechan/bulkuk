@@ -1,6 +1,6 @@
 # ADR-0003: 직원 공용 신원(`profiles`)·PII(`employee_pay_profiles`) 분리 및 퇴사자 RLS 차단
 
-- **상태:** Accepted
+- **상태:** Superseded by [ADR-0010](0010-m1-영업일-급여-쓰기-권한.md) *(쓰기 경로만 대체: 급여 조건·연락처 쓰기는 서버 전용 RPC가 하고, 급여 조건 컬럼은 [M1 TRD 1.2절](../milestones/m1/trd.md#12-m1-코어-테이블-명세)의 `employee_pay_terms`를 따른다. `profiles`·PII 분리, 퇴사자 RLS 차단, 사장·본인 읽기 범위는 유지)*
 - **결정일:** 2026-12-01
 - **관련 문서:** [`docs/context.md` 7절](../context.md#7-공통-보안--rls--시크릿-관리) · [`docs/milestones/m1/trd.md` 1.2절](../milestones/m1/trd.md#12-m1-코어-테이블-명세) · [`docs/milestones/m1/trd.md` 2절](../milestones/m1/trd.md#2-m1-postgresql-rls-정책-및-헬퍼-보안)
 
