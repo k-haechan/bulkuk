@@ -172,7 +172,13 @@ export function RecipesClient({
                 ) : (
                   <RecipeCardIcon category={recipe.category} />
                 )}
-                <span className="absolute left-2 top-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-bold text-[#ffd283]">
+                <span
+                  className={`absolute left-2 top-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-bold ${
+                    recipe.category === "DRINK"
+                      ? "text-[#ffd283]"
+                      : "text-[#c4d3dd]"
+                  }`}
+                >
                   {recipe.category === "DRINK" ? "주류" : "음식"}
                 </span>
               </div>
