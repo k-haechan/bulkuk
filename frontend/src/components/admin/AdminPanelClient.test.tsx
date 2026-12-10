@@ -52,7 +52,10 @@ function openCreateForm() {
         confirmedAt: null,
         rows: [],
       }}
-      storeSettings={{ latitude: 37.5, longitude: 127.1, allowedRadiusM: 40 }}
+      storeSettings={{
+        status: "LOADED",
+        settings: { latitude: 37.5, longitude: 127.1, allowedRadiusM: 40 },
+      }}
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: /직원 등록/ }));

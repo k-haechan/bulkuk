@@ -723,7 +723,7 @@ export function CloseWizardClient({
                                   existingClockInAt: row.clockInAt,
                                   existingClockOutAt: row.clockOutAt,
                                   existingBreakMinutes: row.breakMinutes,
-                                  mode: "FULL_ENTRY",
+                                  mode: "COMPLETED_CORRECTION",
                                 })
                               }
                               className="min-h-[32px] rounded-[7px] border border-[#454a40] bg-[#2a2e27] px-2.5 text-[11px] font-semibold text-ink-muted hover:text-ink-primary"

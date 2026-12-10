@@ -7,7 +7,7 @@ import type {
   AdminPayrollMonthData,
   AdminPayrollTargetRow,
 } from "@/components/admin/AdminPayrollTab";
-import type { AdminStoreSettingsData } from "@/components/admin/AdminStoreSettingsTab";
+import type { AdminStoreSettingsState } from "@/components/admin/AdminStoreSettingsTab";
 import {
   assembleAdminStaffList,
   type AdminInviteCodeRow,
@@ -76,7 +76,7 @@ async function loadAdminData(
 ): Promise<{
   staffResult: AdminStaffLoadResult;
   payrollData: AdminPayrollMonthData;
-  storeSettings: AdminStoreSettingsData;
+  storeSettings: AdminStoreSettingsState;
 }> {
   const supabase = await createSupabaseServerClient();
   const { monthStart, monthEnd } = getMonthBounds(selectedMonth);
@@ -297,11 +297,19 @@ async function loadAdminData(
       confirmedAt: payrollRun?.confirmed_at ?? null,
       rows: payrollRows,
     },
-    storeSettings: {
-      latitude: storeRes.data?.latitude ?? 37.5085,
-      longitude: storeRes.data?.longitude ?? 127.1066,
-      allowedRadiusM: storeRes.data?.allowed_radius_m ?? 40,
-    },
+    // 매장을 읽지 못하면 좌표를 지어 채우지 않는다. 그 값을 저장하면 매장 위치가 바뀌어
+    // 모든 GPS 출퇴근 체크가 실패한다. (#63 결정 14)
+    storeSettings:
+      storeRes.error || !storeRes.data
+        ? { status: "UNAVAILABLE" }
+        : {
+            status: "LOADED",
+            settings: {
+              latitude: storeRes.data.latitude,
+              longitude: storeRes.data.longitude,
+              allowedRadiusM: storeRes.data.allowed_radius_m,
+            },
+          },
   };
 }
 
