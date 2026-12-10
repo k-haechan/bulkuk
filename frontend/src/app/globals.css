@@ -96,6 +96,20 @@ body {
   }
 }
 
+/*
+ * iOS Safari는 기본 모양(appearance: auto)인 날짜·시각 입력칸의 너비를 content-box로 계산한다.
+ * width: 100%에 안쪽 여백과 테두리가 더해져 입력칸이 부모 밖으로 나간다(12px×2 + 1px×2 = 26px).
+ * 기본 모양을 끄면 다른 입력칸처럼 border-box로 계산한다. 눌렀을 때 뜨는 선택기는 그대로다.
+ * iOS WebKit에서만 생기는 계산이라 그 환경에만 적용한다.
+ */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"],
+  input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
