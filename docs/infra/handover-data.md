@@ -151,12 +151,21 @@ RETURNING code, expires_at;
 
 선물 당일 전에 코드가 만료됐거나 코드를 다시 확인해야 할 때 씁니다. 관리자 화면의 재발급은 로그인한 `OWNER`만 할 수 있어, 아직 아무도 연결되지 않은 `OWNER` 프로필에는 SQL이 유일한 방법입니다. 이전 미사용 코드는 즉시 만료됩니다.
 
+앱의 재발급·연결 함수와 같은 순서(매장 → 프로필 → 초대 코드)로 잠급니다. 친구가 같은 순간 선물 코드를 입력해도 교착(`40P01`) 없이 한쪽이 끝난 뒤 다른 쪽이 실행됩니다.
+
 ```sql
 -- [선물 코드 재발급] 카카오 미연결 OWNER 프로필의 선물 코드를 새로 발급
-WITH owner_profile AS (
-  SELECT id, store_id
-  FROM public.profiles
-  WHERE role = 'OWNER' AND is_active = true AND auth_user_id IS NULL
+WITH locked_store AS (
+  SELECT id
+  FROM public.stores
+  FOR UPDATE
+),
+owner_profile AS (
+  SELECT p.id, p.store_id
+  FROM locked_store AS s
+  JOIN public.profiles AS p ON p.store_id = s.id
+  WHERE p.role = 'OWNER' AND p.is_active = true AND p.auth_user_id IS NULL
+  FOR UPDATE OF p
 ),
 expired AS (
   UPDATE public.invite_codes AS ic
@@ -414,7 +423,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 | 블록 | 로컬 검증 | 비고 |
 | :--- | :--- | :--- |
 | `[확인 2]` · `[확인 3]` | 검증함 | `auth.users`·`storage.*`는 CI용 간이 테이블 기준 |
-| `[부트스트랩]` · `[선물 코드 재발급]` · `[이름 정정 1·2]` | 검증함 | 부트스트랩 뒤 `redeem_invite_code` → `open_store`까지 확인 |
+| `[부트스트랩]` · `[선물 코드 재발급]` · `[이름 정정 1·2]` | 검증함 | 부트스트랩 뒤 `redeem_invite_code` → `open_store`까지 확인. `[선물 코드 재발급]`은 연결 요청이 매장을 먼저 잠근 상태에서 실행하면 그 연결이 끝날 때까지 기다렸다가 0행으로 끝나는 것을 2세션으로 확인함(매장을 먼저 잠그지 않던 이전 템플릿은 `40P01`) |
 | `[초기화 A]` · `[초기화 B]` · `[초기화 C]` | 검증함 | 순서를 바꾸면 `23503`으로 실패하는 것도 확인. 급여 불변 트리거(`20261209000100`)까지 적용한 상태에서 세 경우를 확인함: ① 확정 급여 0건이면 A·B·C 모두 통과 ② 확정 급여가 있으면(runs 1·snapshots 3) A·B는 `PAYROLL_RECORD_IMMUTABLE:payroll_snapshots`, C는 `23503`으로 실패하고 롤백 뒤 모든 행 수가 그대로 ③ 직원 0명 매장에서 확정하면(runs 1·snapshots 0) A·B가 `PAYROLL_RECORD_IMMUTABLE:payroll_runs`로 실패하고 행 수가 그대로. 두 테이블이 0건이어도 `TRUNCATE`는 거부됨 |
 | `[확인 1]` | **미검증** | `supabase_migrations.schema_migrations`는 Supabase에만 있는 테이블 |
 | 4.4절 대시보드 삭제(Storage 파일, `auth.users`) | **미검증** | 로컬에는 Supabase Storage·Auth가 없음 |
