@@ -8,6 +8,10 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type {
+  DayAttendanceInput,
+  DayOperation,
+} from "@/lib/shifts/day-records";
 import {
   ShiftsClient,
   type ShiftItemData,
@@ -91,6 +95,10 @@ function openEditorFor(shift: ShiftItemData) {
       initialTab="schedule"
       closedDates={[]}
       lockedMonths={[]}
+      operations={[]}
+      operationsLoaded
+      weekAttendances={[]}
+      attendancesLoaded
       staffOptions={STAFF}
       weekShifts={[shift]}
       requestShifts={[]}
@@ -177,5 +185,238 @@ describe("ShiftsClient 퇴사자 근무 일정 수정 (M1-B05, Issue #56·#64)",
     expect(within(select).queryByText(/퇴사/)).toBeNull();
     expect(within(dialog).queryByText(/퇴사한 직원의 일정이에요/)).toBeNull();
     expect(save.disabled).toBe(false);
+  });
+});
+
+// Issue #74: 지난 영업일은 예정이 아니라 실제 기록으로, 오픈 없이 지난 날은 미마감과 구분해 보여 준다.
+describe("ShiftsClient 주간 캘린더 출근 기록 (M1-S06, Issue #74)", () => {
+  const RECORD_TODAY = "2026-12-10"; // 목
+  const RECORD_WEEK = [
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11",
+    "2026-12-12",
+    "2026-12-13",
+  ];
+
+  function closedOperation(businessDate: string): DayOperation {
+    return {
+      businessDate,
+      status: "CLOSED",
+      openedAt: `${businessDate}T08:30:00.000Z`, // 17:30 KST
+      closedAt: `${businessDate}T14:42:00.000Z`, // 23:42 KST
+    };
+  }
+
+  function shiftOn(
+    profileId: string,
+    staffName: string,
+    businessDate: string,
+  ): ShiftItemData {
+    return {
+      ...shiftOf(profileId, staffName),
+      id: `shift-${profileId}-${businessDate}`,
+      businessDate,
+      scheduledStartAt: `${businessDate}T10:00:00.000Z`, // 19:00 KST
+      scheduledEndAt: `${businessDate}T14:00:00.000Z`, // 23:00 KST
+    };
+  }
+
+  function renderWeek({
+    weekShifts,
+    weekAttendances = [],
+    operations = [
+      closedOperation("2026-12-07"),
+      closedOperation("2026-12-09"),
+    ],
+    operationsLoaded = true,
+    attendancesLoaded = true,
+  }: {
+    weekShifts: ShiftItemData[];
+    weekAttendances?: DayAttendanceInput[];
+    operations?: DayOperation[];
+    operationsLoaded?: boolean;
+    attendancesLoaded?: boolean;
+  }) {
+    render(
+      <ShiftsClient
+        storeName="벌컥"
+        actorProfileId="p-owner"
+        actorRole="OWNER"
+        todayBusinessDate={RECORD_TODAY}
+        weekStartDate={RECORD_WEEK[0]!}
+        weekDates={RECORD_WEEK}
+        initialTab="schedule"
+        closedDates={operations
+          .filter((op) => op.status === "CLOSED")
+          .map((op) => op.businessDate)}
+        lockedMonths={[]}
+        operations={operations}
+        operationsLoaded={operationsLoaded}
+        weekAttendances={weekAttendances}
+        attendancesLoaded={attendancesLoaded}
+        staffOptions={STAFF}
+        weekShifts={weekShifts}
+        requestShifts={[]}
+        myEligibleShifts={[]}
+      />,
+    );
+  }
+
+  function dayButton(weekday: string, day: number): HTMLElement {
+    return screen.getByRole("button", {
+      name: new RegExp(`^\\s*${weekday}\\s*${day}(?!\\d)`),
+    });
+  }
+
+  it("오픈 없이 지난 날은 칸에 '오픈 없음'과 '출근 기록 없음'을 적는다", () => {
+    renderWeek({ weekShifts: [shiftOn("p-kim", "김크루", "2026-12-08")] });
+
+    const tuesday = dayButton("화", 8);
+    expect(within(tuesday).getByText("오픈 없음")).toBeTruthy();
+    expect(within(tuesday).getByText("김크루")).toBeTruthy();
+    expect(within(tuesday).getByText("출근 기록 없음")).toBeTruthy();
+  });
+
+  it("오픈 없이 지난 날을 누르면 제목이 '근무 예정자'가 아니라 '근무 기록'이고 오픈 기록이 없다고 알린다", () => {
+    renderWeek({ weekShifts: [shiftOn("p-kim", "김크루", "2026-12-08")] });
+
+    fireEvent.click(dayButton("화", 8));
+
+    expect(
+      screen.getByRole("heading", { name: "12월 8일 (화) 근무 기록" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /근무 예정자/ })).toBeNull();
+    expect(
+      screen.getByText("이 영업일은 매장 오픈 기록이 없습니다."),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("출근 기록 없음 · 예정 19:00~23:00"),
+    ).toBeTruthy();
+  });
+
+  it("마감한 지난 날 칸에는 예정 시각이 아니라 실제 출퇴근 시각이 나온다", () => {
+    renderWeek({
+      weekShifts: [shiftOn("p-lee", "이매니저", "2026-12-07")],
+      weekAttendances: [
+        {
+          profileId: "p-lee",
+          staffName: "이매니저",
+          businessDate: "2026-12-07",
+          clockInAt: "2026-12-07T07:55:00.000Z", // 16:55 KST
+          clockOutAt: "2026-12-07T14:45:00.000Z", // 23:45 KST
+          isAdjusted: false,
+          breakMinutes: null,
+          isVoid: false,
+        },
+      ],
+    });
+
+    const monday = dayButton("월", 7);
+    expect(within(monday).getByText("마감")).toBeTruthy();
+    expect(within(monday).getByText("16:55~23:45")).toBeTruthy();
+    expect(within(monday).queryByText("19:00~23:00")).toBeNull();
+  });
+
+  it("마감한 날의 상세보기는 매장 오픈·마감 시각과 사람별 실제·예정 시각을 함께 보여 준다", () => {
+    renderWeek({
+      weekShifts: [shiftOn("p-lee", "이매니저", "2026-12-07")],
+      weekAttendances: [
+        {
+          profileId: "p-lee",
+          staffName: "이매니저",
+          businessDate: "2026-12-07",
+          clockInAt: "2026-12-07T07:55:00.000Z",
+          clockOutAt: "2026-12-07T14:45:00.000Z",
+          isAdjusted: true,
+          breakMinutes: 30,
+          isVoid: false,
+        },
+      ],
+    });
+
+    fireEvent.click(dayButton("월", 7));
+
+    expect(
+      screen.getByRole("heading", { name: "12월 7일 (월) 근무 기록" }),
+    ).toBeTruthy();
+    expect(screen.getByText("오픈 17:30 · 마감 23:42")).toBeTruthy();
+    expect(
+      screen.getByText("16:55~23:45 · 예정 19:00~23:00 · 휴게 30분"),
+    ).toBeTruthy();
+    expect(screen.getByText("보정")).toBeTruthy();
+    expect(screen.getByText("마감 완료 · 일정 수정 불가")).toBeTruthy();
+  });
+
+  it("앞날은 제목이 '근무 예정자'이고 칸에 예정 시각이 나온다", () => {
+    renderWeek({ weekShifts: [shiftOn("p-kim", "김크루", "2026-12-11")] });
+
+    const friday = dayButton("금", 11);
+    expect(within(friday).getByText("예정")).toBeTruthy();
+    expect(within(friday).getByText("19:00~23:00")).toBeTruthy();
+
+    fireEvent.click(friday);
+    expect(
+      screen.getByRole("heading", { name: "12월 11일 (금) 근무 예정자" }),
+    ).toBeTruthy();
+  });
+
+  it("근무 일정 없이 출근한 사람도 그날 칸에 나온다", () => {
+    renderWeek({
+      weekShifts: [],
+      weekAttendances: [
+        {
+          profileId: "p-owner",
+          staffName: "김사장",
+          businessDate: "2026-12-09",
+          clockInAt: "2026-12-09T08:01:00.000Z", // 17:01 KST
+          clockOutAt: "2026-12-09T14:30:00.000Z", // 23:30 KST
+          isAdjusted: false,
+          breakMinutes: null,
+          isVoid: false,
+        },
+      ],
+    });
+
+    const wednesday = dayButton("수", 9);
+    expect(within(wednesday).getByText("김사장")).toBeTruthy();
+    expect(within(wednesday).getByText("17:01~23:30")).toBeTruthy();
+  });
+
+  it("영업일 상태를 읽지 못했으면 지난 날을 '오픈 없음'이라고 단정하지 않는다", () => {
+    renderWeek({
+      weekShifts: [shiftOn("p-kim", "김크루", "2026-12-08")],
+      operations: [],
+      operationsLoaded: false,
+    });
+
+    expect(within(dayButton("화", 8)).queryByText("오픈 없음")).toBeNull();
+    fireEvent.click(dayButton("화", 8));
+    expect(
+      screen.queryByText("이 영업일은 매장 오픈 기록이 없습니다."),
+    ).toBeNull();
+    expect(
+      screen.getByText("영업일 상태를 불러오지 못했습니다."),
+    ).toBeTruthy();
+  });
+
+  it("출퇴근 기록을 읽지 못했으면 지난 날을 '출근 기록 없음'·'근무 기록 없음'이라고 단정하지 않는다", () => {
+    renderWeek({
+      weekShifts: [shiftOn("p-kim", "김크루", "2026-12-08")],
+      attendancesLoaded: false,
+    });
+
+    const tuesday = dayButton("화", 8);
+    expect(within(tuesday).queryByText("출근 기록 없음")).toBeNull();
+    expect(within(tuesday).getByText("예정 19:00~23:00")).toBeTruthy();
+    expect(within(dayButton("수", 9)).queryByText("근무 기록 없음")).toBeNull();
+
+    fireEvent.click(tuesday);
+    expect(
+      screen.getByText("출퇴근 기록을 불러오지 못했습니다."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/출근 기록 없음/)).toBeNull();
   });
 });
