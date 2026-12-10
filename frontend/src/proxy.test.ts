@@ -159,6 +159,41 @@ describe("proxy session cookie & cache-prevention headers", () => {
     expect(mockAdminMaybeSingle).not.toHaveBeenCalled();
   });
 
+  it("keeps an active user's /auth?next= redirect on the same origin even when the path normalizes to //host (#55)", async () => {
+    mockCreateServerClient.mockImplementation(() => ({
+      auth: {
+        getUser: async () => ({
+          data: { user: { id: "auth-crew", email: null } },
+          error: null,
+        }),
+      },
+    }));
+    mockAdminMaybeSingle.mockResolvedValue({
+      data: {
+        id: "prof-1",
+        store_id: "store-1",
+        auth_user_id: "auth-crew",
+        name: "크루",
+        role: "CREW",
+        is_active: true,
+        stores: { name: "송리단길 벌컥" },
+      },
+      error: null,
+    });
+
+    for (const next of ["/.//evil.example", "/..//evil.example", "/%2e//evil.example"]) {
+      const req = new NextRequest(
+        `https://bulkuk-prod.example.workers.dev/auth?next=${encodeURIComponent(next)}`,
+      );
+      const res = await proxy(req);
+
+      expect(res.status).toBe(307);
+      expect(res.headers.get("location")).toBe(
+        "https://bulkuk-prod.example.workers.dev/",
+      );
+    }
+  });
+
   it("preserves original path and query string in next param when redirecting unauthenticated users", async () => {
     mockCreateServerClient.mockImplementation(() => ({
       auth: {

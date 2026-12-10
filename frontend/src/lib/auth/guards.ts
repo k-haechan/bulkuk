@@ -51,6 +51,12 @@ export function sanitizeNextPath(
     return "/";
   }
 
+  // 위 검사는 원본에 했지만 돌려주는 값은 URL 이 정규화한 경로다. "/.//host"·"/%2e//host" 는
+  // 정규화 뒤 "//host" 가 되고, 호출부가 다른 출처를 기준으로 풀면 그 host 로 나간다.
+  if (parsed.pathname.startsWith("//")) {
+    return "/";
+  }
+
   if (parsed.pathname === "/auth" || parsed.pathname.startsWith("/auth/")) {
     return "/";
   }
