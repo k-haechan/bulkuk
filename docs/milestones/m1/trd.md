@@ -46,7 +46,7 @@
 | `id` | `uuid` | PK, `gen_random_uuid()` | 프로필 ID (초대 전 사전 생성 가능) |
 | `store_id` | `uuid` | FK → `stores(id)`, NOT NULL | 소속 매장 |
 | `auth_user_id` | `uuid` | UNIQUE, FK → `auth.users(id)`, NULLABLE | 카카오 로그인 연결 후 바인딩 |
-| `name` | `text` | NOT NULL | 직원 실명/호칭 |
+| `name` | `text` | NOT NULL, 앞뒤 공백을 뺀 1~20자 | 직원 실명/호칭. 매니저·크루 이름은 사장이 `update_staff_name`으로 고친다 |
 | `role` | `user_role` | NOT NULL | `OWNER` / `MANAGER` / `CREW` |
 | `is_active` | `boolean` | NOT NULL, DEFAULT `true` | 재직 여부 |
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
@@ -329,7 +329,7 @@
 * `SECURITY DEFINER` 함수는 `SET search_path = public`을 지정하고 참조 객체의 스키마를 명시한다. `PUBLIC`과 `anon`의 기본 실행 권한을 회수한다. 세션 기반 RPC(`redeem_invite_code`, `request_shift_change`)는 `authenticated`에 실행 권한을 부여하고 함수 내부에서 `auth.uid()`를 검증한다. `request_shift_change`는 소속 매장·역할 검증도 수행하며, `redeem_invite_code`는 아직 프로필이 없는 로그인 사용자를 처리한다. 매장 행 잠금을 쓰는 함수는 매장 → 프로필 → 초대 코드 순서로 잠근다. `redeem_invite_code`도 코드 행을 잠그기 전에 매장을 먼저 잠가 재발급·퇴사 처리와 교착(`40P01`)이 나지 않게 한다.
 * **퇴사자(`is_active = false`) 완전 차단:** 헬퍼 함수가 `NULL`을 반환하므로 과거 급여 명세·매장 허브(레시피북·매뉴얼·필요 물품)를 포함한 모든 테이블 RLS가 즉시 차단되며, Next.js 세션 가드에서도 `/auth/inactive`로 리다이렉트한다.
 
-* **서버 전용 쓰기.** 아래 권한 표에서 서버 경유 쓰기로 표시한 테이블(`profiles`, `employee_pay_profiles`, `employee_pay_terms`, `invite_codes`, `shifts`)과 `daily_operations`, `attendance_logs`, `payroll_runs`, `payroll_snapshots`는 로그인 세션의 직접 DML 권한을 회수하고 읽기 정책만 유지한다. 서버 전용 상태 전이·관리자 쓰기 RPC(`create_staff_profile`, `review_shift`, `record_attendance`, `open_store`, `close_store`, `adjust_attendance`, `confirm_payroll` 및 관련 관리자 쓰기)는 `PUBLIC`, `anon`, `authenticated`의 `EXECUTE`를 회수하고 `service_role`에만 부여한다. Next.js는 세션에서 얻은 `auth_user_id`를 서버 전용 클라이언트로 전달한다. RPC는 해당 계정의 활성 프로필·매장·역할과 대상 매장을 잠금 안에서 재확인한다.
+* **서버 전용 쓰기.** 아래 권한 표에서 서버 경유 쓰기로 표시한 테이블(`profiles`, `employee_pay_profiles`, `employee_pay_terms`, `invite_codes`, `shifts`)과 `daily_operations`, `attendance_logs`, `payroll_runs`, `payroll_snapshots`는 로그인 세션의 직접 DML 권한을 회수하고 읽기 정책만 유지한다. 서버 전용 상태 전이·관리자 쓰기 RPC(`create_staff_profile`, `update_staff_name`, `review_shift`, `record_attendance`, `open_store`, `close_store`, `adjust_attendance`, `confirm_payroll` 및 관련 관리자 쓰기)는 `PUBLIC`, `anon`, `authenticated`의 `EXECUTE`를 회수하고 `service_role`에만 부여한다. Next.js는 세션에서 얻은 `auth_user_id`를 서버 전용 클라이언트로 전달한다. RPC는 해당 계정의 활성 프로필·매장·역할과 대상 매장을 잠금 안에서 재확인한다.
 
 * **서버 전용 읽기 조회([ADR-0011](../../adr/0011-m1-서버-전용-읽기-조회.md)).** RLS 세션으로는 해당 역할에 보이지 않지만 화면에 필요한 최소 값은 반환 컬럼을 고정한 `service_role` 전용 함수(`SECURITY DEFINER STABLE SET search_path = public`, `PUBLIC`·`anon`·`authenticated` `EXECUTE` 회수)로 읽는다. 호출 계약은 서버 전용 쓰기 RPC와 같고(`p_actor_auth_user_id` 전달 → 함수 안에서 `is_active = true` 프로필·역할 재확인), 읽기 전용이므로 매장 잠금은 걸지 않는다. 금액·연락처·계좌·마감 전달사항·체크리스트·담당자 식별자는 싣지 않는다.
 
@@ -349,7 +349,7 @@
 | 테이블 | `OWNER` | `MANAGER` | `CREW` |
 | :--- | :--- | :--- | :--- |
 | `stores` | 소속 매장 SELECT / UPDATE | 소속 매장 SELECT | 소속 매장 SELECT |
-| `profiles` | 소속 매장 SELECT (등록·비활성화는 서버 경유) | 소속 매장 SELECT (이름·역할·재직여부만, PII 0%) | 소속 매장 SELECT (이름·역할·재직여부만, PII 0%) |
+| `profiles` | 소속 매장 SELECT (등록·이름 수정·비활성화는 서버 경유) | 소속 매장 SELECT (이름·역할·재직여부만, PII 0%) | 소속 매장 SELECT (이름·역할·재직여부만, PII 0%) |
 | `employee_pay_profiles`, `employee_pay_terms` | 소속 매장 SELECT (등록·급여 변경은 서버 경유) | **본인 행만 SELECT** (다른 직원의 급여 형태·기본 휴게 분은 서버 전용 `get_staff_break_defaults` 경유, 금액 제외) | **본인 행만 SELECT** |
 | `invite_codes` | 소속 매장 SELECT (발급·재발급·만료는 서버 경유) | 접근 불가 | 코드 검증·바인딩은 `redeem_invite_code` RPC 경유 |
 | `invite_code_attempts` | 접근 불가 | 접근 불가 | 접근 불가 (시도 제한 함수 내부에서만 사용) |
@@ -431,6 +431,7 @@
 | `redeemInviteCode` | 로그인 완료(`auth.uid()` 존재) | `redeem_invite_code` RPC(`SECURITY DEFINER`): 계정당 시도 제한 확인(15분에 5회 실패 시 `INVITE_ATTEMPTS_EXCEEDED`) → 매장 잠금 뒤 `used_at IS NULL AND expires_at > clock_timestamp()` 검증(트랜잭션 시작 시각 `now()`가 아니라 잠금을 얻은 뒤의 시각이라, 잠금을 기다리는 동안 커밋한 재발급·퇴사 처리로 만료된 코드도 거부) → `profiles.auth_user_id = auth.uid()` + `invite_codes.used_at = now()` 원자적 갱신 (Day-0 `OWNER` 선물 코드 포함). 성공은 `{ ok: true, ... }`, 틀린·만료·사용된 코드는 `{ ok: false, remaining_attempts }`로 반환 | *(없음)* |
 | `createStaffProfile` | `OWNER` | `service_role` 전용 `create_staff_profile` RPC(`MANAGER`/`CREW` 전용): `profiles`, 입사일이 담긴 `employee_pay_profiles`, 입사일에 시작하는 `employee_pay_terms`(`default_break_minutes` 기본 `0` 포함), `invite_codes`를 함께 생성 | *(없음)* |
 | `updateStaffPayProfile` / `deactivateStaff` / `reissueInviteCode` | `OWNER` | 급여 조건 적용일 기록·확정 월 변경 차단(월중 시급 변경 시 `pay_type = 'HOURLY'`·`rounding_unit` 일치 검증, 바로 뒤에 오는 월중 조건과도 같은 조건을 다시 검증해 어긋나면 `PAY_TERM_CONFLICT_WITH_LATER_TERM`). 연락처·계좌·퇴사일은 값을 보내지 않으면(`NULL`·빈 문자열) 그대로 두고, 지울 때만 `p_clear_phone`·`p_clear_bank_account`·`p_clear_employment_ended_on`을 보낸다(퇴사 처리된 직원의 퇴사일은 지울 수 없다). 화면(`M1-B07` 수정 모달)에서 쓰는 것은 연락처·계좌 지우기뿐이며, 퇴사일을 고치거나 지우는 조작부는 없다(퇴사일은 `deactivateStaff`로만 기록). 시급제 조건을 새로 만들 때 기본 휴게 분·절사 단위를 보내지 않으면 그 시점에 유효한 시급제 조건의 값을 이어받는다 / 마지막 근무 영업일 기록 및 계정 비활성화(본인 차단·미사용 코드 만료) / 기존 미사용 코드 만료 후 재발급 | *(없음)* |
+| `updateStaffName` | `OWNER` | `service_role` 전용 `update_staff_name` RPC: 매장 잠금 뒤 사장의 활성·역할을 다시 확인하고, 같은 매장의 사장이 아닌 프로필(재직·퇴사 모두)의 `profiles.name`만 앞뒤 공백을 뺀 1~20자로 바꾼다(어기면 `INVALID_STAFF_NAME`, 다른 매장·사장 프로필은 `STAFF_NOT_FOUND`). 직급·재직 여부는 바꾸지 않는다. 확정 급여 스냅샷은 이름 대신 `profile_id`를 담으므로 고치지 않으며, 확정한 달도 새 이름으로 보인다. 화면(`M1-B07` 수정 모달)은 급여·재직 정보를 먼저 저장하고 이름이 바뀐 경우에만 이어서 호출한다 | *(없음)* |
 | `updateStoreSettings` | `OWNER` | 소속 `stores` 좌표(`latitude`/`longitude`) 및 `allowed_radius_m`(30~50m 범위 검증) 갱신 | *(없음)* |
 | `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 담당 `CREW` | 미출근 `OWNER` GPS 검증 후 `open_store` 호출. 오전 6시 영업일 기준으로 이전 미마감·동일 영업일 마감 여부, 출근·배정 권한, 전달사항과 필수 매뉴얼 확인을 검증한다. `OPENED` 생성과 동일 매장·영업일 미연결 근태를 한 번에 연결한다 | `STORE_OPENED` (`#오픈-마감`) |
 | `adjustAttendance` | `OWNER`, `MANAGER` | `adjust_attendance`에서 정산월 잠금과 실제 출퇴근 순서를 검증하고 `ADJUSTED`, `adjusted_by`, `adjusted_at`, `adjustment_reason`을 기록한다. 영업일·출퇴근 시각 범위 검증은 1.2절 `attendance_logs` 참고. 마감 후 정상 근태의 휴게 분만 사후 수정할 때는 기존 GPS 기록의 상태를 유지하되 사유·보정자·보정 시각을 기록한다. 알림에 넣는 대상 직원 이름과 시각은 RPC 반환값을 쓴다. 지난 영업일의 미연결 기록은 해당 날짜에 오픈 행이 없을 때만 `WORKED` 또는 `VOID`로 종결한다. `VOID`가 아닌 실제 근무 보정 시 동일 영업일 `shifts.is_absent`는 자동 해제된다 | `ATTENDANCE_ADJUSTED` (`#출퇴근-근무표`, 휴게 분만 고친 경우 포함) |

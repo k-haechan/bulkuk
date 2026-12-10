@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Bulkuk (벌컥) M1 결정 후속 회귀 테스트 (PostgreSQL 17, GitHub Issue #64)
--- 대상 마이그레이션: 20261213000100_m1_session_update_column_guards.sql (A, B)
---                    20261213000200_m1_shift_retired_assignee_edit.sql (C)
+-- 대상 마이그레이션: 20261215000100_m1_session_update_column_guards.sql (A, B)
+--                    20261215000200_m1_shift_retired_assignee_edit.sql (C)
 -- 빈 DB 에 전체 마이그레이션을 적용한 뒤 실행한다. 전체를 ROLLBACK 으로 감싼다.
 --
 --   A. supply_requests    로그인 세션의 직접 UPDATE 는 허용 밖 열을 바꿀 수 없고, 구매자·구매 시각은

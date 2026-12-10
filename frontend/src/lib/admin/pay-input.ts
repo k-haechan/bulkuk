@@ -1,3 +1,5 @@
+import type { PayType } from "@/types/auth";
+
 /**
  * Shared constraints for the pay amount `<input type="number">` fields.
  *
@@ -13,9 +15,6 @@ export interface NumberInputConstraint {
   step: number;
 }
 
-export const DEFAULT_HOURLY_WAGE = 12_000;
-export const DEFAULT_MONTHLY_SALARY = 2_800_000;
-
 export const HOURLY_WAGE_INPUT = {
   min: 1,
   max: 1_000_000,
@@ -27,6 +26,19 @@ export const MONTHLY_SALARY_INPUT = {
   max: 50_000_000,
   step: 1,
 } as const satisfies NumberInputConstraint;
+
+/**
+ * The message shown next to an empty pay amount field, or null when it has a
+ * value. The fields carry no `required` attribute so that this message, not
+ * the browser's own bubble, is what the owner sees.
+ */
+export function missingPayAmountMessage(
+  payType: PayType,
+  value: string,
+): string | null {
+  if (value.trim() !== "") return null;
+  return payType === "HOURLY" ? "시급을 입력해 주세요." : "월급을 입력해 주세요.";
+}
 
 /**
  * Mirrors the browser's range and step-mismatch checks for integer steps

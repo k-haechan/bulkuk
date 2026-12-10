@@ -37,6 +37,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 import {
   createStaffProfileAction,
   reissueInviteCodeAction,
+  updateStaffNameAction,
   updateStaffPayProfileAction,
 } from "./staff";
 
@@ -592,6 +593,129 @@ describe("updateStaffPayProfileAction", () => {
     expect(res.ok).toBe(false);
     expect(res.ok ? "" : res.message).toContain(phrase);
     // 저장이 실패했으면 화면을 다시 그리게 하지 않는다.
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateStaffNameAction (Issue #63 결정 9)", () => {
+  const TARGET_ID = "22222222-2222-2222-2222-222222222203";
+  const NAME_MESSAGE = "직원 이름은 1~20자로 입력해 주세요.";
+
+  function signInAs(role: "OWNER" | "MANAGER" | "CREW", isActive = true) {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: `auth-${role}` } },
+      error: null,
+    });
+    mockResolveProfile.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        profile: {
+          id: `prof-${role}`,
+          storeId: "store-1",
+          authUserId: `auth-${role}`,
+          name: "로그인한 사람",
+          role,
+          isActive,
+        },
+        storeName: "테스트 매장",
+      },
+    });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAdminRpc.mockResolvedValue({
+      data: { profile_id: TARGET_ID, name: "김크루정" },
+      error: null,
+    });
+  });
+
+  it("saves the trimmed name through update_staff_name for an active OWNER", async () => {
+    signInAs("OWNER");
+
+    const res = await updateStaffNameAction({
+      targetProfileId: TARGET_ID,
+      name: "  김크루정 ",
+    });
+
+    expect(res).toEqual({ ok: true });
+    expect(mockAdminRpc).toHaveBeenCalledWith("update_staff_name", {
+      p_actor_auth_user_id: "auth-OWNER",
+      p_target_profile_id: TARGET_ID,
+      p_name: "김크루정",
+    });
+    // 이름은 근무표·오픈·마감·급여 화면 어디에나 나오므로 앱 전체를 다시 그린다.
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it.each([
+    ["MANAGER", true, "사장님(OWNER) 권한으로만 실행할 수 있습니다."],
+    ["CREW", true, "사장님(OWNER) 권한으로만 실행할 수 있습니다."],
+    ["OWNER", false, "비활성화된 계정으로는 요청할 수 없습니다."],
+  ] as const)(
+    "refuses %s (active: %s) before calling the RPC",
+    async (role, isActive, message) => {
+      signInAs(role, isActive);
+
+      const res = await updateStaffNameAction({
+        targetProfileId: TARGET_ID,
+        name: "김크루정",
+      });
+
+      expect(res).toEqual({ ok: false, message });
+      expect(mockAdminRpc).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["empty", ""],
+    ["spaces only", "   "],
+    ["21 characters", "가".repeat(21)],
+  ])("rejects a %s name without calling the RPC", async (_label, name) => {
+    signInAs("OWNER");
+
+    const res = await updateStaffNameAction({ targetProfileId: TARGET_ID, name });
+
+    expect(res).toEqual({ ok: false, message: NAME_MESSAGE });
+    expect(mockAdminRpc).not.toHaveBeenCalled();
+  });
+
+  it("accepts 20 characters, the same limit as registration", async () => {
+    signInAs("OWNER");
+
+    const res = await updateStaffNameAction({
+      targetProfileId: TARGET_ID,
+      name: "가".repeat(20),
+    });
+
+    expect(res).toEqual({ ok: true });
+  });
+
+  it("rejects a malformed staff id", async () => {
+    signInAs("OWNER");
+
+    const res = await updateStaffNameAction({
+      targetProfileId: "not-a-uuid",
+      name: "김크루정",
+    });
+
+    expect(res).toEqual({ ok: false, message: "올바르지 않은 직원 식별자입니다." });
+    expect(mockAdminRpc).not.toHaveBeenCalled();
+  });
+
+  it("maps the RPC's INVALID_STAFF_NAME to the same message and does not revalidate", async () => {
+    signInAs("OWNER");
+    mockAdminRpc.mockResolvedValue({
+      data: null,
+      error: { message: "INVALID_STAFF_NAME" },
+    });
+
+    const res = await updateStaffNameAction({
+      targetProfileId: TARGET_ID,
+      name: "김크루정",
+    });
+
+    expect(res).toEqual({ ok: false, message: NAME_MESSAGE });
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 });

@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_HOURLY_WAGE,
-  DEFAULT_MONTHLY_SALARY,
   HOURLY_WAGE_INPUT,
   MONTHLY_SALARY_INPUT,
   isAcceptedByNumberInput,
+  missingPayAmountMessage,
 } from "./pay-input";
 
 describe("isAcceptedByNumberInput", () => {
@@ -31,16 +30,21 @@ describe("isAcceptedByNumberInput", () => {
   });
 });
 
-describe("pay amount input constraints", () => {
-  it("accepts the default hourly wage and monthly salary prefilled in the forms", () => {
-    expect(isAcceptedByNumberInput(DEFAULT_HOURLY_WAGE, HOURLY_WAGE_INPUT)).toBe(
-      true,
+describe("missingPayAmountMessage", () => {
+  it("names the empty field by pay type", () => {
+    expect(missingPayAmountMessage("HOURLY", "")).toBe("시급을 입력해 주세요.");
+    expect(missingPayAmountMessage("MONTHLY", "  ")).toBe(
+      "월급을 입력해 주세요.",
     );
-    expect(
-      isAcceptedByNumberInput(DEFAULT_MONTHLY_SALARY, MONTHLY_SALARY_INPUT),
-    ).toBe(true);
   });
 
+  it("leaves a filled field to the range checks", () => {
+    expect(missingPayAmountMessage("HOURLY", "10030")).toBeNull();
+    expect(missingPayAmountMessage("MONTHLY", "0")).toBeNull();
+  });
+});
+
+describe("pay amount input constraints", () => {
   it("accepts hourly wages that are not multiples of 100", () => {
     for (const wage of [10030, 10320, 12000, 12345]) {
       expect(isAcceptedByNumberInput(wage, HOURLY_WAGE_INPUT)).toBe(true);
