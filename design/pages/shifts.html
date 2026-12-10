@@ -21,10 +21,150 @@
 "use strict";
 const initParams = BK.params();
 let shiftView = initParams.tab === "requests" ? "requests" : "schedule";
-let focusDay = BK.today();
+// ?state=no-open: 그저께를 매장 오픈 기록이 없는 지난 영업일로 바꿔 보여 준다.
+const noOpenDemo = initParams.state === "no-open";
+let focusDay = noOpenDemo ? BK.offset(BK.today(), -2) : BK.today();
 
 function isDayClosed(ctx, day) {
   return ctx.st.records[day]?.closed != null;
+}
+
+function applyNoOpenDemo(st) {
+  const day = BK.offset(st.day, -2);
+  delete st.records[day];
+  st.shifts.filter(r => r.day === day).forEach(r => { r.cin = null; r.cout = null; });
+}
+
+/* 주간 캘린더: 날짜마다 영업일 상태와 출근 기록을 보여 준다 (구현: frontend/src/lib/shifts/day-records.ts) */
+const DAY_STATUS_LABEL = { CLOSED: "마감", UNCLOSED: "미마감", NO_OPEN: "오픈 없음", OPEN: "영업 중", TODAY: "오늘", UPCOMING: "예정" };
+const DAY_NOTE = { NO_OPEN: "이 영업일은 매장 오픈 기록이 없습니다.", UNCLOSED: "이 영업일은 아직 마감하지 않았습니다." };
+const RECORDED_KINDS = new Set(["WORKED", "WORKING", "MISSING_CLOCK_OUT"]);
+const timeRange = (a, b) => BK.time(a) + "~" + BK.time(b);
+
+function dayStatus(ctx, day) {
+  const rec = ctx.st.records[day];
+  if (rec?.closed != null) return "CLOSED";
+  if (rec) return day < ctx.st.day ? "UNCLOSED" : "OPEN";
+  if (day > ctx.st.day) return "UPCOMING";
+  return day === ctx.st.day ? "TODAY" : "NO_OPEN";
+}
+
+// 끝난 영업일(지난 날짜이거나 이미 마감한 오늘)은 예정 대신 기록을 보여 준다.
+function isDayOver(ctx, day, status) {
+  return day < ctx.st.day || status === "CLOSED";
+}
+
+function dayEntries(ctx, day, status) {
+  const over = isDayOver(ctx, day, status);
+  // 크루는 본인 일정·기록만 본다 (RLS)
+  const ownOnly = ctx.me().role === "CREW";
+  return BK.shifts(ctx.st, day).filter(r => !ownOnly || r.emp === ctx.me().id).map(r => {
+    let kind = "SCHEDULED";
+    let label = (day === ctx.st.day ? "예정 " : "") + timeRange(r.start, r.end);
+    if (r.absent) { kind = "ABSENT"; label = "미근무"; }
+    else if (r.cin != null && r.cout != null) { kind = "WORKED"; label = timeRange(r.cin, r.cout); }
+    else if (r.cin != null && over) { kind = "MISSING_CLOCK_OUT"; label = BK.time(r.cin) + "~퇴근 미체크"; }
+    else if (r.cin != null) { kind = "WORKING"; label = BK.time(r.cin) + "~근무 중"; }
+    else if (over) { kind = "NO_RECORD"; label = "출근 기록 없음"; }
+    return { r, p: BK.member(ctx.st, r.emp), kind, label };
+  });
+}
+
+// 실제 출퇴근 기록이 있으면 채운 프로필, 없으면 점선 프로필
+function miniAvatar(p, recorded) {
+  return '<span class="avatar mini ' + (recorded ? "ochre" : "ghost") + '" aria-hidden="true">' + BK.e((p?.name || "직원").slice(-2)) + '</span>';
+}
+
+function requestableShifts(ctx) {
+  return ctx.st.shifts
+    .filter(r => r.emp === ctx.me().id && r.day >= ctx.st.day && r.cin == null && !r.absent && !isDayClosed(ctx, r.day) && !ctx.waiting().some(q => q.shift === r.id))
+    .sort((a, b) => a.day.localeCompare(b.day));
+}
+
+function dayDetail(ctx, day, status, entries) {
+  const { ic, pill } = BKShell;
+  const { e } = BK;
+  const over = isDayOver(ctx, day, status);
+  const rec = ctx.st.records[day] || null;
+  const payrollLocked = Boolean(ctx.st.snapshots?.[day.slice(0, 7)]);
+  const badge = status === "CLOSED"
+    ? '<span class="pill violet">' + ic("lock", 12) + '마감 완료 · 일정 수정 불가</span>'
+    : payrollLocked ? '<span class="pill rose">' + ic("lock", 12) + '급여 확정 월 · 수정 불가</span>' : '';
+  const head = '<div class="wk-detail-head"><h3>' + ic("shifts", 16) + ctx.dateLabel(day) + (over ? " 근무 기록" : " 근무 예정자") + '</h3>' + badge + '</div>' +
+    (DAY_NOTE[status] ? '<p class="wk-note">' + DAY_NOTE[status] + '</p>' : '');
+  if (!entries.length && !rec) {
+    return '<section class="wk-detail">' + head + '<p class="wk-empty">' +
+      (over ? "이 영업일에 근무 일정과 출근 기록이 없어요." : "이 영업일에 배정된 근무 일정이 없어요.") + '</p></section>';
+  }
+
+  // 타임라인 범위: 영업·예정·실제 시각을 모두 감싸는 정시 단위. 눈금은 최대 12개.
+  const points = [rec?.opened, rec?.closed, ...entries.flatMap(x => [x.r.start, x.r.end, x.r.cin, x.r.cout])].filter(v => v != null);
+  const from = Math.floor(Math.min(...points) / 60) * 60;
+  const to = Math.max(Math.ceil(Math.max(...points) / 60) * 60, from + 60);
+  const bar = (cls, a, b) => {
+    const s = Math.min(Math.max(a, from), to);
+    const en = b == null ? to : Math.min(Math.max(b, from), to);
+    return '<i class="' + cls + '" style="left:' + ((s - from) / (to - from) * 100) + '%;width:' + Math.max((en - s) / (to - from) * 100, 0) + '%"></i>';
+  };
+  const step = Math.ceil((to - from) / 60 / 12) * 60;
+  let ticks = "";
+  for (let m = from; m < to; m += step) {
+    ticks += '<span style="left:' + ((m - from) / (to - from) * 100) + '%">' + String(Math.floor(m / 60) % 24).padStart(2, "0") + '</span>';
+  }
+
+  const storeRow = rec
+    ? '<div><div class="tl-line"><span class="tl-who store">매장 영업</span><div class="tl-track">' +
+      bar("tl-store" + (rec.closed == null ? " live" : ""), rec.opened, rec.closed) + '</div></div>' +
+      '<div class="tl-meta"><p>오픈 ' + BK.time(rec.opened) + ' · ' +
+      (rec.closed != null ? "마감 " + BK.time(rec.closed) : status === "UNCLOSED" ? "미마감" : "영업 중") + '</p></div></div>'
+    : '';
+
+  const requestable = new Set(requestableShifts(ctx).map(r => r.id));
+  const rows = entries.map(({ r, p, kind, label }) => {
+    const recorded = RECORDED_KINDS.has(kind);
+    const desc = (kind !== "SCHEDULED" ? label + " · " : "") + "예정 " + timeRange(r.start, r.end);
+    const waiting = ctx.waiting().some(q => q.shift === r.id);
+    const actions =
+      (requestable.has(r.id) ? '<button type="button" class="tl-btn" data-act="new-request:' + e(r.id) + '">대타·변경</button>' : '') +
+      (ctx.isLead() && status !== "CLOSED" && !payrollLocked
+        ? '<button type="button" class="tl-ico" data-act="edit-shift:' + e(r.id) + '" aria-label="일정 수정">' + ic("edit", 14) + '</button>' +
+          '<button type="button" class="tl-ico danger" data-act="del-shift:' + e(r.id) + '" aria-label="일정 삭제" title="' +
+          (r.cin != null ? "이미 출근 기록이 있는 일정은 삭제할 수 없습니다." : "일정 삭제") + '" ' + (r.cin != null ? "disabled" : "") + '>' + ic("trash", 14) + '</button>'
+        : '');
+    return '<div><div class="tl-line"><span class="tl-who">' + miniAvatar(p, recorded) + '<span>' + e(p?.name || "직원") + '</span></span>' +
+      '<div class="tl-track">' + bar("tl-plan", r.start, r.end) +
+      (recorded ? bar("tl-real" + (r.cout == null ? " live" : ""), r.cin, r.cout) : '') + '</div></div>' +
+      '<div class="tl-meta"><div><p' + (recorded ? '' : ' class="k-' + kind.toLowerCase() + '"') + '>' + desc + '</p>' +
+      (r.open ? pill("오픈 담당", "gold") : pill("일반 근무")) +
+      (r.fixes?.length ? pill("보정", "gold") : '') +
+      (waiting ? pill("변경 결재 대기", "gold") : '') + '</div>' +
+      (actions ? '<div>' + actions + '</div>' : '') + '</div></div>';
+  }).join("");
+
+  return '<section class="wk-detail">' + head +
+    '<div class="tl"><div class="tl-axis" aria-hidden="true">' + ticks + '</div>' +
+    '<div class="tl-rows">' + storeRow + rows + '</div>' +
+    '<p class="tl-legend"><span><i class="tl-store"></i>매장 영업</span><span><i class="tl-real"></i>실제 출퇴근</span><span><i class="tl-plan"></i>예정</span></p>' +
+    '</div></section>';
+}
+
+function weekCalendar(ctx, days) {
+  const { ic } = BKShell;
+  return '<div class="wk">' + days.map(d => {
+    const status = dayStatus(ctx, d);
+    const entries = dayEntries(ctx, d, status);
+    // 일정이 없는 앞날에는 `예정`을 붙이지 않는다.
+    const label = status === "UPCOMING" && !entries.length ? "" : DAY_STATUS_LABEL[status];
+    const chosen = d === focusDay;
+    return '<button type="button" data-act="date:' + d + '" aria-pressed="' + chosen + '" class="wk-day' + (chosen ? " chosen" : "") + (d === ctx.st.day ? " today" : "") + '">' +
+      '<span class="wk-date"><small>' + BK.fmt(d, { weekday: "short" }) + '</small><b>' + Number(d.slice(-2)) + '</b>' +
+      (label ? '<span class="wk-status s-' + status.toLowerCase() + '">' + (status === "CLOSED" ? ic("lock", 10) : "") + label + '</span>' : '') + '</span>' +
+      '<span class="wk-entries">' + (entries.length
+        ? entries.map(x => '<span class="wk-entry">' + miniAvatar(x.p, RECORDED_KINDS.has(x.kind)) +
+          '<span><strong>' + BK.e(x.p?.name || "직원") + '</strong><em class="k-' + x.kind.toLowerCase() + '">' + x.label + '</em></span></span>').join("")
+        : '<span class="wk-none">' + (isDayOver(ctx, d, status) ? "근무 기록 없음" : "근무 일정 없음") + '</span>') +
+      '</span></button>' + (chosen ? dayDetail(ctx, d, status, entries) : "");
+  }).join("") + '</div>';
 }
 
 function reqInputs(ctx, r, kind) {
@@ -40,17 +180,15 @@ function reqInputs(ctx, r, kind) {
     '</div><label class="checkline"><input type="checkbox" name="overnight" ' + (r.end >= 1440 ? "checked" : "") + '> 자정 경과 (익일 퇴근)</label>';
 }
 
-function reqSheet(ctx) {
-  const rows = ctx.st.shifts
-    .filter(r => r.emp === ctx.me().id && r.day >= ctx.st.day && r.cin == null && !r.absent && !isDayClosed(ctx, r.day) && !ctx.waiting().some(q => q.shift === r.id))
-    .sort((a, b) => a.day.localeCompare(b.day));
+function reqSheet(ctx, shiftId = "") {
+  const rows = requestableShifts(ctx);
   if (!rows.length) return ctx.show("대타·근무 변경 요청", BKShell.empty("변경할 본인 예정 근무 일정이 없습니다. (과거·마감 완료·이미 출근한 일정은 제외됩니다)"));
-  const r = rows[0];
+  const r = rows.find(x => x.id === shiftId) || rows[0];
   ctx.show("대타·근무 변경 요청",
     '<p class="hint">마감 완료되었거나 이미 출근 체크된 일정은 변경할 수 없으며, 대타 대상에서 본인·퇴사자는 자동 제외됩니다.</p>' +
     '<form data-form="request">' +
     '<label class="field">대상 근무 일정<select name="shift" data-change="req-shift">' +
-    rows.map(x => '<option value="' + BK.e(x.id) + '">' + ctx.dateLabel(x.day) + ' · ' + BK.time(x.start) + ' – ' + BK.time(x.end) + '</option>').join("") +
+    rows.map(x => '<option value="' + BK.e(x.id) + '"' + (x.id === r.id ? " selected" : "") + '>' + ctx.dateLabel(x.day) + ' · ' + BK.time(x.start) + ' – ' + BK.time(x.end) + '</option>').join("") +
     '</select></label>' +
     '<label class="field">요청 유형<select name="kind" data-change="req-kind"><option value="time">근무 시간 변경</option><option value="swap">대타 요청</option></select></label>' +
     '<div id="request-inputs">' + reqInputs(ctx, r, "time") + '</div>' +
@@ -111,8 +249,8 @@ BKShell.mount({
   title: "근무표",
   defaultRole: "manager",
   renderMain(ctx) {
-    const { heading, tabsBar, panel, btn, pill, avatar, empty, ic } = BKShell;
-    const { e } = BK;
+    const { heading, tabsBar, panel, btn, ic } = BKShell;
+    if (noOpenDemo) applyNoOpenDemo(ctx.st);
     const monday = BK.week(focusDay);
     const pending = ctx.isLead() ? ctx.waiting() : ctx.waiting().filter(r => r.emp === ctx.me().id);
     const days = Array.from({ length: 7 }, (_, i) => BK.offset(monday, i));
@@ -121,28 +259,7 @@ BKShell.mount({
       '<button type="button" class="iconbtn" data-act="prev-week" aria-label="이전 주">' + ic("left") + '</button>' +
       '<strong>' + ctx.dateLabel(monday) + ' – ' + BK.fmt(days[6], { day: "numeric" }) + '</strong>' +
       '<button type="button" class="iconbtn" data-act="next-week" aria-label="다음 주">' + ic("chevron") + '</button>' +
-      '</div><div class="week">' + days.map(d =>
-        '<button type="button" data-act="date:' + d + '" class="' + (d === focusDay ? "chosen" : "") + '"><small>' + BK.fmt(d, { weekday: "short" }) + '</small><b>' + Number(d.slice(-2)) + '</b></button>'
-      ).join("") + '</div>';
-
-    const rows = BK.shifts(ctx.st, focusDay);
-    const closedHint = dayClosed
-      ? '<p class="hint" style="margin-bottom:10px;color:#e3b19c">' + ic("lock", 14) + ' 이 영업일은 마감이 완료(CLOSED)되어 근무 일정 등록·수정·삭제가 잠겨 있습니다.</p>'
-      : '';
-    const schedule = rows.length ? rows.map(r => {
-      const p = BK.member(ctx.st, r.emp);
-      const leadBtns = ctx.isLead()
-        ? '<div class="close-actions" style="margin-top:8px">' +
-          btn("수정", "edit-shift:" + r.id, "btn secondary small", "edit", dayClosed) +
-          btn("삭제", "del-shift:" + r.id, "btn danger small", "trash", dayClosed || r.cin != null) +
-          (r.cin != null && !dayClosed ? '<span class="muted" style="font-size:11.5px;align-self:center">출근 기록 존재 (삭제 불가)</span>' : '') +
-          '</div>'
-        : '';
-      return '<div class="close-row"><div class="close-row-top">' + avatar(p) +
-        '<div><strong>' + e(p?.name || "직원") + ' <small class="muted" style="font-weight:400">' + BK.roles[p?.role] + '</small></strong><small>' + BK.longTime(r.start) + ' – ' + BK.longTime(r.end) + '</small></div>' +
-        (r.open ? pill("오픈 담당", "gold") : pill("일반 근무")) +
-        '</div>' + leadBtns + '</div>';
-    }).join("") : empty("배정된 근무 일정이 없습니다.");
+      '</div>' + weekCalendar(ctx, days);
 
     const headBtns = '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
       (ctx.isLead() ? btn("일정 등록", "new-shift", ctx.isOwner() ? "btn amber" : "btn secondary", "plus", dayClosed) : "") +
@@ -152,7 +269,7 @@ BKShell.mount({
     return heading("근무표", "매장 근무 일정과 대타·근무 변경 결재를 관리하세요.", headBtns) +
       tabsBar([["schedule", "주간 근무표"], ["requests", (ctx.isLead() ? "변경 결재 · " : "내 요청 · ") + pending.length]], shiftView, "shift-view") +
       (shiftView === "schedule"
-        ? '<div class="formwrap">' + panel("주간 일정", calendar, btn("오늘", "week-today", "textbtn")) + panel(ctx.dateLabel(focusDay) + " 근무 예정자", closedHint + schedule, pill(dayClosed ? "마감 완료 · " + rows.length + "명" : rows.length + "명", dayClosed ? "violet" : "neutral")) + '</div>'
+        ? panel("주간 일정", calendar, btn("오늘", "week-today", "textbtn"))
         : panel(ctx.isLead() ? "대타·근무 변경 결재" : "내 대타·변경 요청", requestCards(ctx)));
   },
   onReady(ctx) {
@@ -178,7 +295,7 @@ BKShell.mount({
       ctx.persist(ctx.empName(r.emp) + " 근무 일정을 삭제했어요.");
       ctx.render();
     }
-    if (act === "new-request") return reqSheet(ctx);
+    if (act === "new-request") return reqSheet(ctx, id);
     if (act === "approve" || act === "reject") {
       const q = ctx.st.requests.find(x => x.id === id);
       if (!q) return;
