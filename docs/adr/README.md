@@ -18,7 +18,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | [ADR-0001](0001-nextjs-단일-런타임-및-cloudflare-채택.md) | Next.js App Router 단일 백엔드 및 Cloudflare Workers/Pages 채택 | Accepted | 2026-12-01 | [`context.md`](../context.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
 | [ADR-0002](0002-2단계-클라우드-환경-및-소유권-이관-경계.md) | 2단계 클라우드 환경(`dev`/`prod`) 분리 및 무중단 소유권 이관 경계 | Accepted | 2026-12-01 | [`intent.md`](../intent.md) · [`context.md`](../context.md) |
-| [ADR-0003](0003-profiles-pii-분리-및-퇴사자-rls-차단.md) | 직원 공용 신원(`profiles`)·PII(`employee_pay_profiles`) 분리 및 퇴사자 RLS 차단 | Accepted | 2026-12-01 | [`context.md`](../context.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
+| [ADR-0003](0003-profiles-pii-분리-및-퇴사자-rls-차단.md) | 직원 공용 신원(`profiles`)·PII(`employee_pay_profiles`) 분리 및 퇴사자 RLS 차단 | Superseded by [ADR-0010](0010-m1-영업일-급여-쓰기-권한.md) *(쓰기 경로만. PII 분리·퇴사자 차단·읽기 범위 유지)* | 2026-12-01 | [`context.md`](../context.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
 | [ADR-0004](0004-자정-경과-영업일-통합-및-원자적-오픈마감.md) | 자정 경과 영업일(`business_date`) 통합 및 원자적 오픈·마감 트랜잭션 | Superseded by [ADR-0010](0010-m1-영업일-급여-쓰기-권한.md) | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
 | [ADR-0005](0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md) | 디스코드 2계층(Layer 1 무서버 / Layer 2 M1.5 상주 봇) 및 경량 CQRS 읽기 격리 | Accepted | 2026-12-01 | [`bots/README.md`](../bots/README.md) · [`context.md`](../context.md) |
 | [ADR-0006](0006-클라이언트-직통-storage-업로드-및-고유-uuid-경로.md) | 클라이언트 리사이즈·Storage 직통 업로드 및 고유 파일 UUID 경로 규칙 | Accepted | 2026-12-01 | [`m1/trd.md`](../milestones/m1/trd.md) |
@@ -30,3 +30,5 @@
 | [ADR-0012](0012-근태-보정-입력-검증과-본인-보정-허용.md) | 근태 보정 입력 검증 범위와 매니저 본인 보정 허용 | Accepted | 2026-12-09 | [M1 PRD](../milestones/m1/prd.md) · [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |
 | [ADR-0013](0013-초대-코드-계정당-시도-제한.md) | 초대 코드 계정당 시도 제한 (DB 카운터) | Accepted | 2026-12-09 | [M1 PRD](../milestones/m1/prd.md) · [M1 TRD](../milestones/m1/trd.md) · [`infra/supabase.md`](../infra/supabase.md) |
 | [ADR-0014](0014-같은-직원-같은-영업일-근무-일정-1건.md) | 같은 직원·같은 영업일 근무 일정은 1건 | Accepted | 2026-12-09 | [M1 PRD](../milestones/m1/prd.md) · [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |
+| [ADR-0015](0015-리뷰-후속-근무-담당-변경-사장-미퇴근-첫-급여-조건.md) | 근무 담당 변경 보호, 사장 미퇴근 확정 보류, 중도 입사자 첫 급여 조건 정정 | Accepted | 2026-12-10 | [M1 PRD](../milestones/m1/prd.md) · [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |
+| [ADR-0016](0016-로그인-세션-직접-수정-열-제한-트리거.md) | 로그인 세션 직접 수정의 열·값 제한 (BEFORE UPDATE 트리거) | Accepted | 2026-12-10 | [M1 TRD](../milestones/m1/trd.md) · [`infra/supabase.md`](../infra/supabase.md) |

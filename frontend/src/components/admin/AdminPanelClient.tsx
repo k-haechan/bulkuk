@@ -27,13 +27,12 @@ import {
 import { AdminStaffEditModal } from "@/components/admin/AdminStaffEditModal";
 import {
   AdminStoreSettingsTab,
-  type AdminStoreSettingsData,
+  type AdminStoreSettingsState,
 } from "@/components/admin/AdminStoreSettingsTab";
 import {
-  DEFAULT_HOURLY_WAGE,
-  DEFAULT_MONTHLY_SALARY,
   HOURLY_WAGE_INPUT,
   MONTHLY_SALARY_INPUT,
+  missingPayAmountMessage,
 } from "@/lib/admin/pay-input";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import { buildKakaoInviteShareText } from "@/lib/auth/invite";
@@ -43,6 +42,8 @@ import type { PayType, UserRole } from "@/types/auth";
 
 export type AdminTabKey = "staff" | "pay" | "settings";
 
+const PAY_AMOUNT_ERROR_ID = "create-staff-pay-amount-error";
+
 interface AdminPanelClientProps {
   actorProfileId: string;
   storeName: string;
@@ -51,7 +52,7 @@ interface AdminPanelClientProps {
   defaultStartedOn: string;
   initialTab: AdminTabKey;
   payrollData: AdminPayrollMonthData;
-  storeSettings: AdminStoreSettingsData;
+  storeSettings: AdminStoreSettingsState;
 }
 
 function formatWon(amount: number | null): string {
@@ -120,10 +121,9 @@ export function AdminPanelClient({
   const [name, setName] = useState("");
   const [role, setRole] = useState<"CREW" | "MANAGER">("CREW");
   const [payType, setPayType] = useState<PayType>("HOURLY");
-  const [hourlyWage, setHourlyWage] = useState(String(DEFAULT_HOURLY_WAGE));
-  const [monthlySalary, setMonthlySalary] = useState(
-    String(DEFAULT_MONTHLY_SALARY),
-  );
+  const [hourlyWage, setHourlyWage] = useState("");
+  const [monthlySalary, setMonthlySalary] = useState("");
+  const [payAmountError, setPayAmountError] = useState<string | null>(null);
   const [roundingUnit, setRoundingUnit] = useState<"10" | "1">("10");
   const [defaultBreakMinutes, setDefaultBreakMinutes] = useState("0");
   const [employmentStartedOn, setEmploymentStartedOn] =
@@ -161,8 +161,9 @@ export function AdminPanelClient({
     setName("");
     setRole("CREW");
     setPayType("HOURLY");
-    setHourlyWage(String(DEFAULT_HOURLY_WAGE));
-    setMonthlySalary(String(DEFAULT_MONTHLY_SALARY));
+    setHourlyWage("");
+    setMonthlySalary("");
+    setPayAmountError(null);
     setRoundingUnit("10");
     setDefaultBreakMinutes("0");
     setEmploymentStartedOn(defaultStartedOn);
@@ -218,6 +219,13 @@ export function AdminPanelClient({
     e.preventDefault();
     if (isCreating) return;
     setFormError(null);
+
+    const missingAmount = missingPayAmountMessage(
+      payType,
+      payType === "HOURLY" ? hourlyWage : monthlySalary,
+    );
+    setPayAmountError(missingAmount);
+    if (missingAmount) return;
 
     startCreateTransition(async () => {
       const res = await runAction(() => createStaffProfileAction({
@@ -565,7 +573,7 @@ export function AdminPanelClient({
 
       {/* Tab 3: Store GPS Settings */}
       {activeTab === "settings" && (
-        <AdminStoreSettingsTab settings={storeSettings} onToast={showToast} />
+        <AdminStoreSettingsTab state={storeSettings} onToast={showToast} />
       )}
 
       {/* M1-B07: Staff Edit / Deactivate Modal */}
@@ -726,7 +734,10 @@ export function AdminPanelClient({
                         type="button"
                         role="radio"
                         aria-checked={payType === "HOURLY"}
-                        onClick={() => setPayType("HOURLY")}
+                        onClick={() => {
+                          setPayType("HOURLY");
+                          setPayAmountError(null);
+                        }}
                         className={`min-h-[40px] rounded-[7px] text-sm font-semibold transition-colors ${
                           payType === "HOURLY"
                             ? "bg-accent-amber text-accent-amber-ink"
@@ -739,7 +750,10 @@ export function AdminPanelClient({
                         type="button"
                         role="radio"
                         aria-checked={payType === "MONTHLY"}
-                        onClick={() => setPayType("MONTHLY")}
+                        onClick={() => {
+                          setPayType("MONTHLY");
+                          setPayAmountError(null);
+                        }}
                         className={`min-h-[40px] rounded-[7px] text-sm font-semibold transition-colors ${
                           payType === "MONTHLY"
                             ? "bg-accent-amber text-accent-amber-ink"
@@ -762,8 +776,15 @@ export function AdminPanelClient({
                           type="number"
                           name="hourlyWage"
                           value={hourlyWage}
-                          onChange={(e) => setHourlyWage(e.target.value)}
-                          required
+                          onChange={(e) => {
+                            setHourlyWage(e.target.value);
+                            setPayAmountError(null);
+                          }}
+                          aria-required="true"
+                          aria-invalid={payAmountError ? true : undefined}
+                          aria-describedby={
+                            payAmountError ? PAY_AMOUNT_ERROR_ID : undefined
+                          }
                           inputMode="numeric"
                           min={HOURLY_WAGE_INPUT.min}
                           max={HOURLY_WAGE_INPUT.max}
@@ -771,6 +792,15 @@ export function AdminPanelClient({
                           className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-[15px] text-ink-primary tabular-nums focus:border-accent-amber focus:outline-none"
                         />
                       </label>
+                      {payAmountError && (
+                        <p
+                          id={PAY_AMOUNT_ERROR_ID}
+                          role="alert"
+                          className="text-xs font-semibold text-status-rose"
+                        >
+                          {payAmountError}
+                        </p>
+                      )}
 
                       <div className="grid grid-cols-2 gap-3">
                         <label className="block">
@@ -823,8 +853,15 @@ export function AdminPanelClient({
                           type="number"
                           name="monthlySalary"
                           value={monthlySalary}
-                          onChange={(e) => setMonthlySalary(e.target.value)}
-                          required
+                          onChange={(e) => {
+                            setMonthlySalary(e.target.value);
+                            setPayAmountError(null);
+                          }}
+                          aria-required="true"
+                          aria-invalid={payAmountError ? true : undefined}
+                          aria-describedby={
+                            payAmountError ? PAY_AMOUNT_ERROR_ID : undefined
+                          }
                           inputMode="numeric"
                           min={MONTHLY_SALARY_INPUT.min}
                           max={MONTHLY_SALARY_INPUT.max}
@@ -832,6 +869,15 @@ export function AdminPanelClient({
                           className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-[15px] text-ink-primary tabular-nums focus:border-accent-amber focus:outline-none"
                         />
                       </label>
+                      {payAmountError && (
+                        <p
+                          id={PAY_AMOUNT_ERROR_ID}
+                          role="alert"
+                          className="text-xs font-semibold text-status-rose"
+                        >
+                          {payAmountError}
+                        </p>
+                      )}
                       <p className="text-[11px] leading-relaxed text-ink-muted">
                         월급제 직원은 기본 휴게 0분으로 저장되며, 해당 월 출근
                         기록이 0건이어도 정산 대상에 포함됩니다.

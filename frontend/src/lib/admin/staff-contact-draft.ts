@@ -74,6 +74,12 @@ export function buildContactClearConfirmMessage(
   return `${staffName}님의 저장된 ${labels}를 지웁니다. 지운 값은 되돌릴 수 없어요. 계속할까요?`;
 }
 
+export interface StaffUpdateChanges {
+  name: boolean;
+  /** 급여 조건·입사일·연락처·계좌 가운데 하나라도 저장 요청에 실렸는지. */
+  payOrEmployment: boolean;
+}
+
 /**
  * 저장 완료 안내. 저장된 값이 원래 있었는지는 화면이 알지 못하므로
  * "지웠다"가 아니라 지금 상태("비워 두었다")로 말한다.
@@ -81,8 +87,13 @@ export function buildContactClearConfirmMessage(
 export function buildStaffUpdateSuccessMessage(
   staffName: string,
   cleared: ClearedContactFields,
+  changes: StaffUpdateChanges,
 ): string {
-  const base = `${staffName}님의 급여·재직 정보를 업데이트했어요.`;
+  if (changes.name && !changes.payOrEmployment) {
+    return `${staffName}님의 이름을 바꿨어요.`;
+  }
+  const subject = changes.name ? "이름과 급여·재직 정보" : "급여·재직 정보";
+  const base = `${staffName}님의 ${subject}를 업데이트했어요.`;
   const labels = clearedLabels(cleared);
   return labels === "" ? base : `${base} ${labels}는 비워 두었어요.`;
 }

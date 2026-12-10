@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
   PayrollClient,
-  type PayrollEstimateView,
+  type PayrollEstimateState,
   type PayrollSnapshotView,
 } from "@/components/payroll/PayrollClient";
 import { ROLE_LABELS } from "@/lib/auth/guards";
@@ -10,11 +10,15 @@ import { requireActiveSession } from "@/lib/auth/session";
 import {
   calculateEstimatedPayrollForEmployee,
   getMonthBounds,
+  isEligiblePayrollTarget,
   listRecentYearMonths,
   type PayTermInput,
   type QualifyingAttendanceInput,
 } from "@/lib/payroll/calc";
-import { loadStoreOperationStates } from "@/lib/operations/server-lookups";
+import {
+  loadStoreOperationStates,
+  type StoreOperationState,
+} from "@/lib/operations/server-lookups";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import { getKstYearMonth } from "@/lib/time/format";
@@ -70,6 +74,83 @@ interface AttendanceRow {
   no_open_resolution: string | null;
 }
 
+function estimatePayroll({
+  selectedMonth,
+  employmentStartedOn,
+  employmentEndedOn,
+  payTerms,
+  attendances,
+  operationStates,
+}: {
+  selectedMonth: string;
+  employmentStartedOn: string | null;
+  employmentEndedOn: string | null;
+  payTerms: PayTermRow[];
+  attendances: AttendanceRow[];
+  operationStates: StoreOperationState[];
+}): PayrollEstimateState {
+  const closedOpIds = new Set(
+    operationStates.filter((op) => op.status === "CLOSED").map((op) => op.id),
+  );
+  const qualifyingAttendances: QualifyingAttendanceInput[] = attendances
+    .filter(
+      (a) =>
+        Boolean(a.clock_in_at && a.clock_out_at) &&
+        ((a.operation_id !== null && closedOpIds.has(a.operation_id)) ||
+          (a.operation_id === null && a.no_open_resolution === "WORKED")),
+    )
+    .map((a) => ({
+      id: a.id,
+      businessDate: a.business_date,
+      clockInAt: a.clock_in_at!,
+      clockOutAt: a.clock_out_at!,
+      breakMinutes: a.break_minutes,
+      status: a.status,
+    }));
+
+  const { monthStart, monthEnd } = getMonthBounds(selectedMonth);
+  const isPayTarget = isEligiblePayrollTarget({
+    employmentStartedOn,
+    employmentEndedOn,
+    hasQualifyingAttendance: qualifyingAttendances.length > 0,
+    monthStart,
+    monthEnd,
+  });
+  if (!isPayTarget) return { status: "NOT_PAY_TARGET" };
+
+  const terms: PayTermInput[] = payTerms.map((t) => ({
+    effectiveFrom: t.effective_from,
+    payType: t.pay_type,
+    hourlyWage: t.hourly_wage,
+    monthlySalary: t.monthly_salary,
+    roundingUnit: t.rounding_unit,
+    defaultBreakMinutes: t.default_break_minutes,
+  }));
+
+  const calc = calculateEstimatedPayrollForEmployee({
+    yearMonth: selectedMonth,
+    employmentStartedOn,
+    terms,
+    attendances: qualifyingAttendances,
+  });
+
+  return {
+    status: "ESTIMATED",
+    estimate: {
+      payType: calc.payType,
+      roundingUnit: calc.roundingUnit,
+      monthlySalary: calc.monthlySalary,
+      totalWorkMinutes: calc.totalWorkMinutes,
+      workedDays: calc.workedDays,
+      adjustedCount: calc.adjustedCount,
+      basePay: calc.basePay,
+      totalPay: calc.totalPay,
+      breakdown: calc.breakdown,
+      missingPayTerm: calc.missingPayTerm,
+    },
+  };
+}
+
 export default async function PayrollPage({ searchParams }: PayrollPageProps) {
   const session = await requireActiveSession();
   const { profile } = session;
@@ -92,7 +173,7 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
   const { monthStart, monthEnd } = getMonthBounds(selectedMonth);
   const supabase = await createSupabaseServerClient();
 
-  const [snapshotRes, payProfileRes, payTermsRes, attRes, operationStates] =
+  const [snapshotRes, payProfileRes, payTermsRes, attRes, operationStatesRes] =
     await Promise.all([
       supabase
         .from("payroll_snapshots")
@@ -105,10 +186,13 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
         .maybeSingle<SnapshotRow>(),
       supabase
         .from("employee_pay_profiles")
-        .select("employment_started_on")
+        .select("employment_started_on, employment_ended_on")
         .eq("store_id", profile.storeId)
         .eq("profile_id", profile.id)
-        .maybeSingle<{ employment_started_on: string }>(),
+        .maybeSingle<{
+          employment_started_on: string;
+          employment_ended_on: string | null;
+        }>(),
       supabase
         .from("employee_pay_terms")
         .select(
@@ -158,57 +242,22 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
       }
     : null;
 
-  const closedOpIds = new Set(
-    operationStates.filter((op) => op.status === "CLOSED").map((op) => op.id),
-  );
-  const qualifyingAttendances: QualifyingAttendanceInput[] = (
-    (attRes.data ?? []) as AttendanceRow[]
-  )
-    .filter(
-      (a) =>
-        Boolean(a.clock_in_at && a.clock_out_at) &&
-        ((a.operation_id !== null && closedOpIds.has(a.operation_id)) ||
-          (a.operation_id === null && a.no_open_resolution === "WORKED")),
-    )
-    .map((a) => ({
-      id: a.id,
-      businessDate: a.business_date,
-      clockInAt: a.clock_in_at!,
-      clockOutAt: a.clock_out_at!,
-      breakMinutes: a.break_minutes,
-      status: a.status,
-    }));
-
-  const terms: PayTermInput[] = ((payTermsRes.data ?? []) as PayTermRow[]).map(
-    (t) => ({
-      effectiveFrom: t.effective_from,
-      payType: t.pay_type,
-      hourlyWage: t.hourly_wage,
-      monthlySalary: t.monthly_salary,
-      roundingUnit: t.rounding_unit,
-      defaultBreakMinutes: t.default_break_minutes,
-    }),
-  );
-
-  const calc = calculateEstimatedPayrollForEmployee({
-    yearMonth: selectedMonth,
-    employmentStartedOn: payProfileRes.data?.employment_started_on ?? null,
-    terms,
-    attendances: qualifyingAttendances,
-  });
-
-  const estimate: PayrollEstimateView = {
-    payType: calc.payType,
-    roundingUnit: calc.roundingUnit,
-    monthlySalary: calc.monthlySalary,
-    totalWorkMinutes: calc.totalWorkMinutes,
-    workedDays: calc.workedDays,
-    adjustedCount: calc.adjustedCount,
-    basePay: calc.basePay,
-    totalPay: calc.totalPay,
-    breakdown: calc.breakdown,
-    missingPayTerm: calc.missingPayTerm,
-  };
+  const estimateState: PayrollEstimateState =
+    !operationStatesRes.ok ||
+    snapshotRes.error ||
+    payProfileRes.error ||
+    payTermsRes.error ||
+    attRes.error
+      ? { status: "UNAVAILABLE" }
+      : estimatePayroll({
+          selectedMonth,
+          employmentStartedOn:
+            payProfileRes.data?.employment_started_on ?? null,
+          employmentEndedOn: payProfileRes.data?.employment_ended_on ?? null,
+          payTerms: (payTermsRes.data ?? []) as PayTermRow[],
+          attendances: (attRes.data ?? []) as AttendanceRow[],
+          operationStates: operationStatesRes.states,
+        });
 
   return (
     <PayrollClient
@@ -217,7 +266,7 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
       selectedMonth={selectedMonth}
       availableMonths={availableMonths}
       snapshot={snapshot}
-      estimate={estimate}
+      estimateState={estimateState}
     />
   );
 }

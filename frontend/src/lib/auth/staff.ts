@@ -34,6 +34,21 @@ export type StaffValidationResult =
 
 const DATE_ISO_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
+/** Same limit as the `profiles.name` CHECK and the `update_staff_name` RPC. */
+export const STAFF_NAME_MAX_LENGTH = 20;
+
+const STAFF_NAME_MESSAGE = "직원 이름은 1~20자로 입력해 주세요.";
+
+export function parseStaffName(
+  raw: unknown,
+): { ok: true; name: string } | { ok: false; message: string } {
+  const name = typeof raw === "string" ? raw.trim() : "";
+  if (name.length < 1 || name.length > STAFF_NAME_MAX_LENGTH) {
+    return { ok: false, message: STAFF_NAME_MESSAGE };
+  }
+  return { ok: true, name };
+}
+
 export function isValidIsoCalendarDate(value: string): boolean {
   if (!DATE_ISO_PATTERN.test(value)) {
     return false;
@@ -53,9 +68,9 @@ export function isValidIsoCalendarDate(value: string): boolean {
 export function validateCreateStaffInput(
   input: CreateStaffFormInput,
 ): StaffValidationResult {
-  const name = input.name.trim();
-  if (name.length < 1 || name.length > 20) {
-    return { ok: false, message: "직원 이름은 1~20자로 입력해 주세요." };
+  const name = parseStaffName(input.name);
+  if (!name.ok) {
+    return name;
   }
 
   if (input.role !== "CREW" && input.role !== "MANAGER") {
@@ -139,7 +154,7 @@ export function validateCreateStaffInput(
   return {
     ok: true,
     data: {
-      p_name: name,
+      p_name: name.name,
       p_role: input.role,
       p_pay_type: input.payType,
       p_hourly_wage: hourlyWage,
@@ -189,7 +204,7 @@ export function mapStaffRpcError(errorMessage: string): string {
     return "같은 달에 이미 다른 급여 조건이 있어 이 날짜로는 저장할 수 없습니다.";
   }
   if (msg.includes("MID_MONTH_TERM_REQUIRES_EXISTING_HOURLY_TERM")) {
-    return "월 중간 날짜의 급여 조건은 이미 시급제인 직원에게만 추가할 수 있습니다.";
+    return "입사일보다 앞선 월 중간 날짜에는 급여 조건을 넣을 수 없습니다. 입사 조건을 고치려면 적용일을 입사일로 골라 주세요.";
   }
   if (msg.includes("MID_MONTH_CHANGE_ONLY_HOURLY_WAGE_ALLOWED")) {
     return "월 중간에는 시급만 바꿀 수 있습니다. 급여 형태·절사 단위는 매월 1일부터 바꿔 주세요.";
@@ -199,6 +214,9 @@ export function mapStaffRpcError(errorMessage: string): string {
   }
   if (msg.includes("EMPLOYMENT_START_REQUIRED")) {
     return "입사일을 입력해 주세요.";
+  }
+  if (msg.includes("INVALID_STAFF_NAME")) {
+    return STAFF_NAME_MESSAGE;
   }
 
   return "직원 처리 중 오류가 발생했습니다. 입력 값을 확인한 뒤 다시 시도해 주세요.";

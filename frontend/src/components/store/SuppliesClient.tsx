@@ -343,6 +343,16 @@ export function SuppliesClient({
                       다시 필요로 되돌리기
                     </button>
                   )}
+                  {canEditItem(item) && (
+                    <button
+                      type="button"
+                      onClick={() => openEdit(item)}
+                      aria-label="완료 이력 수정"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-[7px] border border-[#454a40] bg-[#2a2e27] text-ink-muted hover:text-ink-primary"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   {isOwner && (
                     <button
                       type="button"
@@ -378,7 +388,7 @@ export function SuppliesClient({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
         >
-          <div className="w-full max-w-[440px] rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+          <div className="max-h-[88dvh] w-full max-w-[440px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-extrabold text-ink-primary">
                 필요 물품 수정

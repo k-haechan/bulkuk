@@ -113,7 +113,7 @@ ORDER BY s.created_at, p.created_at;
 | :--- | :--- | :--- | :--- |
 | `<매장명>` | `stores.name` | 공백만으로는 불가, 글자 수 상한 없음 | **불가** (매장 설정 화면은 좌표·반경만 다룸) |
 | `<임시 위도>` · `<임시 경도>` | `stores.latitude` · `longitude` | `NOT NULL`, 위도 -90~90 · 경도 -180~180 | 가능 (`/admin?tab=settings`) |
-| `<사장님 표시 이름>` | `profiles.name` | 1~20자 | **불가** |
+| `<사장님 표시 이름>` | `profiles.name` | 1~20자 | **불가** (직원 수정 창은 매니저·크루 이름만 고침) |
 | `<유효 일수>` | `invite_codes.expires_at` | 선물 당일까지 남아 있어야 함 | 화면으로는 재발급 불가 → 3.3절 |
 
 - 좌표는 비워 둘 수 없어 임시 값을 넣습니다. 실제 좌표는 인계 당일 매장에서 측정해 화면으로 저장합니다([5절](#5-자료를-받은-뒤-넣는-순서) 3단계). `seed.sql`의 좌표는 실제 매장 위치와 허용 반경(최대 50m)보다 멀리 떨어져 있으므로 쓰지 않습니다.
@@ -151,12 +151,21 @@ RETURNING code, expires_at;
 
 선물 당일 전에 코드가 만료됐거나 코드를 다시 확인해야 할 때 씁니다. 관리자 화면의 재발급은 로그인한 `OWNER`만 할 수 있어, 아직 아무도 연결되지 않은 `OWNER` 프로필에는 SQL이 유일한 방법입니다. 이전 미사용 코드는 즉시 만료됩니다.
 
+앱의 재발급·연결 함수와 같은 순서(매장 → 프로필 → 초대 코드)로 잠급니다. 친구가 같은 순간 선물 코드를 입력해도 교착(`40P01`) 없이 한쪽이 끝난 뒤 다른 쪽이 실행됩니다.
+
 ```sql
 -- [선물 코드 재발급] 카카오 미연결 OWNER 프로필의 선물 코드를 새로 발급
-WITH owner_profile AS (
-  SELECT id, store_id
-  FROM public.profiles
-  WHERE role = 'OWNER' AND is_active = true AND auth_user_id IS NULL
+WITH locked_store AS (
+  SELECT id
+  FROM public.stores
+  FOR UPDATE
+),
+owner_profile AS (
+  SELECT p.id, p.store_id
+  FROM locked_store AS s
+  JOIN public.profiles AS p ON p.store_id = s.id
+  WHERE p.role = 'OWNER' AND p.is_active = true AND p.auth_user_id IS NULL
+  FOR UPDATE OF p
 ),
 expired AS (
   UPDATE public.invite_codes AS ic
@@ -175,7 +184,7 @@ RETURNING code, expires_at;
 
 ### 3.4 매장명·프로필 이름 정정
 
-매장명과 프로필 이름은 화면에서 고칠 수 없습니다. 인계 전에 오타를 발견하면 아래로 고칩니다.
+매니저·크루 이름은 사장이 관리자 화면에서 고칩니다(`/admin` 직원 목록 → `[급여 · 정보 · 퇴사 관리]` → 이름 칸, 퇴사 처리된 직원 포함). 매장명과 사장님 본인 이름은 화면에서 고칠 수 없어 아래 SQL로 고칩니다. `[이름 정정 2]`는 사장님 본인 이름이나, 화면을 쓸 수 없을 때(사장 계정이 아직 연결되지 않은 인계 전 등)의 대체 절차입니다.
 
 ```sql
 -- [이름 정정 1] 매장명 — 매장이 1곳일 때만 반영됨
@@ -347,12 +356,12 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 
 **5단계 — 레시피와 사진.**
 - 분류는 `주류`·`음식` 두 가지뿐입니다. 메뉴명 1~60자, 조리·푸어링 가이드 1~1,500자(필수), 재료는 이름 60자·분량 40자로 최대 40개, 정렬 순서는 정수입니다.
-- 사진은 JPEG·PNG·WebP, 원본 5MB 이하만 올라갑니다. 긴 변이 1,280px를 넘으면 올리기 전에 자동으로 줄입니다.
+- 사진은 JPEG·PNG·WebP만 올라갑니다. 원본은 30MB까지 받고, 긴 변이 1,280px를 넘으면 올리기 전에 자동으로 줄입니다. 줄인 결과가 5MB를 넘으면 올라가지 않습니다. 폰으로 찍은 사진은 미리 줄이지 않아도 됩니다.
 - 사진은 파일을 고르는 순간 올라갑니다. 저장하지 않고 창을 닫거나 다른 사진으로 바꾸면 방금 올린 파일은 자동으로 지워집니다([이슈 #33](https://github.com/k-haechan/bulkuk/issues/33) M-9, 2026-12-09 dev 버킷에서 확인). 다만 편집 중에 브라우저 탭이나 앱을 닫으면 파일이 남을 수 있으니, 사진을 고른 뒤에는 저장하거나 창을 닫아 마칩니다.
 
 **6단계 — 직원 등록.**
-- **이름(1~20자)과 역할(매니저/크루)은 등록 뒤 화면에서 고칠 수 없습니다.** 명단을 확정한 뒤 등록합니다. 틀리면 퇴사 처리 후 다시 등록해야 하고, 퇴사 처리된 프로필은 목록에 남습니다.
-- **등록 창의 시급·월급 입력란에는 예시 금액이 미리 채워져 있습니다.** 그대로 저장하면 그 금액이 급여 조건이 되므로 반드시 실제 금액으로 바꿉니다.
+- **역할(매니저/크루)은 등록 뒤 화면에서 고칠 수 없습니다.** 명단을 확정한 뒤 등록합니다. 틀리면 퇴사 처리 후 다시 등록해야 하고, 퇴사 처리된 프로필은 목록에 남습니다. 이름(1~20자) 오타는 직원 목록의 `[급여 · 정보 · 퇴사 관리]` 창에서 고칩니다.
+- 시급·월급 입력란은 빈칸으로 시작합니다. 비운 채 저장하면 그 칸 아래에 `시급을 입력해 주세요.`(또는 `월급을 입력해 주세요.`)가 나오고 등록되지 않습니다.
 - 시급은 1~1,000,000원, 월급은 1~50,000,000원 정수입니다. 절사 단위는 10원 또는 1원, 기본 휴게는 0~480분(시급제만 해당, 월급제는 0분 고정)입니다. 연락처는 30자, 급여 계좌는 60자까지입니다.
 - 등록하면 직원용 초대 코드가 나옵니다(72시간 유효). 만료되면 직원 목록에서 재발급합니다. 직원 목록 화면에 미사용 코드가 그대로 보이므로 화면 공유에 주의합니다.
 
@@ -372,7 +381,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 | 구분 | 내용 | 근거 |
 | :--- | :--- | :--- |
 | 자동 | Cloudflare가 `main`을 빌드해 `bulkuk-prod`에 배포 | Cloudflare Workers GitHub 연동 ([`cloudflare.md` 2.1절](cloudflare.md#21-bulkuk-prod-main-브랜치)) |
-| 자동 | `prod` DB에 미적용 마이그레이션 적용. **머지에 `backend/supabase/migrations/**`·`config.toml`·워크플로 파일 변경이 들어 있을 때만** 실행됨 | [`deploy-prod.yml`](../../.github/workflows/deploy-prod.yml) |
+| 자동 | `prod` DB에 미적용 마이그레이션 적용. **머지에 `backend/supabase/migrations/**`·`config.toml`·워크플로 파일 변경이 들어 있을 때만** 실행됨. 잡은 `main`만 허용하는 `prod` Environment로 실행됨 | [`deploy-prod.yml`](../../.github/workflows/deploy-prod.yml) |
 | 자동 | PR·푸시 검증(`frontend-verify`, `db-verify`) | [`ci.yml`](../../.github/workflows/ci.yml) |
 | 자동 | 매일 06:00 KST Keep-Alive 호출 | [`daily-maintenance-sync.yml`](../../.github/workflows/daily-maintenance-sync.yml) |
 | 사람 | Cloudflare 런타임·빌드 변수와 Secrets 등록 | 저장소에 값이 없음 |
@@ -391,6 +400,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 - [ ] 카카오 디벨로퍼스 콘솔에서 동의 화면에 보이는 **앱 이름·앱 아이콘**을 확인합니다. 친구와 직원이 첫 로그인 때 보는 화면입니다. `prod` Supabase의 Callback URL이 Redirect URI에 등록돼 있는지도 함께 봅니다([`integrations.md` 2절](integrations.md#2-kakao-developers-oauth-인증)).
 - [ ] `prod` Supabase → Authentication의 Site URL과 Redirect URLs가 `prod` 앱 주소인지 확인합니다([`supabase.md` 4.1절](supabase.md#41-url-configuration)).
 - [ ] GitHub 저장소 Secrets 7종이 등록돼 있는지 확인합니다([`README.md` 4.2절](README.md#42-github-actions-저장소-secrets-7종)).
+- [ ] GitHub `prod` Environment를 `main`만 허용하도록 만들고 `SUPABASE_PROJECT_ID_PROD`·`SUPABASE_DB_PASSWORD_PROD`를 그곳으로 옮깁니다([`README.md` 4.2절의 6단계](README.md#prod-environment-prod-db-배포-보호)). 아직 옮기지 않았어도 배포는 저장소 시크릿으로 동작합니다.
 - [ ] `main`에 없는 마이그레이션 목록을 확인합니다: `git diff --stat origin/main origin/dev -- backend/supabase/migrations`.
 - [ ] `[확인 2]`에서 확정 급여(15·16 중 하나라도 1 이상)가 나왔다면 4절 초기화를 먼저 끝냅니다. 이번 머지에 급여 불변 트리거 마이그레이션(`20261209000100`)이 들어 있으면, 머지 뒤에는 SQL Editor로도 지울 수 없습니다([4.5절](#45-급여-스냅샷-불변성-트리거)).
 - [ ] `dev`에서 같은 코드가 `bulkuk-dev`에 배포돼 손으로 확인된 상태인지 봅니다.
@@ -414,7 +424,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 | 블록 | 로컬 검증 | 비고 |
 | :--- | :--- | :--- |
 | `[확인 2]` · `[확인 3]` | 검증함 | `auth.users`·`storage.*`는 CI용 간이 테이블 기준 |
-| `[부트스트랩]` · `[선물 코드 재발급]` · `[이름 정정 1·2]` | 검증함 | 부트스트랩 뒤 `redeem_invite_code` → `open_store`까지 확인 |
+| `[부트스트랩]` · `[선물 코드 재발급]` · `[이름 정정 1·2]` | 검증함 | 부트스트랩 뒤 `redeem_invite_code` → `open_store`까지 확인. `[선물 코드 재발급]`은 연결 요청이 매장을 먼저 잠근 상태에서 실행하면 그 연결이 끝날 때까지 기다렸다가 0행으로 끝나는 것을 2세션으로 확인함(매장을 먼저 잠그지 않던 이전 템플릿은 `40P01`) |
 | `[초기화 A]` · `[초기화 B]` · `[초기화 C]` | 검증함 | 순서를 바꾸면 `23503`으로 실패하는 것도 확인. 급여 불변 트리거(`20261209000100`)까지 적용한 상태에서 세 경우를 확인함: ① 확정 급여 0건이면 A·B·C 모두 통과 ② 확정 급여가 있으면(runs 1·snapshots 3) A·B는 `PAYROLL_RECORD_IMMUTABLE:payroll_snapshots`, C는 `23503`으로 실패하고 롤백 뒤 모든 행 수가 그대로 ③ 직원 0명 매장에서 확정하면(runs 1·snapshots 0) A·B가 `PAYROLL_RECORD_IMMUTABLE:payroll_runs`로 실패하고 행 수가 그대로. 두 테이블이 0건이어도 `TRUNCATE`는 거부됨 |
 | `[확인 1]` | **미검증** | `supabase_migrations.schema_migrations`는 Supabase에만 있는 테이블 |
 | 4.4절 대시보드 삭제(Storage 파일, `auth.users`) | **미검증** | 로컬에는 Supabase Storage·Auth가 없음 |

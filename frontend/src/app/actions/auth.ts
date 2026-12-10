@@ -8,31 +8,11 @@ import {
   mapRedeemRpcError,
   normalizeInviteCode,
   type InviteErrorCode,
-  type InviteLookupRecord,
   type InviteLookupResult,
 } from "@/lib/auth/invite";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/types/auth";
-
-interface InviteRow {
-  code: string;
-  expires_at: string;
-  used_at: string | null;
-  profile_id: string;
-  store_id: string;
-}
-
-interface TargetProfileRow {
-  name: string;
-  role: UserRole;
-  is_active: boolean;
-  auth_user_id: string | null;
-}
-
-interface StoreRow {
-  name: string;
-}
 
 interface ExistingUserProfileRow {
   id: string;
@@ -69,20 +49,6 @@ interface LookupInviteRpcResponse {
     is_active: boolean;
     is_linked: boolean;
   } | null;
-}
-
-interface RpcErrorLike {
-  code?: string;
-  message?: string;
-}
-
-/** 아직 마이그레이션이 적용되지 않은 DB(함수 없음)인지 판별한다. */
-function isMissingFunctionError(error: RpcErrorLike): boolean {
-  return (
-    error.code === "PGRST202" ||
-    error.code === "42883" ||
-    /could not find the function/i.test(error.message ?? "")
-  );
 }
 
 function isRedeemFailure(data: unknown): data is RedeemRpcFailure {
@@ -173,7 +139,7 @@ export async function previewInviteCode(
     { p_actor_auth_user_id: user.id, p_code: normalized },
   );
 
-  if (lookupError && !isMissingFunctionError(lookupError)) {
+  if (lookupError) {
     const mapped = mapRedeemRpcError(lookupError.message ?? "");
     if (mapped.code === "TOO_MANY_ATTEMPTS") {
       return { ok: false, code: mapped.code, message: mapped.message };
@@ -181,94 +147,33 @@ export async function previewInviteCode(
     return {
       ok: false,
       code: "UNKNOWN_ERROR",
-      message: "초대 코드를 조회하는 중 오류가 발생했습니다. 다시 시도해 주세요.",
+      message: "초대 코드를 조회하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     };
   }
 
-  if (!lookupError) {
-    const lookup = (lookupData ?? {}) as LookupInviteRpcResponse;
-    if (lookup.found !== true || !lookup.code || !lookup.expires_at) {
-      return {
-        ok: false,
-        code: "INVALID_OR_EXPIRED",
-        message: buildInvalidInviteMessage(lookup.remaining_attempts),
-      };
-    }
-    return classifyInviteRecord({
-      code: lookup.code,
-      expiresAt: lookup.expires_at,
-      usedAt: null,
-      storeName: lookup.store_name ?? "송리단길 벌컥",
-      profile: lookup.profile
-        ? {
-            name: lookup.profile.name,
-            role: lookup.profile.role,
-            isActive: lookup.profile.is_active,
-            // 실제 계정 ID 는 받지 않는다. 연결 여부만 표시용 값으로 옮긴다.
-            authUserId: lookup.profile.is_linked ? "linked" : null,
-          }
-        : null,
-    });
-  }
-
-  // 이하: lookup_invite_code 가 아직 없는 DB(프런트가 마이그레이션보다 먼저 배포된 동안)용
-  // 이전 조회 경로. 이 경로에는 시도 제한이 없다.
-  const { data: inviteRow, error: inviteError } = await admin
-    .from("invite_codes")
-    .select("code, expires_at, used_at, profile_id, store_id")
-    .eq("code", normalized)
-    .maybeSingle<InviteRow>();
-
-  if (inviteError) {
+  const lookup = (lookupData ?? {}) as LookupInviteRpcResponse;
+  if (lookup.found !== true || !lookup.code || !lookup.expires_at) {
     return {
       ok: false,
-      code: "UNKNOWN_ERROR",
-      message: "초대 코드를 조회하는 중 오류가 발생했습니다. 다시 시도해 주세요.",
+      code: "INVALID_OR_EXPIRED",
+      message: buildInvalidInviteMessage(lookup.remaining_attempts),
     };
   }
-
-  if (!inviteRow) {
-    return classifyInviteRecord(null);
-  }
-
-  const [profileRes, storeRes] = await Promise.all([
-    admin
-      .from("profiles")
-      .select("name, role, is_active, auth_user_id")
-      .eq("id", inviteRow.profile_id)
-      .eq("store_id", inviteRow.store_id)
-      .maybeSingle<TargetProfileRow>(),
-    admin
-      .from("stores")
-      .select("name")
-      .eq("id", inviteRow.store_id)
-      .maybeSingle<StoreRow>(),
-  ]);
-
-  if (profileRes.error || storeRes.error) {
-    return {
-      ok: false,
-      code: "UNKNOWN_ERROR",
-      message: "초대 대상 정보를 조회하지 못했습니다. 잠시 후 다시 시도해 주세요.",
-    };
-  }
-
-  const record: InviteLookupRecord = {
-    code: inviteRow.code,
-    expiresAt: inviteRow.expires_at,
-    usedAt: inviteRow.used_at,
-    storeName: storeRes.data?.name ?? "송리단길 벌컥",
-    profile: profileRes.data
+  return classifyInviteRecord({
+    code: lookup.code,
+    expiresAt: lookup.expires_at,
+    usedAt: null,
+    storeName: lookup.store_name ?? "송리단길 벌컥",
+    profile: lookup.profile
       ? {
-          name: profileRes.data.name,
-          role: profileRes.data.role,
-          isActive: profileRes.data.is_active,
-          authUserId: profileRes.data.auth_user_id,
+          name: lookup.profile.name,
+          role: lookup.profile.role,
+          isActive: lookup.profile.is_active,
+          // 실제 계정 ID 는 받지 않는다. 연결 여부만 표시용 값으로 옮긴다.
+          authUserId: lookup.profile.is_linked ? "linked" : null,
         }
       : null,
-  };
-
-  return classifyInviteRecord(record);
+  });
 }
 
 export async function redeemInviteCode(

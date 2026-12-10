@@ -121,6 +121,25 @@ describe("canAccessRouteForRole & sanitizeNextPath", () => {
       "https://bulkuk-prod.example.workers.dev/admin?tab=staff",
     );
   });
+
+  it("rejects paths that only become protocol-relative after URL normalization (#55)", () => {
+    const origin = "https://bulkuk-prod.example.workers.dev";
+    for (const next of [
+      "/.//evil.example",
+      "/..//evil.example",
+      "/%2e//evil.example",
+      "/%2E%2E//evil.example/path?x=1",
+      "/a/..//evil.example",
+    ]) {
+      expect(sanitizeNextPath(next)).toBe("/");
+      expect(sanitizeNextPath(next, origin)).toBe("/");
+    }
+    expect(sanitizeNextPath("/.//auth")).toBe("/");
+    expect(sanitizeNextPath("/./payroll?month=2026-11")).toBe(
+      "/payroll?month=2026-11",
+    );
+    expect(sanitizeNextPath("/store/../shifts")).toBe("/shifts");
+  });
 });
 
 describe("role-based bottom navigation tabs (ADR-0007)", () => {

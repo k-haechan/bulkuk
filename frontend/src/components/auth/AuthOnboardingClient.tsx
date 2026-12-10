@@ -10,6 +10,7 @@ import {
   redeemInviteCode,
   signOutAction,
 } from "@/app/actions/auth";
+import { clearAllAdjustmentDrafts } from "@/lib/admin/payroll-adjustment-draft";
 import { runAction, type ActionTransportFailure } from "@/lib/actions/run-action";
 import {
   AUTH_NEXT_COOKIE_NAME,
@@ -157,6 +158,8 @@ export function AuthOnboardingClient({
         setOauthError(res.message);
         return;
       }
+      // 공용 기기에서 다음 사람이 같은 탭의 급여 조정 초안(금액·사유)을 읽지 못하게 지운다.
+      clearAllAdjustmentDrafts();
       router.replace("/auth");
       router.refresh();
     });
@@ -229,7 +232,7 @@ export function AuthOnboardingClient({
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
             {isAuthenticated
-              ? "사장님께 전달받은 6자리 초대 코드(또는 Day-0 사장님 선물 코드)를 입력해 본인 정보를 확인해 주세요."
+              ? "사장님께 전달받은 6자리 초대 코드를 입력해 본인 정보를 확인해 주세요."
               : "사장님께 받은 6자리 초대 코드로 1분 안에 매장 계정을 연결할 수 있어요."}
           </p>
         </div>

@@ -54,6 +54,7 @@ interface CloseStoreRpcResponse {
 
 /** adjust_attendance 반환값. 이름·시각은 20261209000100 부터 내려온다. */
 interface AdjustAttendanceRpcResponse {
+  business_date?: string | null;
   status?: string | null;
   break_minutes?: number | null;
   no_open_resolution?: string | null;
@@ -193,6 +194,12 @@ function mapOperationsRpcError(raw: string): { code: string; message: string } {
     return {
       code: "COMPLETED_ATTENDANCE_REQUIRED",
       message: "퇴근 체크까지 끝난 기록만 휴게시간을 수정할 수 있습니다.",
+    };
+  }
+  if (upper.includes("VOID_ATTENDANCE_NOT_ADJUSTABLE")) {
+    return {
+      code: "VOID_ATTENDANCE_NOT_ADJUSTABLE",
+      message: "미근무(무효)로 확인한 출퇴근 기록은 시각을 다시 입력할 수 없습니다.",
     };
   }
   if (upper.includes("INVALID_CLOCK_ORDER")) {
@@ -368,9 +375,10 @@ export async function adjustAttendanceAction(input: {
     return { ok: false, code: mapped.code, message: mapped.message };
   }
 
-  // 알림에 넣는 대상 이름·시각은 브라우저가 보낸 값이 아니라 RPC 가 확정해 돌려준 값을 쓴다.
-  // (#33 M-12) 휴게만 고친 경우도 보정 기록이 남으므로 같은 알림을 보낸다. (#33 M-2 · ADR-0012)
+  // 알림에는 RPC 응답 값을 쓴다. 영업일·시각은 RPC 검증을 통과한 입력값을 그대로 돌려받은 것이고, 대상 이름은 RPC 가 DB 에서 읽은 값이다.
+  // (#33 M-12 · #56) 휴게만 고친 경우도 보정 기록이 남으므로 같은 알림을 보낸다. (#33 M-2 · ADR-0012)
   const result = (data ?? {}) as AdjustAttendanceRpcResponse;
+  const businessDate = pickRpcText(result.business_date);
   const { storeId, name: actorName, role: actorRole } = session.profile;
   const trimmedReason = input.reason?.trim() || "관리자 보정";
   const reason =
@@ -379,6 +387,9 @@ export async function adjustAttendanceAction(input: {
       : trimmedReason;
 
   after(async () => {
+    if (!businessDate) {
+      return;
+    }
     const targetName =
       pickRpcText(result.target_name) ??
       (await lookupStoreProfileName(admin, storeId, input.targetProfileId)) ??
@@ -386,7 +397,7 @@ export async function adjustAttendanceAction(input: {
     await notifyDiscord(
       "ATTENDANCE_SHIFT",
       buildAttendanceAdjustedPayload({
-        businessDate: input.businessDate,
+        businessDate,
         targetName,
         actorName,
         actorRole,

@@ -263,6 +263,7 @@ describe("adjustAttendanceAction: server-confirmed names and input validation co
     mockGetSession.mockResolvedValueOnce(managerSession);
     mockAdminRpc.mockResolvedValueOnce({
       data: {
+        business_date: "2026-12-07",
         status: "ADJUSTED",
         target_name: "김크루",
         clock_in_at: "2026-12-07T08:00:00Z",
@@ -293,10 +294,37 @@ describe("adjustAttendanceAction: server-confirmed names and input validation co
     expect(mockAdminFrom).not.toHaveBeenCalled();
   });
 
+  // GitHub Issue #56
+  it("puts the RPC-returned business date in the alert, not the date the browser sent", async () => {
+    mockGetSession.mockResolvedValueOnce(managerSession);
+    mockAdminRpc.mockResolvedValueOnce({
+      data: {
+        business_date: "2026-12-06",
+        status: "ADJUSTED",
+        target_name: "김크루",
+        clock_in_at: "2026-12-06T08:00:00Z",
+        clock_out_at: "2026-12-06T16:00:00Z",
+      },
+      error: null,
+    });
+
+    const res = await adjustAttendanceAction({
+      targetProfileId: "prof-crew",
+      businessDate: "2026-12-07",
+      clockInAt: "2026-12-06T08:00:00Z",
+      clockOutAt: "2026-12-06T16:00:00Z",
+      reason: "퇴근 체크 누락",
+    });
+
+    expect(res).toEqual({ ok: true });
+    await vi.waitFor(() => expect(mockNotifyDiscord).toHaveBeenCalledTimes(1));
+    expect(lastEmbedFields()["영업일"]).toBe("2026-12-06");
+  });
+
   it("reads the name from the same store when the database does not return it yet", async () => {
     mockGetSession.mockResolvedValueOnce(managerSession);
     mockAdminRpc.mockResolvedValueOnce({
-      data: { status: "ADJUSTED" },
+      data: { business_date: "2026-12-07", status: "ADJUSTED" },
       error: null,
     });
     const eqCalls: [string, string][] = [];
@@ -334,6 +362,7 @@ describe("adjustAttendanceAction: server-confirmed names and input validation co
     mockGetSession.mockResolvedValueOnce(managerSession);
     mockAdminRpc.mockResolvedValueOnce({
       data: {
+        business_date: "2026-12-07",
         status: "NORMAL",
         break_minutes: 0,
         target_name: "김크루",
@@ -372,6 +401,7 @@ describe("adjustAttendanceAction: server-confirmed names and input validation co
     ["CLOCK_TIME_IN_FUTURE", "현재 시각보다 늦은"],
     ["ATTENDANCE_SPAN_TOO_LONG", "24시간 이내"],
     ["ADJUSTMENT_REASON_REQUIRED", "보정 사유"],
+    ["VOID_ATTENDANCE_NOT_ADJUSTABLE", "미근무(무효)"],
   ])("maps %s to its own Korean message and sends no alert", async (rpcCode, phrase) => {
     mockGetSession.mockResolvedValueOnce(managerSession);
     mockAdminRpc.mockResolvedValueOnce({

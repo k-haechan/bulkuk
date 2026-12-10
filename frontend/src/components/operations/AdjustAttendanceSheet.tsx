@@ -20,7 +20,15 @@ export interface AdjustAttendanceTarget {
   existingClockInAt: string | null;
   existingClockOutAt: string | null;
   existingBreakMinutes: number | null;
-  mode: "CLOCK_OUT_ONLY" | "FULL_ENTRY" | "NO_OPEN_RESOLUTION";
+  /**
+   * `COMPLETED_CORRECTION`은 출퇴근이 모두 기록된 근태를 고친다. `FULL_ENTRY`는 근태 기록이
+   * 없어 근무 예정 시각을 채워 둔 경우라 휴게만 바꿔도 새 기록을 만든다.
+   */
+  mode:
+    | "CLOCK_OUT_ONLY"
+    | "FULL_ENTRY"
+    | "COMPLETED_CORRECTION"
+    | "NO_OPEN_RESOLUTION";
 }
 
 interface AdjustAttendanceSheetProps {
@@ -39,7 +47,6 @@ const REASON_CHIPS = [
 const VOID_REASON_CHIPS = [
   "매장 휴무 · 미근무 오작동",
   "출근 취소 · 실제 미근무",
-  "테스트 기록 무효 처리",
 ];
 
 export function AdjustAttendanceSheet({
@@ -86,8 +93,10 @@ function AdjustAttendanceSheetInner({
   const [clockInNextDay, setClockInNextDay] = useState(initialIn.nextDay);
   const [clockOutHhmm, setClockOutHhmm] = useState(initialOut.hhmm);
   const [clockOutNextDay, setClockOutNextDay] = useState(initialOut.nextDay);
+  const initialBreakMinutes =
+    target.existingBreakMinutes ?? target.defaultBreakMinutes ?? 0;
   const [breakMinutes, setBreakMinutes] = useState<string>(
-    String(target.existingBreakMinutes ?? target.defaultBreakMinutes ?? 0),
+    String(initialBreakMinutes),
   );
   const [reason, setReason] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -153,16 +162,36 @@ function AdjustAttendanceSheetInner({
       }
     }
 
+    // 완료 근태에서 출퇴근 입력은 그대로 두고 휴게만 바꾸면 휴게만 고친다. 서버는 기록된
+    // 출퇴근 시각과 상태를 그대로 두고 보정자·시각·사유만 남긴다. (ADR-0012 결정 6 · #64)
+    const isBreakOnly =
+      target.mode === "COMPLETED_CORRECTION" &&
+      parsedBreak !== null &&
+      parsedBreak !== initialBreakMinutes &&
+      clockInHhmm === initialIn.hhmm &&
+      clockInNextDay === initialIn.nextDay &&
+      clockOutHhmm === initialOut.hhmm &&
+      clockOutNextDay === initialOut.nextDay;
+    const input: Parameters<typeof adjustAttendanceAction>[0] = isBreakOnly
+      ? {
+          targetProfileId: target.targetProfileId,
+          businessDate: target.businessDate,
+          breakMinutes: parsedBreak,
+          reason: trimmedReason,
+          breakOnly: true,
+        }
+      : {
+          targetProfileId: target.targetProfileId,
+          businessDate: target.businessDate,
+          clockInAt: clockInIso,
+          clockOutAt: clockOutIso,
+          breakMinutes: showBreakInput ? parsedBreak : null,
+          reason: trimmedReason,
+          noOpenResolution: isNoOpen ? resolution : null,
+        };
+
     startTransition(async () => {
-      const res = await runAction(() => adjustAttendanceAction({
-        targetProfileId: target.targetProfileId,
-        businessDate: target.businessDate,
-        clockInAt: clockInIso,
-        clockOutAt: clockOutIso,
-        breakMinutes: showBreakInput ? parsedBreak : null,
-        reason: trimmedReason,
-        noOpenResolution: isNoOpen ? resolution : null,
-      }));
+      const res = await runAction(() => adjustAttendanceAction(input));
 
       if (!res.ok) {
         setErrorMsg(res.message);

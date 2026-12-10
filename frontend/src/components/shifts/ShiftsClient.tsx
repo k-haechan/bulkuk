@@ -154,6 +154,20 @@ export function ShiftsClient({
     [activeNonOwnerStaff, actorProfileId],
   );
 
+  // 퇴사자는 선택지에 없다. 수정 중인 일정의 담당자가 퇴사자면 그 이름을 `(퇴사)`로 함께
+  // 보여 준다(없으면 브라우저가 첫 재직 직원을 표시한다). 서버는 담당자를 그대로 둔 수정은
+  // 받고, 퇴사자에게 새로 배정하는 것은 INVALID_SHIFT_PROFILE 로 거부한다.
+  const retiredAssignee =
+    editorMode === "edit" &&
+    editingShift &&
+    !staffOptions.some((s) => s.id === editingShift.profileId && s.isActive)
+      ? editingShift
+      : null;
+  const keepsRetiredAssignee = retiredAssignee?.profileId === formProfileId;
+  const canSaveAssignee =
+    keepsRetiredAssignee ||
+    activeNonOwnerStaff.some((s) => s.id === formProfileId);
+
   const shiftsByDate = useMemo(() => {
     const map = new Map<string, ShiftItemData[]>();
     for (const s of weekShifts) {
@@ -843,7 +857,7 @@ export function ShiftsClient({
           aria-labelledby="shift-editor-title"
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
         >
-          <div className="w-full max-w-[460px] rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+          <div className="max-h-[88dvh] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="shift-editor-title"
@@ -881,12 +895,23 @@ export function ShiftsClient({
                   onChange={(e) => setFormProfileId(e.target.value)}
                   className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm text-ink-primary focus:border-accent-amber focus:outline-none"
                 >
+                  {retiredAssignee && (
+                    <option value={retiredAssignee.profileId}>
+                      {retiredAssignee.staffName} (퇴사)
+                    </option>
+                  )}
                   {activeNonOwnerStaff.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name} ({s.role === "MANAGER" ? "매니저" : "크루"})
                     </option>
                   ))}
                 </select>
+                {keepsRetiredAssignee && (
+                  <span className="block text-[11px] leading-relaxed text-status-gold">
+                    퇴사한 직원의 일정이에요. 담당자를 그대로 두면 시간을 고쳐
+                    저장할 수 있어요.
+                  </span>
+                )}
               </label>
 
               {editorMode === "create" && (
@@ -954,7 +979,7 @@ export function ShiftsClient({
 
               <button
                 type="submit"
-                disabled={isPending || !formProfileId}
+                disabled={isPending || !canSaveAssignee}
                 className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] disabled:opacity-45"
               >
                 {isPending

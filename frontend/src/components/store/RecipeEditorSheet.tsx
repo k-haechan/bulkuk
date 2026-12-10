@@ -255,7 +255,7 @@ function RecipeEditorSheetInner({
               maxLength={60}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="예: 퍼펙트 푸어 (7:3 생맥주)"
+              placeholder="예: 생맥주 기본 따르기"
               className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm text-ink-primary focus:border-accent-amber focus:outline-none"
             />
           </label>
@@ -326,7 +326,7 @@ function RecipeEditorSheetInner({
                   type="text"
                   value={row.name}
                   onChange={(e) => updateIngredient(idx, "name", e.target.value)}
-                  placeholder="재료명 (예: 켈리 생맥주)"
+                  placeholder="재료명 (예: 생맥주)"
                   className="min-h-[38px] flex-1 rounded-[8px] border border-[#454a40] bg-[#1a1d19] px-2.5 text-xs text-ink-primary"
                 />
                 <input
@@ -335,7 +335,7 @@ function RecipeEditorSheetInner({
                   onChange={(e) =>
                     updateIngredient(idx, "amount", e.target.value)
                   }
-                  placeholder="분량 (예: 450ml)"
+                  placeholder="분량 (예: 1잔)"
                   className="min-h-[38px] w-28 rounded-[8px] border border-[#454a40] bg-[#1a1d19] px-2.5 text-xs text-ink-primary"
                 />
                 <button

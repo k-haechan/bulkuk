@@ -28,6 +28,11 @@ export interface StoreOperationState {
   closedAt: string | null;
 }
 
+/** `ok: false`: neither the server-only lookup nor the RLS session query could read the states. */
+export type StoreOperationStatesResult =
+  | { ok: true; states: StoreOperationState[] }
+  | { ok: false };
+
 interface StoreOperationStateRow {
   id: string;
   business_date: string;
@@ -110,12 +115,12 @@ export async function loadStoreOperationStates({
   storeId,
   from,
   to,
-}: LoadStoreOperationStatesParams): Promise<StoreOperationState[]> {
+}: LoadStoreOperationStatesParams): Promise<StoreOperationStatesResult> {
   const rows = await callServerLookup<StoreOperationStateRow>(
     "get_store_operation_states",
     { p_actor_auth_user_id: actorAuthUserId, p_from: from, p_to: to },
   );
-  if (rows) return rows.map(toOperationState);
+  if (rows) return { ok: true, states: rows.map(toOperationState) };
 
   const { data, error } = await sessionClient
     .from("daily_operations")
@@ -126,8 +131,11 @@ export async function loadStoreOperationStates({
     )
     .order("business_date", { ascending: true });
 
-  if (error || !data) return [];
-  return (data as StoreOperationStateRow[]).map(toOperationState);
+  if (error || !data) return { ok: false };
+  return {
+    ok: true,
+    states: (data as StoreOperationStateRow[]).map(toOperationState),
+  };
 }
 
 interface LoadStaffBreakDefaultsParams {

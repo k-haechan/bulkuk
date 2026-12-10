@@ -122,7 +122,13 @@ export function RecipeDetailClient({
       )}
 
       <header className="space-y-2">
-        <span className="inline-block rounded-md bg-[#3c3324] px-2.5 py-0.5 text-xs font-bold text-[#ffd283]">
+        <span
+          className={`inline-block rounded-md px-2.5 py-0.5 text-xs font-bold ${
+            recipe.category === "DRINK"
+              ? "bg-[#3c3324] text-[#ffd283]"
+              : "bg-[#36454c] text-[#c4d3dd]"
+          }`}
+        >
           {recipe.category === "DRINK" ? "주류 · 푸어링" : "음식 · 조리"}
         </span>
         <h1 className="text-2xl font-extrabold tracking-tight text-ink-primary sm:text-3xl">

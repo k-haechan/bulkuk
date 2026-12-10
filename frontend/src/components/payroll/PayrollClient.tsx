@@ -1,7 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { CalendarRange, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarRange,
+  CheckCircle2,
+  Clock,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import type { HourlyBreakdownItem } from "@/lib/payroll/calc";
 import {
   formatBusinessDateKr,
@@ -45,18 +52,51 @@ export interface PayrollEstimateView {
   missingPayTerm: boolean;
 }
 
+/**
+ * `UNAVAILABLE`: 급여 계산에 필요한 기록을 읽지 못해 금액을 보증할 수 없는 상태.
+ * `NOT_PAY_TARGET`: 관리자 정산과 같은 지급 대상 판정(`isEligiblePayrollTarget`)에서 빠지는 달.
+ */
+export type PayrollEstimateState =
+  | { status: "ESTIMATED"; estimate: PayrollEstimateView }
+  | { status: "UNAVAILABLE" }
+  | { status: "NOT_PAY_TARGET" };
+
 interface PayrollClientProps {
   staffName: string;
   roleLabel: string;
   selectedMonth: string;
   availableMonths: string[];
   snapshot: PayrollSnapshotView | null;
-  estimate: PayrollEstimateView | null;
+  estimateState: PayrollEstimateState;
 }
 
 function formatYearMonthKr(ym: string): string {
   const [y, m] = ym.split("-");
   return `${y}년 ${Number(m)}월`;
+}
+
+function RetryNotice({ message }: { message: string }) {
+  const router = useRouter();
+
+  return (
+    <div
+      role="alert"
+      className="mt-4 rounded-[12px] border border-[#6b433b] bg-[#2e201d] p-4 text-[#f0b49f]"
+    >
+      <p className="flex items-start gap-2 text-sm font-bold">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        {message}
+      </p>
+      <button
+        type="button"
+        onClick={() => router.refresh()}
+        className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-4 text-sm font-semibold text-ink-primary transition-colors hover:bg-[#34392f]"
+      >
+        <RefreshCw className="h-4 w-4" />
+        다시 불러오기
+      </button>
+    </div>
+  );
 }
 
 export function PayrollClient({
@@ -65,42 +105,68 @@ export function PayrollClient({
   selectedMonth,
   availableMonths,
   snapshot,
-  estimate,
+  estimateState,
 }: PayrollClientProps) {
   const router = useRouter();
 
+  const estimate =
+    estimateState.status === "ESTIMATED" ? estimateState.estimate : null;
   const isConfirmed = Boolean(snapshot);
   const payType: PayType = snapshot?.payType ?? estimate?.payType ?? "HOURLY";
 
+  const header = (
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="text-xs font-semibold text-accent-amber">
+          {staffName} ({roleLabel}) · 본인 정산 내역 전용
+        </p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink-primary">
+          내 급여
+        </h1>
+      </div>
+
+      <label className="flex items-center gap-2 rounded-[10px] border border-border-line bg-bg-surface px-3 py-2">
+        <CalendarRange className="h-4 w-4 text-accent-amber" />
+        <select
+          aria-label="정산월 선택"
+          value={selectedMonth}
+          onChange={(e) => router.push(`/payroll?month=${e.target.value}`)}
+          className="bg-transparent text-sm font-bold tabular-nums text-ink-primary focus:outline-none"
+        >
+          {availableMonths.map((ym) => (
+            <option key={ym} value={ym} className="bg-[#20221f] text-ink-primary">
+              {formatYearMonthKr(ym)}
+            </option>
+          ))}
+        </select>
+      </label>
+    </header>
+  );
+
+  if (!snapshot && !estimate) {
+    return (
+      <div className="mx-auto flex w-full max-w-[820px] flex-col gap-5 pb-10">
+        {header}
+        <section className="rounded-[16px] border border-border-line bg-bg-surface p-5">
+          <p className="text-xs font-semibold text-ink-muted">
+            {formatYearMonthKr(selectedMonth)}
+          </p>
+          {estimateState.status === "UNAVAILABLE" ? (
+            <RetryNotice message="급여 계산에 필요한 기록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." />
+          ) : (
+            <p className="mt-4 rounded-[11px] border border-border-line bg-bg-elevated p-4 text-sm text-ink-muted">
+              선택한 달은 근무 기간(입사일~퇴사일) 밖이라 급여 지급 대상이 아니에요.
+              입사일·퇴사일이 다르다면 사장님께 문의해 주세요.
+            </p>
+          )}
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-[820px] flex-col gap-5 pb-10">
-      {/* Header */}
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold text-accent-amber">
-            {staffName} ({roleLabel}) · 본인 정산 내역 전용
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink-primary">
-            내 급여
-          </h1>
-        </div>
-
-        <label className="flex items-center gap-2 rounded-[10px] border border-border-line bg-bg-surface px-3 py-2">
-          <CalendarRange className="h-4 w-4 text-accent-amber" />
-          <select
-            aria-label="정산월 선택"
-            value={selectedMonth}
-            onChange={(e) => router.push(`/payroll?month=${e.target.value}`)}
-            className="bg-transparent text-sm font-bold tabular-nums text-ink-primary focus:outline-none"
-          >
-            {availableMonths.map((ym) => (
-              <option key={ym} value={ym} className="bg-[#20221f] text-ink-primary">
-                {formatYearMonthKr(ym)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </header>
+      {header}
 
       {/* Summary Hero Card */}
       <section className="rounded-[16px] border border-border-line bg-bg-surface p-5">
@@ -297,6 +363,8 @@ export function PayrollClient({
               </li>
             ))}
           </ul>
+        ) : estimateState.status === "UNAVAILABLE" ? (
+          <RetryNotice message="출퇴근 상세 내역을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." />
         ) : (
           <p className="mt-4 rounded-[11px] border border-border-line bg-bg-elevated p-5 text-center text-xs text-ink-muted">
             {payType === "MONTHLY"
