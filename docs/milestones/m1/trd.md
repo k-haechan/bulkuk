@@ -184,7 +184,7 @@
 
 * **유니크 제약:** `UNIQUE (store_id, business_date, profile_id)` (1영업일 1인 1레코드 기본; 분할 근무 필요 시 추후 확장)
 * 같은 매장·직원의 미퇴근 행은 최대 한 건으로 제한한다. `VOID`는 미퇴근 판단에서 제외한다. 퇴근 시각은 출근 시각보다 늦어야 하며 휴게 분은 실제 경과 시간을 넘을 수 없다.
-* `open_store`는 동일 매장·영업일의 미연결 근태를 오픈과 같은 트랜잭션에서 연결한다. 오픈 없이 영업일이 지난 경우 기존 `adjustAttendance`로 실제 근무(`WORKED`) 또는 미근무(`VOID`)를 확인한다. 둘 다 `operation_id IS NULL`과 `ADJUSTED` 감사 필드를 유지한다. `WORKED`에는 유효한 출퇴근 시각과 시급제의 실제 휴게 분이 필요하다. `VOID`는 시각과 사유를 보존하고 집계에서 제외한다.
+* `open_store`는 동일 매장·영업일의 미연결 근태를 오픈과 같은 트랜잭션에서 연결한다. 오픈 없이 영업일이 지난 경우 기존 `adjustAttendance`로 실제 근무(`WORKED`) 또는 미근무(`VOID`)를 확인한다. 둘 다 `operation_id IS NULL`과 `ADJUSTED` 감사 필드를 유지한다. `WORKED`에는 유효한 출퇴근 시각과 시급제의 실제 휴게 분이 필요하다. `VOID`는 시각과 사유를 보존하고 집계에서 제외한다. `VOID`로 확인한 행에 출퇴근 시각 전체 입력(일반 보정)을 보내면 `VOID_ATTENDANCE_NOT_ADJUSTABLE`로 거부한다. 그 경로는 확인 결과를 바꾸지 않아, 받아 주면 보정된 근무로 보이면서 급여에서 빠지기 때문이다. 실제로 근무한 날이면 `WORKED` 확인으로 시각과 함께 다시 종결한다.
 * **관리자 보정 입력 검증([ADR-0012](../../adr/0012-근태-보정-입력-검증과-본인-보정-허용.md)).** `adjust_attendance`는 아직 오지 않은 영업일을 거부한다(`ADJUSTMENT_BUSINESS_DATE_IN_FUTURE`). 출근 시각은 해당 영업일 창(당일 06:00 ~ 다음 날 06:00 KST) 안이어야 한다(`CLOCK_IN_OUTSIDE_BUSINESS_DATE`). 퇴근 시각은 현재 시각 이전(`CLOCK_TIME_IN_FUTURE`)이고 출근 후 24시간 이내(`ATTENDANCE_SPAN_TOO_LONG`)여야 한다. 자정을 넘긴 새벽 퇴근과 영업일 창을 넘긴 늦은 퇴근은 이 범위 안에서 정상이다. 오픈 없이 지난 근태를 `WORKED`로 종결할 때도 같은 검사를 적용한다.
 * 매니저는 본인 근태도 보정할 수 있다. 보정자(`adjusted_by`)에 본인이 남고 `ATTENDANCE_ADJUSTED` 알림이 나가므로 사장이 사후에 확인한다.
 * 휴게 분만 고치는 경우에도 사유가 필수이며 `adjusted_by`, `adjusted_at`, `adjustment_reason`을 남긴다. `status`는 기존 GPS 기록 상태를 그대로 둔다.

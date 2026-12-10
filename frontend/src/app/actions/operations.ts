@@ -196,6 +196,12 @@ function mapOperationsRpcError(raw: string): { code: string; message: string } {
       message: "퇴근 체크까지 끝난 기록만 휴게시간을 수정할 수 있습니다.",
     };
   }
+  if (upper.includes("VOID_ATTENDANCE_NOT_ADJUSTABLE")) {
+    return {
+      code: "VOID_ATTENDANCE_NOT_ADJUSTABLE",
+      message: "미근무(무효)로 확인한 출퇴근 기록은 시각을 다시 입력할 수 없습니다.",
+    };
+  }
   if (upper.includes("INVALID_CLOCK_ORDER")) {
     return {
       code: "INVALID_CLOCK_ORDER",

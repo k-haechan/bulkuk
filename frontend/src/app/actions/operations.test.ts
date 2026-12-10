@@ -401,6 +401,7 @@ describe("adjustAttendanceAction: server-confirmed names and input validation co
     ["CLOCK_TIME_IN_FUTURE", "현재 시각보다 늦은"],
     ["ATTENDANCE_SPAN_TOO_LONG", "24시간 이내"],
     ["ADJUSTMENT_REASON_REQUIRED", "보정 사유"],
+    ["VOID_ATTENDANCE_NOT_ADJUSTABLE", "미근무(무효)"],
   ])("maps %s to its own Korean message and sends no alert", async (rpcCode, phrase) => {
     mockGetSession.mockResolvedValueOnce(managerSession);
     mockAdminRpc.mockResolvedValueOnce({

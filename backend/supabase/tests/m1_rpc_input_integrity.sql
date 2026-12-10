@@ -14,6 +14,7 @@
 --   F. 실행 권한           새·재정의 함수의 PUBLIC/anon/authenticated 회수
 --   G. 시도 제한 테이블    로그인 세션의 직접 접근·카운터 초기화 불가
 --   H. 필요 물품           구매 완료 건 내용 수정은 사장만(상태 전환·미완료 건 수정은 유지)
+--   I. 오픈 없는 날 VOID   전체 보정으로 시각 재입력 거부, WORKED 재확인 후 급여 반영 (#56)
 --
 -- 날짜는 전부 kst_business_date(now()) 기준 상대값으로 만든다(CI 는 아무 시각에나 돈다).
 -- ============================================================================
@@ -1140,6 +1141,152 @@ BEGIN
     'H6 failed: a non-session path must not be blocked by the guard';
 
   RAISE NOTICE 'ALL SUPPLY REQUEST GUARD TESTS PASSED!';
+END;
+$$;
+
+-- I. 오픈 없는 날 VOID 로 확인한 근태 (GitHub Issue #56)
+--    전체 보정(Case 3)은 no_open_resolution 을 바꾸지 않는다. VOID 행에 시각을 다시 넣으면
+--    ADJUSTED 로 보이지만 급여에서 빠지므로 거부한다. 바로잡는 길은 WORKED 확인(Case 1)이다.
+--    급여 반영까지 보려고 지난달 날짜와 전용 매장을 쓴다(확정하면 그 달이 잠긴다).
+DO $$
+DECLARE
+  v_store_id uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa56';
+  v_owner_auth uuid := 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbb5601';
+  v_owner_id uuid := 'eeeeeeee-eeee-eeee-eeee-eeeeeeee5601';
+  v_void_crew uuid := 'eeeeeeee-eeee-eeee-eeee-eeeeeeee5602';
+  v_open_crew uuid := 'eeeeeeee-eeee-eeee-eeee-eeeeeeee5603';
+  v_started date := public.kst_business_date(now()) - 400;
+  v_month date := (date_trunc('month', public.kst_business_date(now())) - interval '1 month')::date;
+  v_ym char(7);
+  v_no_open_day date;
+  v_open_day date;
+  v_op_id uuid;
+  v_before public.attendance_logs%ROWTYPE;
+  v_att public.attendance_logs%ROWTYPE;
+  v_res jsonb;
+  v_err text;
+  v_minutes integer;
+  v_base_pay integer;
+BEGIN
+  v_ym := to_char(v_month, 'YYYY-MM');
+  v_no_open_day := v_month + 4;
+  v_open_day := v_month + 9;
+
+  INSERT INTO auth.users (id, email) VALUES (v_owner_auth, 'i56-void-owner@test.local');
+  INSERT INTO public.stores (id, name, latitude, longitude, allowed_radius_m)
+  VALUES (v_store_id, '벌컥 미근무재입력테스트점', 37.5085, 127.1095, 40);
+  INSERT INTO public.profiles (id, store_id, auth_user_id, name, role, is_active) VALUES
+    (v_owner_id, v_store_id, v_owner_auth, '무효사장', 'OWNER', true),
+    (v_void_crew, v_store_id, NULL, '무효크루', 'CREW', true),
+    (v_open_crew, v_store_id, NULL, '오픈일크루', 'CREW', true);
+  INSERT INTO public.employee_pay_profiles (profile_id, store_id, employment_started_on) VALUES
+    (v_void_crew, v_store_id, v_started),
+    (v_open_crew, v_store_id, v_started);
+  INSERT INTO public.employee_pay_terms
+    (profile_id, store_id, effective_from, pay_type, hourly_wage, rounding_unit, default_break_minutes)
+  VALUES
+    (v_void_crew, v_store_id, v_started, 'HOURLY', 10000, 10, 0),
+    (v_open_crew, v_store_id, v_started, 'HOURLY', 10000, 10, 0);
+
+  -- 오픈 행이 없는 날의 미연결 출근 기록(17:00 ~ 23:00)을 미근무(VOID)로 확인한다.
+  INSERT INTO public.attendance_logs (store_id, business_date, profile_id, clock_in_at, clock_out_at)
+  VALUES (
+    v_store_id, v_no_open_day, v_void_crew,
+    (v_no_open_day::timestamp + interval '17 hours') AT TIME ZONE 'Asia/Seoul',
+    (v_no_open_day::timestamp + interval '23 hours') AT TIME ZONE 'Asia/Seoul'
+  );
+  v_res := public.adjust_attendance(
+    v_owner_auth, v_void_crew, v_no_open_day, NULL, NULL, NULL, '매장 휴무 · 미근무 오작동', 'VOID', false
+  );
+  ASSERT (v_res ->> 'no_open_resolution') = 'VOID',
+    format('I0 failed: fixture must resolve the no-open row as VOID, got %s', v_res::text);
+  SELECT * INTO v_before FROM public.attendance_logs
+  WHERE store_id = v_store_id AND business_date = v_no_open_day AND profile_id = v_void_crew;
+
+  -- I1. VOID 행에 전체 보정으로 시각을 다시 넣으면 거부하고, 행은 그대로 둔다.
+  v_err := NULL;
+  BEGIN
+    PERFORM public.adjust_attendance(
+      v_owner_auth, v_void_crew, v_no_open_day,
+      (v_no_open_day::timestamp + interval '18 hours') AT TIME ZONE 'Asia/Seoul',
+      (v_no_open_day::timestamp + interval '23 hours') AT TIME ZONE 'Asia/Seoul',
+      0, '전체 보정으로 다시 입력', NULL, false
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_err := SQLERRM;
+  END;
+  ASSERT v_err = 'VOID_ATTENDANCE_NOT_ADJUSTABLE',
+    format('I1a failed: full adjustment of a VOID row must be rejected, got %s', COALESCE(v_err, 'NO_ERROR'));
+  SELECT * INTO v_att FROM public.attendance_logs WHERE id = v_before.id;
+  ASSERT v_att.no_open_resolution = 'VOID'
+     AND v_att.clock_in_at = v_before.clock_in_at
+     AND v_att.clock_out_at = v_before.clock_out_at
+     AND v_att.break_minutes IS NOT DISTINCT FROM v_before.break_minutes
+     AND v_att.adjustment_reason = v_before.adjustment_reason
+     AND v_att.adjusted_at = v_before.adjusted_at,
+    'I1b failed: a rejected full adjustment must leave the VOID row unchanged';
+
+  -- I2. 같은 행을 WORKED 로 다시 확인하면 새 시각(18:00 ~ 23:00, 300분)으로 급여에 들어간다.
+  v_res := public.adjust_attendance(
+    v_owner_auth, v_void_crew, v_no_open_day,
+    (v_no_open_day::timestamp + interval '18 hours') AT TIME ZONE 'Asia/Seoul',
+    (v_no_open_day::timestamp + interval '23 hours') AT TIME ZONE 'Asia/Seoul',
+    0, '실제 근무 확인', 'WORKED', false
+  );
+  ASSERT (v_res ->> 'no_open_resolution') = 'WORKED' AND (v_res ->> 'status') = 'ADJUSTED',
+    format('I2a failed: a VOID row must still be re-resolvable as WORKED, got %s', v_res::text);
+
+  -- I3. 오픈 행이 있는 날의 일반 근태 전체 보정은 그대로 된다(17:00 ~ 23:00 -> 17:00 ~ 22:00).
+  INSERT INTO public.daily_operations
+    (store_id, business_date, status, opened_by, opened_at, prev_handover_confirmed_at,
+     attendance_confirmed_at, no_handover_issue, closed_by, closed_at)
+  VALUES (
+    v_store_id, v_open_day, 'CLOSED', v_owner_id,
+    (v_open_day::timestamp + interval '17 hours') AT TIME ZONE 'Asia/Seoul',
+    (v_open_day::timestamp + interval '17 hours') AT TIME ZONE 'Asia/Seoul',
+    (v_open_day::timestamp + interval '25 hours') AT TIME ZONE 'Asia/Seoul', true, v_owner_id,
+    (v_open_day::timestamp + interval '25 hours') AT TIME ZONE 'Asia/Seoul'
+  )
+  RETURNING id INTO v_op_id;
+  INSERT INTO public.attendance_logs
+    (store_id, business_date, operation_id, profile_id, clock_in_at, clock_out_at, break_minutes)
+  VALUES (
+    v_store_id, v_open_day, v_op_id, v_open_crew,
+    (v_open_day::timestamp + interval '17 hours') AT TIME ZONE 'Asia/Seoul',
+    (v_open_day::timestamp + interval '23 hours') AT TIME ZONE 'Asia/Seoul', 0
+  );
+  v_res := public.adjust_attendance(
+    v_owner_auth, v_open_crew, v_open_day,
+    (v_open_day::timestamp + interval '17 hours') AT TIME ZONE 'Asia/Seoul',
+    (v_open_day::timestamp + interval '22 hours') AT TIME ZONE 'Asia/Seoul',
+    0, '퇴근 체크 누락', NULL, false
+  );
+  ASSERT (v_res ->> 'status') = 'ADJUSTED',
+    format('I3a failed: full adjustment on an open-day row must still succeed, got %s', v_res::text);
+  SELECT * INTO v_att FROM public.attendance_logs
+  WHERE store_id = v_store_id AND business_date = v_open_day AND profile_id = v_open_crew;
+  ASSERT v_att.status = 'ADJUSTED' AND v_att.operation_id = v_op_id AND v_att.no_open_resolution IS NULL
+     AND v_att.clock_out_at = (v_open_day::timestamp + interval '22 hours') AT TIME ZONE 'Asia/Seoul',
+    'I3b failed: full adjustment must keep the operation link and store the new clock-out';
+
+  -- I4. 확정하면 두 직원 모두 300분 · 50,000원 · 보정 1건으로 잡힌다.
+  v_res := public.confirm_payroll(v_owner_auth, v_ym, '{}'::jsonb);
+  ASSERT (v_res ->> 'ok')::boolean = true,
+    format('I4a failed: the month must confirm once the VOID row is re-resolved, got %s', v_res::text);
+  SELECT total_work_minutes, base_pay INTO v_minutes, v_base_pay
+  FROM public.payroll_snapshots
+  WHERE store_id = v_store_id AND profile_id = v_void_crew AND year_month = v_ym;
+  ASSERT v_minutes = 300 AND v_base_pay = 50000,
+    format('I4b failed: the re-resolved WORKED row must count in payroll (300 min, 50000), got %s min, %s',
+      v_minutes, v_base_pay);
+  SELECT total_work_minutes, base_pay INTO v_minutes, v_base_pay
+  FROM public.payroll_snapshots
+  WHERE store_id = v_store_id AND profile_id = v_open_crew AND year_month = v_ym;
+  ASSERT v_minutes = 300 AND v_base_pay = 50000,
+    format('I4c failed: the adjusted open-day row must count in payroll (300 min, 50000), got %s min, %s',
+      v_minutes, v_base_pay);
+
+  RAISE NOTICE 'ALL VOID ATTENDANCE RE-ENTRY TESTS PASSED!';
 END;
 $$;
 
