@@ -1,12 +1,15 @@
 -- ============================================================================
 -- Bulkuk (벌컥) M1 결정 후속 회귀 테스트 (PostgreSQL 17, GitHub Issue #64)
--- 대상 마이그레이션: 20261213000100_m1_session_update_column_guards.sql
+-- 대상 마이그레이션: 20261213000100_m1_session_update_column_guards.sql (A, B)
+--                    20261213000200_m1_shift_retired_assignee_edit.sql (C)
 -- 빈 DB 에 전체 마이그레이션을 적용한 뒤 실행한다. 전체를 ROLLBACK 으로 감싼다.
 --
 --   A. supply_requests    로그인 세션의 직접 UPDATE 는 허용 밖 열을 바꿀 수 없고, 구매자·구매 시각은
 --                         DB 가 채운다. 앱의 구매 완료·되돌리기·내용 수정은 그대로 된다.
 --   B. support_inquiries  사장 세션은 상태·답변 메모만 바꾸고, 해결 시각은 DB 가 채운다.
 --   두 테이블 모두 service_role 경로는 검사하지 않는다.
+--   C. update_shift       퇴사자의 일정은 담당자를 그대로 두면 시간을 고칠 수 있고,
+--                         퇴사자에게 새로 배정하는 것은 계속 거부한다.
 --
 -- Supabase 는 public 테이블에 anon · authenticated · service_role 기본 권한(ALL)을 주고, 마이그레이션은
 -- 두 테이블에서 anon 권한만 회수한다. CI 의 빈 PostgreSQL 에는 그 기본 권한이 없으므로 같은 권한을
@@ -254,6 +257,99 @@ BEGIN
         v_owner_id::text, '<사장>'), v_mgr_id::text, '<매니저>'), v_crew_id::text, '<크루>');
   END IF;
   RAISE NOTICE 'ALL % SESSION UPDATE GUARD CASES PASSED!', v_total;
+END;
+$$;
+
+-- ============================================================================
+-- C. update_shift: 퇴사자에게 배정된 일정
+--    어제 출근 기록이 있는 크루가 어제 날짜로 퇴사 처리됐다. 그 일정의 퇴근 예정 시각을 고치는 것은
+--    담당자가 그대로이므로 허용하고, 퇴사자에게 새로 배정하는 것과 출근 기록이 있는 일정을 넘기는
+--    것은 계속 거부한다. 서버 전용 RPC 이므로 서버 경로(superuser)로 호출한다.
+-- ============================================================================
+DO $$
+DECLARE
+  v_store_id uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa6465';
+  v_owner_auth uuid := 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbb6411';
+  v_mgr_auth uuid := 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbb6412';
+  v_started date := public.kst_business_date(now()) - 400;
+  v_d date := public.kst_business_date(now()) - 1;
+  v_start timestamptz;
+  v_end timestamptz;
+  v_mgr_id uuid;
+  v_active_id uuid;
+  v_retired_id uuid;
+  v_active_shift uuid;
+  v_retired_shift uuid;
+  v_read_active text;
+  v_read_retired text;
+  v_res jsonb;
+  v_case record;
+  v_got text;
+  v_failures text[] := ARRAY[]::text[];
+  v_total integer := 0;
+BEGIN
+  v_start := (v_d::timestamp + interval '17 hours') AT TIME ZONE 'Asia/Seoul';
+  v_end := (v_d::timestamp + interval '23 hours') AT TIME ZONE 'Asia/Seoul';
+
+  INSERT INTO auth.users (id, email) VALUES
+    (v_owner_auth, 'i64-shift-owner@test.local'),
+    (v_mgr_auth, 'i64-shift-mgr@test.local');
+  INSERT INTO public.stores (id, name, latitude, longitude, allowed_radius_m)
+  VALUES (v_store_id, '벌컥 퇴사자일정테스트점', 37.5085, 127.1095, 40);
+  INSERT INTO public.profiles (store_id, auth_user_id, name, role, is_active)
+  VALUES (v_store_id, v_owner_auth, '일정사장', 'OWNER', true);
+
+  v_res := public.create_staff_profile(v_owner_auth, '일정매니저', 'MANAGER', 'MONTHLY', NULL, 2800000, v_started);
+  v_mgr_id := (v_res ->> 'profile_id')::uuid;
+  UPDATE public.profiles SET auth_user_id = v_mgr_auth WHERE id = v_mgr_id;
+  v_res := public.create_staff_profile(v_owner_auth, '재직크루', 'CREW', 'HOURLY', 12000, NULL, v_started);
+  v_active_id := (v_res ->> 'profile_id')::uuid;
+  v_res := public.create_staff_profile(v_owner_auth, '퇴사크루', 'CREW', 'HOURLY', 12000, NULL, v_started);
+  v_retired_id := (v_res ->> 'profile_id')::uuid;
+
+  v_res := public.create_shift(v_owner_auth, v_active_id, v_d, v_start, v_end, false);
+  v_active_shift := (v_res ->> 'shift_id')::uuid;
+  v_res := public.create_shift(v_owner_auth, v_retired_id, v_d, v_start, v_end, false);
+  v_retired_shift := (v_res ->> 'shift_id')::uuid;
+  INSERT INTO public.attendance_logs (store_id, business_date, profile_id, clock_in_at, clock_out_at)
+  VALUES (v_store_id, v_d, v_retired_id, v_start, v_end);
+  PERFORM public.deactivate_staff(v_owner_auth, v_retired_id, v_d);
+
+  v_read_active := format('SELECT format(''%%s|%%s|%%s'', profile_id, scheduled_start_at, scheduled_end_at) '
+    'FROM public.shifts WHERE id = %L', v_active_shift);
+  v_read_retired := replace(v_read_active, v_active_shift::text, v_retired_shift::text);
+
+  FOR v_case IN
+    SELECT * FROM (VALUES
+      ('C1 퇴사자 일정의 퇴근 예정 시각을 담당자 그대로 정정',
+        format('SELECT public.update_shift(%L, %L, %L, %L, %L, false)',
+          v_mgr_auth, v_retired_shift, v_retired_id, v_start, v_end + interval '30 minutes'),
+        v_read_retired, format('rows=1 %s|%s|%s', v_retired_id, v_start, v_end + interval '30 minutes')),
+      ('C2 재직자 일정을 퇴사자에게 배정',
+        format('SELECT public.update_shift(%L, %L, %L, %L, %L, false)',
+          v_mgr_auth, v_active_shift, v_retired_id, v_start, v_end),
+        v_read_active, 'INVALID_SHIFT_PROFILE'),
+      ('C3 출근 기록이 있는 퇴사자 일정을 재직자에게 넘김',
+        format('SELECT public.update_shift(%L, %L, %L, %L, %L, false)',
+          v_mgr_auth, v_retired_shift, v_active_id, v_start, v_end),
+        v_read_retired, 'SHIFT_HAS_ATTENDANCE')
+    ) AS c(label, write_sql, read_sql, expected)
+  LOOP
+    v_total := v_total + 1;
+    v_got := public._test_probe_write(v_case.write_sql, v_case.read_sql);
+    IF v_got IS DISTINCT FROM v_case.expected THEN
+      v_failures := v_failures || format('%s%s    expected: %s%s    got:      %s',
+        v_case.label, E'\n', v_case.expected, E'\n', v_got);
+    END IF;
+  END LOOP;
+
+  IF cardinality(v_failures) > 0 THEN
+    RAISE EXCEPTION E'% of % retired assignee shift cases failed:\n%',
+      cardinality(v_failures), v_total,
+      replace(replace(array_to_string(v_failures, E'\n'),
+        v_retired_id::text, '<퇴사크루>'), v_active_id::text, '<재직크루>');
+  END IF;
+  RAISE NOTICE 'ALL % RETIRED ASSIGNEE SHIFT CASES PASSED!', v_total;
 END;
 $$;
 
