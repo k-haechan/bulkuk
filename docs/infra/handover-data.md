@@ -381,7 +381,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 | 구분 | 내용 | 근거 |
 | :--- | :--- | :--- |
 | 자동 | Cloudflare가 `main`을 빌드해 `bulkuk-prod`에 배포 | Cloudflare Workers GitHub 연동 ([`cloudflare.md` 2.1절](cloudflare.md#21-bulkuk-prod-main-브랜치)) |
-| 자동 | `prod` DB에 미적용 마이그레이션 적용. **머지에 `backend/supabase/migrations/**`·`config.toml`·워크플로 파일 변경이 들어 있을 때만** 실행됨 | [`deploy-prod.yml`](../../.github/workflows/deploy-prod.yml) |
+| 자동 | `prod` DB에 미적용 마이그레이션 적용. **머지에 `backend/supabase/migrations/**`·`config.toml`·워크플로 파일 변경이 들어 있을 때만** 실행됨. 잡은 `main`만 허용하는 `prod` Environment로 실행됨 | [`deploy-prod.yml`](../../.github/workflows/deploy-prod.yml) |
 | 자동 | PR·푸시 검증(`frontend-verify`, `db-verify`) | [`ci.yml`](../../.github/workflows/ci.yml) |
 | 자동 | 매일 06:00 KST Keep-Alive 호출 | [`daily-maintenance-sync.yml`](../../.github/workflows/daily-maintenance-sync.yml) |
 | 사람 | Cloudflare 런타임·빌드 변수와 Secrets 등록 | 저장소에 값이 없음 |
@@ -400,6 +400,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 - [ ] 카카오 디벨로퍼스 콘솔에서 동의 화면에 보이는 **앱 이름·앱 아이콘**을 확인합니다. 친구와 직원이 첫 로그인 때 보는 화면입니다. `prod` Supabase의 Callback URL이 Redirect URI에 등록돼 있는지도 함께 봅니다([`integrations.md` 2절](integrations.md#2-kakao-developers-oauth-인증)).
 - [ ] `prod` Supabase → Authentication의 Site URL과 Redirect URLs가 `prod` 앱 주소인지 확인합니다([`supabase.md` 4.1절](supabase.md#41-url-configuration)).
 - [ ] GitHub 저장소 Secrets 7종이 등록돼 있는지 확인합니다([`README.md` 4.2절](README.md#42-github-actions-저장소-secrets-7종)).
+- [ ] GitHub `prod` Environment를 `main`만 허용하도록 만들고 `SUPABASE_PROJECT_ID_PROD`·`SUPABASE_DB_PASSWORD_PROD`를 그곳으로 옮깁니다([`README.md` 4.2절의 6단계](README.md#prod-environment-prod-db-배포-보호)). 아직 옮기지 않았어도 배포는 저장소 시크릿으로 동작합니다.
 - [ ] `main`에 없는 마이그레이션 목록을 확인합니다: `git diff --stat origin/main origin/dev -- backend/supabase/migrations`.
 - [ ] `[확인 2]`에서 확정 급여(15·16 중 하나라도 1 이상)가 나왔다면 4절 초기화를 먼저 끝냅니다. 이번 머지에 급여 불변 트리거 마이그레이션(`20261209000100`)이 들어 있으면, 머지 뒤에는 SQL Editor로도 지울 수 없습니다([4.5절](#45-급여-스냅샷-불변성-트리거)).
 - [ ] `dev`에서 같은 코드가 `bulkuk-dev`에 배포돼 손으로 확인된 상태인지 봅니다.

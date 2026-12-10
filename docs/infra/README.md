@@ -119,6 +119,21 @@ GitHub Repository Settings → **Secrets and variables → Actions**에 등록�
 | `CRON_SECRET` | `daily-maintenance-sync.yml` | `POST /api/cron/daily-sync` 호출용 `X-Cron-Secret` 헤더 (`prod` Worker와 동일 값) |
 | `PROD_APP_URL` | `daily-maintenance-sync.yml` | 운영 앱 베이스 URL (후행 슬래시 유무 무관, 워크플로우에서 정규화) |
 
+#### `prod` Environment (prod DB 배포 보호)
+
+`deploy-prod.yml`의 `db-push-prod` 잡은 `environment: prod`로 실행됩니다. 잡 조건 `if: github.ref == 'refs/heads/main'`은 수동 실행 때 고른 브랜치의 워크플로우 파일을 쓰므로, 이 조건이 없는 예전 브랜치를 고르면 막지 못합니다. `main`만 허용하는 `prod` Environment에 prod 시크릿 2종을 두고 저장소 시크릿에서 지우면, 다른 브랜치에서는 prod DB 비밀번호를 읽을 수 없습니다. 승인자는 지정하지 않으므로 `main` 머지 뒤 배포는 지금처럼 바로 실행됩니다.
+
+Environment를 만들고 시크릿을 옮기는 일은 저장소 소유자가 직접 합니다. 옮기기 전에는 저장소 시크릿을 그대로 읽으므로 워크플로우는 어느 상태에서도 동작합니다. `prod`라는 Environment가 없을 때 잡이 실행되면 GitHub가 규칙 없는 `prod`를 자동으로 만들고, 이 경우 1단계에서 새로 만들지 않고 목록의 `prod`를 엽니다.
+
+1. GitHub 저장소 → **Settings → Environments → New environment**에서 이름을 `prod`로 입력하고 **Configure environment**를 누릅니다.
+2. **Deployment protection rules**의 `Required reviewers`와 `Wait timer`는 체크하지 않습니다.
+3. **Deployment branches and tags**를 `No restriction`에서 `Selected branches and tags`로 바꾸고, **Add deployment branch or tag rule**에서 Ref type `Branch`, Name pattern `main`을 입력해 **Add rule**을 누릅니다.
+4. **Environment secrets → Add environment secret**으로 `SUPABASE_PROJECT_ID_PROD`와 `SUPABASE_DB_PASSWORD_PROD`를 저장소 시크릿과 같은 이름·값으로 등록합니다. 저장소 시크릿 값은 다시 볼 수 없으므로 Project Ref는 Supabase `prod` 프로젝트 → Project Settings → General에서 확인합니다. DB 비밀번호를 모르면 Project Settings → Database에서 재설정하고 새 값을 넣습니다. 이 비밀번호는 이 워크플로우와 로컬 Supabase CLI에서만 씁니다.
+5. **Actions → Deploy Prod DB Migrations (Supabase) → Run workflow**에서 `main`을 골라 실행하고, 잡이 `prod` Environment로 성공하는지 확인합니다.
+6. **Settings → Secrets and variables → Actions → Repository secrets**에서 `SUPABASE_PROJECT_ID_PROD`와 `SUPABASE_DB_PASSWORD_PROD`를 삭제합니다. 5단계가 성공한 뒤에 지웁니다. `SUPABASE_ACCESS_TOKEN`은 `deploy-dev.yml`도 쓰므로 저장소 시크릿에 둡니다.
+
+6단계까지 마치면 위 표의 7종 중 `*_PROD` 2종은 저장소가 아니라 `prod` Environment에 있습니다.
+
 ### 4.3 로컬 개발 환경 (`frontend/.env.local`)
 
 1. [`frontend/.env.example`](../../frontend/.env.example)을 `frontend/.env.local`로 복사합니다(`.gitignore` 대상, 커밋 금지).
