@@ -201,9 +201,10 @@ export function buildDayEntries({
         };
       }
       const clockIn = formatKstTime(att.clockInAt);
-      return isToday
-        ? { kind: "WORKING", label: `${clockIn}~근무 중` }
-        : { kind: "MISSING_CLOCK_OUT", label: `${clockIn}~퇴근 미체크` };
+      // 마감한 오늘은 끝난 영업일이다. 마감은 사장의 미퇴근을 막지 않는다.
+      return over
+        ? { kind: "MISSING_CLOCK_OUT", label: `${clockIn}~퇴근 미체크` }
+        : { kind: "WORKING", label: `${clockIn}~근무 중` };
     }
     if (shift?.isAbsent) return { kind: "ABSENT", label: "미근무" };
     if (!shift || (over && attendancesLoaded)) {
@@ -298,12 +299,17 @@ export function timelineBar(
   return { leftPct, widthPct: Math.max(((end - start) / span) * 100, 0) };
 }
 
+const MAX_TIMELINE_TICKS = 12;
+
 export function timelineHourTicks(
   range: TimelineRange,
 ): { label: string; leftPct: number }[] {
   const span = range.endMs - range.startMs;
+  // 하루 영업은 12시간 안쪽이라 1시간 간격이다. 퇴근 체크가 며칠 뒤에 찍힌 기록처럼
+  // 범위가 길면 눈금이 겹치지 않게 간격을 넓힌다.
+  const stepMs = Math.ceil(span / HOUR_MS / MAX_TIMELINE_TICKS) * HOUR_MS;
   const ticks: { label: string; leftPct: number }[] = [];
-  for (let ms = range.startMs; ms < range.endMs; ms += HOUR_MS) {
+  for (let ms = range.startMs; ms < range.endMs; ms += stepMs) {
     const kstHour = (new Date(ms).getUTCHours() + KST_OFFSET_HOURS) % 24;
     ticks.push({
       label: String(kstHour).padStart(2, "0"),

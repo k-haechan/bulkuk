@@ -189,6 +189,20 @@ describe("isDayOver (지난 영업일 판정)", () => {
 });
 
 describe("buildDayEntries (날짜 칸에 보여 줄 사람별 기록)", () => {
+  it("마감한 오늘에 퇴근 체크가 없는 출근 기록은 '근무 중'이 아니라 '퇴근 미체크'다", () => {
+    // 마감은 사장의 미퇴근을 막지 않으므로, 마감한 날에도 퇴근 체크 없는 기록이 남을 수 있다.
+    const entries = buildDayEntries({
+      businessDate: TODAY,
+      todayBusinessDate: TODAY,
+      dayStatus: "CLOSED",
+      shifts: [],
+      attendances: [attendance("사장", TODAY, { clockOutAt: null })],
+    });
+
+    expect(entries[0]?.kind).toBe("MISSING_CLOCK_OUT");
+    expect(entries[0]?.label).toBe("16:55~퇴근 미체크");
+  });
+
   it("출퇴근 기록을 불러오지 못했으면 지난 날 일정에 '출근 기록 없음'이라고 단정하지 않는다", () => {
     const entries = buildDayEntries({
       businessDate: "2026-12-08",
@@ -421,6 +435,17 @@ describe("타임라인 좌표", () => {
 
     expect(ticks.map((t) => t.label)).toEqual(["22", "23", "00", "01"]);
     expect(ticks.map((t) => t.leftPct)).toEqual([0, 25, 50, 75]);
+  });
+
+  it("퇴근 체크가 며칠 뒤에 찍혀 범위가 길어져도 눈금이 겹칠 만큼 늘지 않는다", () => {
+    const ticks = timelineHourTicks({
+      startMs: Date.parse("2026-12-07T07:00:00.000Z"), // 12/7 16:00 KST
+      endMs: Date.parse("2026-12-09T09:00:00.000Z"), // 12/9 18:00 KST, 50시간
+    });
+
+    expect(ticks.length).toBeLessThanOrEqual(12);
+    expect(ticks[0]).toEqual({ label: "16", leftPct: 0 });
+    expect(ticks[1]?.label).toBe("21"); // 5시간 간격
   });
 });
 
