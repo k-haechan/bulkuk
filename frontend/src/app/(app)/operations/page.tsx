@@ -96,7 +96,7 @@ export default async function OperationsPage() {
   const [
     storeRes,
     profilesRes,
-    operationStates,
+    operationStatesRes,
     todayOpRes,
     prevClosedRes,
     openManualsRes,
@@ -312,6 +312,7 @@ export default async function OperationsPage() {
         })
       : [];
 
+  const operationStates = operationStatesRes.ok ? operationStatesRes.states : [];
   const prevUnclosedDate =
     operationStates.find(
       (op) => op.status === "OPENED" && op.businessDate < todayBusinessDate,
