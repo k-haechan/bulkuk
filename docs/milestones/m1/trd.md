@@ -231,8 +231,10 @@
 | `device_context` | `jsonb` | NOT NULL, DEFAULT `'{}'::jsonb` | 비식별 진단 정보 (`routePath`, `viewport`, `platform`, `appMode`(`standalone`/`browser`), `online`) — 서버에서 허용 키만 정제해 저장, PII·토큰 제외 |
 | `status` | `inquiry_status` | NOT NULL, DEFAULT `'OPEN'` | `OPEN` / `IN_PROGRESS` / `RESOLVED` |
 | `resolution_note` | `text` | NULLABLE | 처리 답변 메모 |
-| `resolved_at` | `timestamptz` | NULLABLE | 해결 완료 시각 |
+| `resolved_at` | `timestamptz` | NULLABLE | 해결 완료 시각 (`RESOLVED`로 바뀐 DB 시각) |
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
+
+* **로그인 세션 수정 범위(DB 2차 강제):** RLS는 행 단위라 열과 값을 가르지 못한다. 그래서 `BEFORE UPDATE` 트리거 `trg_support_inquiries_guard_session_update`가 로그인 세션의 직접 수정을 `status`·`resolution_note`로 제한한다. 작성자·분류·제목·본문 등 다른 열을 바꾸면 `SUPPORT_INQUIRY_COLUMN_READ_ONLY`로 거부한다. `resolved_at`은 보낸 값과 관계없이 DB가 정한다. `RESOLVED`로 바뀌면 `now()`, `RESOLVED`를 유지하면 이전 값, 다른 상태로 바뀌면 `NULL`이다. `auth.uid()`가 없는 경로(`service_role`, 개발자 대시보드 SQL)는 검사하지 않는다([ADR-0016](../../adr/0016-로그인-세션-직접-수정-열-제한-트리거.md)).
 
 #### `recipes` — 매장 레시피북 (주류 / 음식)
 | 컬럼 | 타입 | 제약 / 기본값 | 설명 |
@@ -278,12 +280,16 @@
 | `urgency` | `supply_urgency` | NOT NULL, DEFAULT `'NORMAL'` | `'NORMAL'`(보통) / `'URGENT'`(긴급) |
 | `status` | `supply_request_status` | NOT NULL, DEFAULT `'NEEDED'` | `'NEEDED'`(필요함) / `'PURCHASED'`(구매 완료) |
 | `requested_by` | `uuid` | FK → `profiles(id)`, NOT NULL | 등록 직원 (`OWNER`/`MANAGER`/`CREW`) |
-| `purchased_by` | `uuid` | FK → `profiles(id)`, NULLABLE | 구매 완료 처리자 (`OWNER`/`MANAGER`) |
-| `purchased_at` | `timestamptz` | NULLABLE | 서버 기준 구매 완료 처리 시각 |
+| `purchased_by` | `uuid` | FK → `profiles(id)`, NULLABLE | 구매 완료 처리자 (`OWNER`/`MANAGER`, DB가 `current_profile_id()`로 기록) |
+| `purchased_at` | `timestamptz` | NULLABLE | 구매 완료 처리 시각 (DB `now()`) |
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
 
 * **인덱스:** `CREATE INDEX idx_supply_requests_store_status ON supply_requests (store_id, status, urgency DESC, created_at DESC);`
-* **구매 완료 건 보호(DB 2차 강제):** `BEFORE UPDATE` 트리거 `trg_supply_requests_guard_purchased`가 `PURCHASED` 행의 물품명·수량 메모·긴급 여부 변경을 사장이 아닌 로그인 세션에서 거부한다(`PURCHASED_SUPPLY_REQUEST_READ_ONLY`). RLS는 행 단위라 "내용 수정"과 "상태 전환"을 가르지 못하기 때문이다. 내용이 그대로인 구매 완료 처리·되돌리기는 통과하며, 되돌린 뒤에는 미완료 건이므로 매니저도 내용을 고칠 수 있다. `auth.uid()`가 없는 경로(`service_role`, 서버 전용 RPC)는 검사하지 않는다.
+* **로그인 세션 수정 범위(DB 2차 강제):** RLS는 행 단위라 "내용 수정"과 "상태 전환", 열과 값을 가르지 못한다. 그래서 `BEFORE UPDATE` 트리거 `trg_supply_requests_guard_purchased`(`_guard_purchased_supply_request`)가 로그인 세션의 직접 수정을 제한한다([ADR-0016](../../adr/0016-로그인-세션-직접-수정-열-제한-트리거.md)).
+  * 바꿀 수 있는 열은 `item_name`·`quantity_note`·`urgency`·`status`뿐이다. 등록자·등록 시각 등 다른 열을 바꾸면 `SUPPLY_REQUEST_COLUMN_READ_ONLY`로 거부한다.
+  * `purchased_by`·`purchased_at`은 보낸 값과 관계없이 DB가 정한다. `PURCHASED`로 바뀌면 `current_profile_id()`·`now()`, `PURCHASED`를 유지하면 이전 값, `NEEDED`면 `NULL`이다.
+  * `PURCHASED` 행의 물품명·수량 메모·긴급 여부 변경은 사장이 아니면 거부한다(`PURCHASED_SUPPLY_REQUEST_READ_ONLY`). 내용이 그대로인 구매 완료 처리·되돌리기는 통과하며, 되돌린 뒤에는 미완료 건이므로 매니저도 내용을 고칠 수 있다.
+  * `auth.uid()`가 없는 경로(`service_role`, 서버 전용 RPC)는 검사하지 않는다.
 
 ### 1.3 Supabase Storage 비공개 버킷 (`inquiry-screenshots`, `recipe-images`, `manual-images`)
 * **공통 정책 ([ADR-0006](../../adr/0006-클라이언트-직통-storage-업로드-및-고유-uuid-경로.md)):** 비공개(Private) 버킷, 허용 MIME(`image/jpeg`, `image/png`, `image/webp`), 최대 파일 크기 **5MB**. 프론트엔드에서 최대 폭 `1280px`로 리사이즈·압축한 뒤 **클라이언트에서 Supabase Storage로 직접 업로드**하고 Server Action에는 경로 문자열만 전달한다.
@@ -352,10 +358,10 @@
 | `attendance_logs` | 소속 매장 SELECT | 소속 매장 SELECT | 본인 행 SELECT |
 | `payroll_runs` | 소속 매장 SELECT | 접근 불가 | 접근 불가 |
 | `payroll_snapshots` | 소속 매장 SELECT | 본인 행 SELECT | 본인 행 SELECT |
-| `support_inquiries` | 소속 매장 SELECT / INSERT / UPDATE(상태·답변 메모) | 본인 행 SELECT / INSERT | 본인 행 SELECT / INSERT |
+| `support_inquiries` | 소속 매장 SELECT / INSERT / UPDATE(상태·답변 메모만. 다른 열 변경 거부와 `resolved_at` 기록은 DB 트리거 `trg_support_inquiries_guard_session_update`(1.2절)가 강제) | 본인 행 SELECT / INSERT | 본인 행 SELECT / INSERT |
 | `recipes` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
 | `operation_manuals` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |
-| `supply_requests` | 소속 매장 전체 CRUD | 소속 매장 SELECT / INSERT / UPDATE(구매 완료·재오픈·수정 — RLS는 행 상태·등록자를 구분하지 않으며, 완료(`PURCHASED`) 건의 내용 수정 차단은 `updateSupplyRequest` Server Action이 강제하고, 로그인 세션 경로는 DB 트리거 `trg_supply_requests_guard_purchased`(1.2절)로도 2차 강제) / 본인 미완료(`NEEDED`) 건 DELETE | 소속 매장 SELECT / INSERT / 본인 미완료(`NEEDED`) 건 UPDATE(`WITH CHECK (status = 'NEEDED' AND purchased_by IS NULL AND purchased_at IS NULL)`) · DELETE |
+| `supply_requests` | 소속 매장 SELECT / INSERT / DELETE, UPDATE(물품명·수량 메모·긴급 여부·상태만. 구매자·구매 시각은 DB가 채움 — 1.2절 트리거) | 소속 매장 SELECT / INSERT / UPDATE(구매 완료·재오픈·수정. 바꿀 수 있는 열과 구매자·구매 시각 기록은 사장과 같다. RLS는 행 상태·등록자를 구분하지 않으며, 완료(`PURCHASED`) 건의 내용 수정 차단은 `updateSupplyRequest` Server Action이 강제하고, 로그인 세션 경로는 DB 트리거 `trg_supply_requests_guard_purchased`(1.2절)로도 2차 강제) / 본인 미완료(`NEEDED`) 건 DELETE | 소속 매장 SELECT / INSERT / 본인 미완료(`NEEDED`) 건 UPDATE(물품명·수량 메모·긴급 여부, `WITH CHECK (status = 'NEEDED' AND purchased_by IS NULL AND purchased_at IS NULL)`) · DELETE |
 
 * **개발자(`DEVELOPER`) 문의 상태 갱신:** M1에서는 개발자가 Supabase `Developer` 권한(대시보드/SQL 또는 추후 운영 도구)으로 `support_inquiries`의 `status`·`resolution_note`·`resolved_at`을 갱신하며, `OWNER`도 앱 내에서 상태·메모를 갱신할 수 있다.
 
@@ -435,12 +441,12 @@
 | `reviewShift` | `OWNER`, `MANAGER` | `service_role` 전용 `review_shift` RPC: `request_status`(`APPROVED`/`REJECTED`), `reviewed_by`, `reviewed_at = now()` 반영 + `APPROVED` 시 마감 여부와 **원래 담당자 미출근·미결근 상태 재검사** 후 대타(`original_profile_id` 보존 후 `profile_id` 갱신) 및 변경 시각(`scheduled_start_at`/`scheduled_end_at`) 원자 반영. 대타 직원에게 같은 영업일 일정이 이미 있으면 `SHIFT_ALREADY_EXISTS:SUBSTITUTE`로 승인을 거부한다(대타 직원이 그날 이미 출근 체크한 것은 막지 않는다). 영업일과 요청자·대타 이름을 반환하며 알림은 이 값으로 만든다 | `SHIFT_REVIEWED` (`#출퇴근-근무표`) |
 | `confirmPayroll` | `OWNER` | `confirm_payroll`에서 입력 정산월과 조정 대상 및 정산 입력을 검증한다. 사장은 급여 대상이 아니지만, 정산월 안에 사장의 미퇴근 근태(출근 O·퇴근 X·`VOID` 아님)가 있으면 `UNCLOSED_ATTENDANCE`로 확정을 보류한다(확정 뒤에는 그 행을 퇴근·보정할 수 없어 사장의 다음 출근이 막히기 때문 — [ADR-0015](../../adr/0015-리뷰-후속-근무-담당-변경-사장-미퇴근-첫-급여-조건.md)). 1.2절의 집계 계약대로 월 확정 행과 불변 스냅샷을 일괄 저장한다. 재확정 요청은 기존 확정 상태를 반환한다 | *(급여 PII 보호 — 디스코드 미발송)* |
 | `createSupportInquiry` | `OWNER`, `MANAGER`, `CREW` | `support_inquiries` INSERT(`status = 'OPEN'`, `screenshot_path` 소속 `store_id/profile_id` 접두사 검증, `device_context` 비식별 검증) | `INQUIRY_CREATED` (`#개발자-문의`) |
-| `updateInquiryStatus` | `OWNER` | 소속 매장 `support_inquiries`의 `status`, `resolution_note`, `resolved_at` 갱신 | *(없음)* |
+| `updateInquiryStatus` | `OWNER` | 소속 매장 `support_inquiries`의 `status`, `resolution_note` 갱신. 액션이 보내는 `resolved_at`(Next.js 서버 시각)은 쓰지 않고 DB 트리거가 `RESOLVED` 전환 때 `now()`로 기록한다(1.2절) | *(없음)* |
 | `createRecipe` / `updateRecipe` / `deleteRecipe` | **`OWNER` 단독** | `recipes` INSERT/UPDATE/DELETE(`image_path` 소속 `store_id` 접두사 검증, `ingredients` 정형 JSON 검증, DB 커밋 후 `old !== new`일 때 이전 `recipe-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
 | `createManual` / `updateManual` / `deleteManual` | **`OWNER` 단독** | `operation_manuals` INSERT/UPDATE/DELETE(`phase`·`is_required`·`display_order` 반영, `image_path` 소속 `store_id` 접두사 검증, DB 커밋 후 `old !== new`일 때 이전 `manual-images` 파일 Best-Effort 정리) | *(현장 매뉴얼 편집 — 디스코드 미발송)* |
 | `discardUnsavedUpload` | 레시피·매뉴얼 사진: **`OWNER` 단독** / 문의 스크린샷: `OWNER`, `MANAGER`, `CREW` 본인 폴더 | 저장하지 않은 업로드 파일 Best-Effort 삭제. 경로 모양·소속 `store_id`(문의는 `profile_id`까지) 검증 후 `recipes.image_path` / `operation_manuals.image_path` / `support_inquiries.screenshot_path` 어디에도 참조가 없을 때만 Storage에서 삭제. 실패해도 예외를 던지지 않음 | *(없음)* |
 | `createSupplyRequest` | `OWNER`, `MANAGER`, `CREW` | `supply_requests` INSERT(`status = 'NEEDED'`, `requested_by = current_profile_id()`, `urgency`) | **`urgency === 'URGENT'` 시에만** `SUPPLY_URGENT_REQUESTED` (`#오픈-마감`) |
-| `markSupplyPurchased` / `reopenSupplyRequest` / `updateSupplyRequest` / `deleteSupplyRequest` | 구매 완료·재오픈: `OWNER`, `MANAGER` / 수정: `OWNER` 전체, `MANAGER` 미완료(`NEEDED`) 건 전체(타인 등록 건 포함), `CREW` 본인 `NEEDED` 건 / 삭제: `OWNER` 전체, `MANAGER`·`CREW` 본인 `NEEDED` 건 | `markSupplyPurchased`: `status = 'NEEDED'` 조건을 걸어 `status = 'PURCHASED'`, `purchased_by`, `purchased_at = now()` 기록(이미 구매 완료된 건은 건드리지 않아 두 사람이 거의 동시에 눌러도 처음 처리자·시각이 남음) / `reopenSupplyRequest`: `status = 'PURCHASED'` 조건을 걸어 `status = 'NEEDED'`, `purchased_by = NULL`, `purchased_at = NULL` 복원 / `updateSupplyRequest`: `OWNER`가 아니면 `status = 'NEEDED'` 조건을 걸어 완료 건 수정을 차단(등록자 범위는 RLS가 판정) / `deleteSupplyRequest`: RLS(등록자·`NEEDED`)가 판정 / 네 액션 모두 `.select("id")`로 반영된 행을 확인해 **0행이면 실패 응답**(PostgREST는 조건·RLS에 걸려 0행이 처리돼도 오류를 내지 않음) | *(피로도 방지 — 디스코드 미발송)* |
+| `markSupplyPurchased` / `reopenSupplyRequest` / `updateSupplyRequest` / `deleteSupplyRequest` | 구매 완료·재오픈: `OWNER`, `MANAGER` / 수정: `OWNER` 전체, `MANAGER` 미완료(`NEEDED`) 건 전체(타인 등록 건 포함), `CREW` 본인 `NEEDED` 건 / 삭제: `OWNER` 전체, `MANAGER`·`CREW` 본인 `NEEDED` 건 | `markSupplyPurchased`: `status = 'NEEDED'` 조건을 걸어 `status = 'PURCHASED'` 기록. `purchased_by = current_profile_id()`, `purchased_at = now()`은 DB 트리거가 채운다(1.2절, 액션이 보내는 처리자·Next.js 서버 시각은 쓰지 않음). 이미 구매 완료된 건은 건드리지 않아 두 사람이 거의 동시에 눌러도 처음 처리자·시각이 남음 / `reopenSupplyRequest`: `status = 'PURCHASED'` 조건을 걸어 `status = 'NEEDED'` 복원(`purchased_by`·`purchased_at`은 DB 트리거가 `NULL`로 비움) / `updateSupplyRequest`: `OWNER`가 아니면 `status = 'NEEDED'` 조건을 걸어 완료 건 수정을 차단(등록자 범위는 RLS가 판정) / `deleteSupplyRequest`: RLS(등록자·`NEEDED`)가 판정 / 네 액션 모두 `.select("id")`로 반영된 행을 확인해 **0행이면 실패 응답**(PostgREST는 조건·RLS에 걸려 0행이 처리돼도 오류를 내지 않음) | *(피로도 방지 — 디스코드 미발송)* |
 
 ### 3.4 `POST /api/cron/daily-sync` (정기 배치 · Keep-Alive Route Handler)
 * **인증:** 요청 헤더 `X-Cron-Secret`과 Cloudflare 런타임 시크릿 `CRON_SECRET`을 상수 시간 비교(timing-safe compare) 검증 (`401` 차단).

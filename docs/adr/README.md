@@ -31,3 +31,4 @@
 | [ADR-0013](0013-초대-코드-계정당-시도-제한.md) | 초대 코드 계정당 시도 제한 (DB 카운터) | Accepted | 2026-12-09 | [M1 PRD](../milestones/m1/prd.md) · [M1 TRD](../milestones/m1/trd.md) · [`infra/supabase.md`](../infra/supabase.md) |
 | [ADR-0014](0014-같은-직원-같은-영업일-근무-일정-1건.md) | 같은 직원·같은 영업일 근무 일정은 1건 | Accepted | 2026-12-09 | [M1 PRD](../milestones/m1/prd.md) · [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |
 | [ADR-0015](0015-리뷰-후속-근무-담당-변경-사장-미퇴근-첫-급여-조건.md) | 근무 담당 변경 보호, 사장 미퇴근 확정 보류, 중도 입사자 첫 급여 조건 정정 | Accepted | 2026-12-10 | [M1 PRD](../milestones/m1/prd.md) · [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |
+| [ADR-0016](0016-로그인-세션-직접-수정-열-제한-트리거.md) | 로그인 세션 직접 수정의 열·값 제한 (BEFORE UPDATE 트리거) | Accepted | 2026-12-10 | [M1 TRD](../milestones/m1/trd.md) · [`infra/supabase.md`](../infra/supabase.md) |
