@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { resolveProfileByAuthUserId } from "@/lib/auth/session";
 import {
   mapStaffRpcError,
+  parseStaffName,
   validateCreateStaffInput,
   type CreateStaffFormInput,
 } from "@/lib/auth/staff";
@@ -274,6 +275,39 @@ export async function updateStaffPayProfileAction(input: {
 
   revalidatePath("/admin");
   revalidatePath("/payroll");
+  return { ok: true };
+}
+
+export async function updateStaffNameAction(input: {
+  targetProfileId: string;
+  name: string;
+}): Promise<SimpleAdminActionResult> {
+  const ownerCheck = await requireActiveOwnerContext();
+  if (!ownerCheck.ok) {
+    return ownerCheck;
+  }
+
+  if (!UUID_PATTERN.test(input.targetProfileId)) {
+    return { ok: false, message: "올바르지 않은 직원 식별자입니다." };
+  }
+
+  const name = parseStaffName(input.name);
+  if (!name.ok) {
+    return name;
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin.rpc("update_staff_name", {
+    p_actor_auth_user_id: ownerCheck.authUserId,
+    p_target_profile_id: input.targetProfileId,
+    p_name: name.name,
+  });
+
+  if (error) {
+    return { ok: false, message: mapStaffRpcError(error.message) };
+  }
+
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 
