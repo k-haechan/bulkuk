@@ -175,102 +175,64 @@ describe("previewInviteCode & redeemInviteCode server actions", () => {
     }
   });
 
-  it("falls back to the direct lookup while lookup_invite_code is not deployed yet", async () => {
-    mockGetUser.mockResolvedValueOnce({
-      data: { user: { id: "auth-owner-1" } },
-      error: null,
-    });
-    mockAdminRpc.mockResolvedValueOnce({
-      data: null,
-      error: {
+  it.each([
+    [
+      "lookup_invite_code is missing from the database",
+      {
         code: "PGRST202",
         message:
           "Could not find the function public.lookup_invite_code(p_actor_auth_user_id, p_code) in the schema cache",
       },
+    ],
+    [
+      "the lookup fails",
+      { code: "57014", message: "canceling statement due to statement timeout" },
+    ],
+  ])("stops the preview and asks to retry shortly when %s", async (_case, rpcError) => {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: "auth-owner-1" } },
+      error: null,
     });
+    mockAdminRpc.mockResolvedValueOnce({ data: null, error: rpcError });
 
-    const futureIso = new Date(Date.now() + 86_400_000).toISOString();
-    let profilesCall = 0;
-
+    // 테이블에는 유효한 초대 코드가 있다. 직접 읽으면 시도 제한 없이 미리보기가 열린다.
+    const rowsByTable: Record<string, unknown[]> = {
+      profiles: [
+        null,
+        { name: "사장님(테스트)", role: "OWNER", is_active: true, auth_user_id: null },
+      ],
+      invite_codes: [
+        {
+          code: "BLKOWN",
+          expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+          used_at: null,
+          profile_id: "prof-owner-1",
+          store_id: "store-1",
+        },
+      ],
+      stores: [{ name: "벌컥(Bulkuk) 송리단길점" }],
+    };
     mockAdminFrom.mockImplementation((table: string) => {
-      if (table === "profiles") {
-        profilesCall += 1;
-        if (profilesCall === 1) {
-          // Existing user check: unlinked
-          return {
-            select: () => ({
-              eq: () => ({
-                maybeSingle: async () => ({ data: null, error: null }),
-              }),
-            }),
-          };
-        }
-        // Target profile lookup
-        return {
-          select: () => ({
-            eq: () => ({
-              eq: () => ({
-                maybeSingle: async () => ({
-                  data: {
-                    name: "사장님(테스트)",
-                    role: "OWNER",
-                    is_active: true,
-                    auth_user_id: null,
-                  },
-                  error: null,
-                }),
-              }),
-            }),
-          }),
-        };
-      }
-
-      if (table === "invite_codes") {
-        return {
-          select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({
-                data: {
-                  code: "BLKOWN",
-                  expires_at: futureIso,
-                  used_at: null,
-                  profile_id: "prof-owner-1",
-                  store_id: "store-1",
-                },
-                error: null,
-              }),
-            }),
-          }),
-        };
-      }
-
-      if (table === "stores") {
-        return {
-          select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({
-                data: { name: "벌컥(Bulkuk) 송리단길점" },
-                error: null,
-              }),
-            }),
-          }),
-        };
-      }
-
-      throw new Error(`Unexpected table: ${table}`);
+      const query = {
+        select: () => query,
+        eq: () => query,
+        maybeSingle: async () => ({
+          data: rowsByTable[table]?.shift() ?? null,
+          error: null,
+        }),
+      };
+      return query;
     });
 
     const res = await previewInviteCode("blkown");
+
     expect(res).toEqual({
-      ok: true,
-      preview: {
-        code: "BLKOWN",
-        profileName: "사장님(테스트)",
-        role: "OWNER",
-        storeName: "벌컥(Bulkuk) 송리단길점",
-        expiresAt: futureIso,
-      },
+      ok: false,
+      code: "UNKNOWN_ERROR",
+      message: "초대 코드를 조회하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     });
+    // 본인 계정 확인 1회 외에 초대 코드·대상 프로필을 테이블에서 직접 읽지 않는다.
+    expect(mockAdminFrom).toHaveBeenCalledTimes(1);
   });
 
   it("blocks duplicate mapping when current Kakao user is already linked", async () => {
@@ -478,20 +440,6 @@ describe("invite code attempt limit", () => {
       code: "TOO_MANY_ATTEMPTS",
       message: "초대 코드를 여러 번 잘못 입력했습니다. 약 7분 뒤에 다시 시도해 주세요.",
     });
-  });
-
-  it("does not fall back to the uncounted lookup on an ordinary RPC failure", async () => {
-    signIn("auth-new-1");
-    mockUnlinkedActor();
-    mockAdminRpc.mockResolvedValueOnce({
-      data: null,
-      error: { code: "57014", message: "canceling statement due to statement timeout" },
-    });
-
-    const res = await previewInviteCode("ZZZ111");
-
-    expect(res).toMatchObject({ ok: false, code: "UNKNOWN_ERROR" });
-    expect(mockAdminFrom).toHaveBeenCalledTimes(1);
   });
 
   it("treats the {ok:false} result of redeem_invite_code as a counted failure, not a success", async () => {
