@@ -12,6 +12,12 @@ import {
   type DayOperation,
   type WeekAttendanceRow,
 } from "@/lib/shifts/day-records";
+import { hasGrantedOpenPermission } from "@/lib/shifts/open-permission";
+import {
+  SHIFT_TIME_DEFAULT_COLUMNS,
+  toShiftTimeDefaults,
+  type ShiftTimeDefaultsRow,
+} from "@/lib/shifts/time-range";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import type { UserRole } from "@/types/auth";
@@ -96,6 +102,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
     operationStatesRes,
     attRes,
     payrollRunsRes,
+    shiftDefaultsRes,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -162,7 +169,15 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       .from("payroll_runs")
       .select("year_month")
       .eq("store_id", profile.storeId),
+    // 기본 근무 시간은 따로 읽는다. 열을 못 읽어도(마이그레이션 적용 전 등)
+    // 근무표는 그대로 뜨고 슬라이더만 코드 기본값으로 시작한다. (Issue #80)
+    supabase
+      .from("stores")
+      .select(SHIFT_TIME_DEFAULT_COLUMNS)
+      .eq("id", profile.storeId)
+      .maybeSingle<ShiftTimeDefaultsRow>(),
   ]);
+  const shiftTimeDefaults = toShiftTimeDefaults(shiftDefaultsRes.data);
 
   const profileMap = new Map<string, ProfileRow>();
   const staffOptions: ShiftStaffOption[] = [];
@@ -223,7 +238,10 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       businessDate: row.business_date,
       scheduledStartAt: row.scheduled_start_at,
       scheduledEndAt: row.scheduled_end_at,
-      isOpenShift: row.is_open_shift,
+      isOpenShift: hasGrantedOpenPermission(
+        row.is_open_shift,
+        profileMap.get(row.profile_id)?.role,
+      ),
       isAbsent: row.is_absent,
       absentNote: row.absent_note,
       requestStatus: row.request_status,
@@ -280,6 +298,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       operationsLoaded={isOperationHistoryComplete(operationStatesRes, isAdmin)}
       weekAttendances={weekAttendances}
       attendancesLoaded={!attRes.error}
+      shiftTimeDefaults={shiftTimeDefaults}
       staffOptions={staffOptions}
       weekShifts={weekShifts}
       requestShifts={requestShifts}

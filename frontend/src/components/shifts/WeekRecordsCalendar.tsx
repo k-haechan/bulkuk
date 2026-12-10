@@ -487,7 +487,7 @@ function DayDetail({
                       {shift &&
                         (shift.isOpenShift ? (
                           <span className="rounded bg-[#473b25] px-2 py-0.5 text-[10px] font-bold text-status-gold">
-                            오픈 담당
+                            오픈 권한
                           </span>
                         ) : (
                           <span className="rounded bg-[#33362f] px-2 py-0.5 text-[10px] font-semibold text-ink-muted">

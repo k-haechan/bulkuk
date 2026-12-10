@@ -122,6 +122,38 @@ describe("Phase 4 operations Server Actions", () => {
     expect(mockAdminRpc).not.toHaveBeenCalled();
   });
 
+  it("tells a crew without open permission that 오픈 권한 is required (Issue #80)", async () => {
+    mockGetSession.mockResolvedValueOnce({
+      status: "active",
+      authUserId: "auth-crew",
+      storeName: "송리단길 벌컥",
+      profile: {
+        id: "prof-crew",
+        storeId: "store-1",
+        authUserId: "auth-crew",
+        name: "김크루",
+        role: "CREW",
+        isActive: true,
+      },
+    });
+    mockAdminRpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "OPEN_SHIFT_ASSIGNMENT_REQUIRED" },
+    });
+
+    const res = await openStoreAction({
+      prevHandoverConfirmed: true,
+      checklist: [],
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.code).toBe("OPEN_SHIFT_ASSIGNMENT_REQUIRED");
+      expect(res.message).toContain("오픈 권한");
+      expect(res.message).not.toContain("오픈 담당");
+    }
+  });
+
   it("blocks CREW from calling adjustAttendanceAction", async () => {
     mockGetSession.mockResolvedValueOnce({
       status: "active",

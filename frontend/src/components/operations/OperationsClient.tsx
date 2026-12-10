@@ -480,8 +480,8 @@ export function OperationsClient({
                       출근 체크 먼저 하기
                     </button>
                     <p className="text-center text-xs text-ink-muted">
-                      매니저 및 오픈 담당 직원은 당일 출근 체크를 완료한 뒤 매장을
-                      오픈할 수 있습니다.
+                      매니저와 오픈 권한을 받은 크루는 당일 출근 체크를 완료한 뒤
+                      매장을 오픈할 수 있습니다.
                     </p>
                   </>
                 ) : (
@@ -523,7 +523,7 @@ export function OperationsClient({
             <section className="rounded-[15px] border border-border-line bg-bg-surface p-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-extrabold text-ink-primary">
-                  당일 오픈 담당 · 근무 예정자
+                  당일 근무 예정자
                 </h2>
                 <span className="text-xs font-semibold text-ink-muted tabular-nums">
                   {todayShifts.length}명
@@ -548,7 +548,7 @@ export function OperationsClient({
                           </span>
                           {shift.isOpenShift ? (
                             <span className="rounded bg-[#473b25] px-1.5 py-0.5 text-[10px] font-bold text-status-gold">
-                              오픈 담당
+                              오픈 권한
                             </span>
                           ) : (
                             <span className="rounded bg-[#33362f] px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted">

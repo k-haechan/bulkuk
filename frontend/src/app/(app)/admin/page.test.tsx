@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface QueryResult {
@@ -10,6 +16,8 @@ interface QueryResult {
 const db = vi.hoisted(() => ({
   tables: {} as Record<string, QueryResult>,
 }));
+
+const SHIFT_DEFAULTS_QUERY = vi.hoisted(() => "stores#shift_defaults");
 
 const navigation = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -46,9 +54,15 @@ vi.mock("@/lib/auth/session", () => ({
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     from: (table: string) => {
-      const result = db.tables[table] ?? { data: [], error: null };
+      let result = db.tables[table] ?? { data: [], error: null };
       const query = {
-        select: () => query,
+        // 기본 근무 시간은 stores 를 따로 한 번 더 읽는다. 그 조회만 다른 결과를 줄 수 있게 한다.
+        select: (columns?: string) => {
+          if (table === "stores" && columns?.includes("weekday_shift_start_min")) {
+            result = db.tables[SHIFT_DEFAULTS_QUERY] ?? result;
+          }
+          return query;
+        },
         eq: () => query,
         gte: () => query,
         lte: () => query,
@@ -69,6 +83,7 @@ vi.mock("@/app/actions/staff", () => ({
   deactivateStaffAction: vi.fn(),
   reissueInviteCodeAction: vi.fn(),
   updateStaffNameAction: vi.fn(),
+  updateDefaultShiftHoursAction: vi.fn(),
   updateStaffPayProfileAction: vi.fn(),
   updateStoreSettingsAction: vi.fn(),
 }));
@@ -85,6 +100,13 @@ const SAVED_STORE = {
   allowed_radius_m: 45,
 };
 
+const SAVED_SHIFT_DEFAULTS = {
+  weekday_shift_start_min: 1080,
+  weekday_shift_end_min: 1380,
+  weekend_shift_start_min: 960,
+  weekend_shift_end_min: 1560,
+};
+
 async function renderStoreSettingsTab() {
   render(await AdminPage({ searchParams: Promise.resolve({ tab: "settings" }) }));
 }
@@ -92,6 +114,7 @@ async function renderStoreSettingsTab() {
 beforeEach(() => {
   db.tables = {
     stores: { data: SAVED_STORE, error: null },
+    [SHIFT_DEFAULTS_QUERY]: { data: SAVED_SHIFT_DEFAULTS, error: null },
     payroll_runs: { data: null, error: null },
   };
 });
@@ -137,6 +160,59 @@ describe("매장 관리 > 매장 GPS 설정: 매장 정보를 읽지 못한 경�
         (screen.getByLabelText("경도 (Longitude)") as HTMLInputElement).value,
       ).toBe("127.104321");
       expect(screen.getByText("45m")).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "허용 반경 및 매장 좌표 저장" }),
+      ).toBeTruthy();
+    },
+  );
+});
+
+describe("매장 관리 > 기본 근무 시간 (Issue #80)", () => {
+  it("저장된 평일·주말 기본 근무 시간을 GPS 설정 아래에 보여 준다", async () => {
+    await renderStoreSettingsTab();
+
+    // GPS 외 설정도 담는 탭이라 이름이 `매장 설정`이다.
+    expect(
+      screen.getByRole("tab", { name: "매장 설정" }).getAttribute("aria-selected"),
+    ).toBe("true");
+
+    expect(
+      within(screen.getByRole("group", { name: "평일 (월~금)" })).getByText(
+        "18:00 ~ 23:00",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole("group", { name: "주말 (토·일)" })).getByText(
+        "16:00 ~ 익일 02:00",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "기본 근무 시간 저장" }),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ["조회 오류", { data: null, error: { message: "column does not exist" } }],
+    ["행이 보이지 않음", { data: null, error: null }],
+  ])(
+    "기본 근무 시간만 못 읽는 %s이면 그 칸만 막고 GPS 설정은 그대로 쓴다",
+    async (_label, defaultsResult) => {
+      db.tables[SHIFT_DEFAULTS_QUERY] = defaultsResult;
+      await renderStoreSettingsTab();
+
+      // 지어낸 기본 시간을 보여 주지 않고, 저장할 수도 없다.
+      expect(screen.getByRole("alert").textContent).toContain(
+        "기본 근무 시간을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+      );
+      expect(screen.queryByRole("group", { name: "평일 (월~금)" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "기본 근무 시간 저장" }),
+      ).toBeNull();
+
+      // GPS 설정은 저장된 값으로 고칠 수 있다.
+      expect(
+        (screen.getByLabelText("위도 (Latitude)") as HTMLInputElement).value,
+      ).toBe("37.501234");
       expect(
         screen.getByRole("button", { name: "허용 반경 및 매장 좌표 저장" }),
       ).toBeTruthy();

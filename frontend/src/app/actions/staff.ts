@@ -8,6 +8,7 @@ import {
   validateCreateStaffInput,
   type CreateStaffFormInput,
 } from "@/lib/auth/staff";
+import { isValidDefaultRange, type MinuteRange } from "@/lib/shifts/time-range";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { PayType } from "@/types/auth";
@@ -397,6 +398,60 @@ export async function updateStoreSettingsAction(input: {
   revalidatePath("/");
   revalidatePath("/operations");
   revalidatePath("/operations/close");
+
+  return { ok: true };
+}
+
+/**
+ * 매장 기본 근무 시간(평일·주말)을 저장한다. 근무 일정 등록 화면이 슬라이더에 미리 놓는 값이다.
+ * 값은 영업일 00:00 KST 부터 센 분이며, DB CHECK 와 같은 규칙(30분 단위, 06:00~익일 06:00,
+ * 출근 < 퇴근)을 먼저 확인한다. (GitHub Issue #80)
+ */
+export async function updateDefaultShiftHoursAction(input: {
+  weekday: MinuteRange;
+  weekend: MinuteRange;
+}): Promise<SimpleAdminActionResult> {
+  const ownerCheck = await requireActiveOwnerContext();
+  if (!ownerCheck.ok) {
+    return ownerCheck;
+  }
+
+  const weekday = {
+    startMin: Number(input.weekday?.startMin),
+    endMin: Number(input.weekday?.endMin),
+  };
+  const weekend = {
+    startMin: Number(input.weekend?.startMin),
+    endMin: Number(input.weekend?.endMin),
+  };
+  if (!isValidDefaultRange(weekday) || !isValidDefaultRange(weekend)) {
+    return {
+      ok: false,
+      message:
+        "기본 근무 시간은 30분 단위로, 06:00부터 익일 06:00 사이에서 퇴근이 출근보다 늦게 정해 주세요.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("stores")
+    .update({
+      weekday_shift_start_min: weekday.startMin,
+      weekday_shift_end_min: weekday.endMin,
+      weekend_shift_start_min: weekend.startMin,
+      weekend_shift_end_min: weekend.endMin,
+    })
+    .eq("id", ownerCheck.storeId);
+
+  if (error) {
+    return {
+      ok: false,
+      message: "기본 근무 시간을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+    };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/shifts");
 
   return { ok: true };
 }

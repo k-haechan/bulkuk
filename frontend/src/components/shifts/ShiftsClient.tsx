@@ -26,12 +26,15 @@ import type {
   DayOperation,
 } from "@/lib/shifts/day-records";
 import {
-  buildKstTimestamp,
-  extractKstTimeParts,
-  formatBusinessDateKr,
-  formatKstTime,
-} from "@/lib/time/format";
+  businessMinutesToIso,
+  defaultRangeForDate,
+  isoToBusinessMinutes,
+  type MinuteRange,
+  type ShiftTimeDefaults,
+} from "@/lib/shifts/time-range";
+import { formatBusinessDateKr, formatKstTime } from "@/lib/time/format";
 import type { UserRole } from "@/types/auth";
+import { ShiftTimeRangeSlider } from "./ShiftTimeRangeSlider";
 import { WeekRecordsCalendar } from "./WeekRecordsCalendar";
 
 export interface ShiftStaffOption {
@@ -82,6 +85,8 @@ interface ShiftsClientProps {
   weekAttendances: DayAttendanceInput[];
   /** 출퇴근 기록 조회에 실패했으면 `false`(기록이 없다고 단정하지 않는다). */
   attendancesLoaded: boolean;
+  /** 매장 설정의 평일·주말 기본 근무 시간. 일정 등록을 열 때 슬라이더에 미리 놓는다. */
+  shiftTimeDefaults: ShiftTimeDefaults;
   staffOptions: ShiftStaffOption[];
   weekShifts: ShiftItemData[];
   requestShifts: ShiftItemData[];
@@ -108,6 +113,7 @@ export function ShiftsClient({
   operationsLoaded,
   weekAttendances,
   attendancesLoaded,
+  shiftTimeDefaults,
   staffOptions,
   weekShifts,
   requestShifts,
@@ -134,9 +140,11 @@ export function ShiftsClient({
   const [editingShift, setEditingShift] = useState<ShiftItemData | null>(null);
   const [formProfileId, setFormProfileId] = useState<string>("");
   const [formDate, setFormDate] = useState<string>(selectedDate);
-  const [formStartHhmm, setFormStartHhmm] = useState<string>("17:00");
-  const [formEndHhmm, setFormEndHhmm] = useState<string>("23:00");
-  const [formOvernight, setFormOvernight] = useState<boolean>(false);
+  const [formRange, setFormRange] = useState<MinuteRange>(() =>
+    defaultRangeForDate(selectedDate, shiftTimeDefaults),
+  );
+  // 손잡이를 한 번이라도 움직였으면 영업일을 바꿔도 기본 시간으로 덮어쓰지 않는다.
+  const [formRangeTouched, setFormRangeTouched] = useState<boolean>(false);
   const [formIsOpenShift, setFormIsOpenShift] = useState<boolean>(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
@@ -147,9 +155,9 @@ export function ShiftsClient({
   );
   const [reqSubId, setReqSubId] = useState<string>("");
   const [reqChangeTime, setReqChangeTime] = useState<boolean>(false);
-  const [reqStartHhmm, setReqStartHhmm] = useState<string>("18:00");
-  const [reqEndHhmm, setReqEndHhmm] = useState<string>("23:30");
-  const [reqOvernight, setReqOvernight] = useState<boolean>(false);
+  const [reqRange, setReqRange] = useState<MinuteRange>(() =>
+    defaultRangeForDate(todayBusinessDate, shiftTimeDefaults),
+  );
   const [reqNote, setReqNote] = useState<string>("");
   const [reqError, setReqError] = useState<string | null>(null);
 
@@ -178,6 +186,24 @@ export function ShiftsClient({
   const canSaveAssignee =
     keepsRetiredAssignee ||
     activeNonOwnerStaff.some((s) => s.id === formProfileId);
+
+  // 매니저는 출근 체크만 하면 항상 오픈할 수 있어 오픈 권한을 따로 주지 않는다.
+  // 퇴사자(선택지에 없어 역할을 모름)의 일정은 기존 값을 그대로 둘 수 있게 체크를 보여 준다.
+  const assigneeRole = staffOptions.find((s) => s.id === formProfileId)?.role;
+  const canGrantOpenPermission = assigneeRole !== "MANAGER";
+
+  /** 일정의 예정 시각을 슬라이더 값으로. 읽지 못하면 그 영업일의 기본 시간. */
+  function rangeOfShift(shift: ShiftItemData): MinuteRange {
+    const startMin = isoToBusinessMinutes(
+      shift.scheduledStartAt,
+      shift.businessDate,
+    );
+    const endMin = isoToBusinessMinutes(shift.scheduledEndAt, shift.businessDate);
+    if (startMin === null || endMin === null || endMin <= startMin) {
+      return defaultRangeForDate(shift.businessDate, shiftTimeDefaults);
+    }
+    return { startMin, endMin };
+  }
 
   const shiftsByDate = useMemo(() => {
     const map = new Map<string, ShiftItemData[]>();
@@ -225,50 +251,34 @@ export function ShiftsClient({
     setEditingShift(null);
     setFormProfileId(activeNonOwnerStaff[0]?.id ?? "");
     setFormDate(selectedDate);
-    setFormStartHhmm("17:00");
-    setFormEndHhmm("23:00");
-    setFormOvernight(false);
+    setFormRange(defaultRangeForDate(selectedDate, shiftTimeDefaults));
+    setFormRangeTouched(false);
     setFormIsOpenShift(false);
     setModalError(null);
     setEditorMode("create");
   }
 
   function openEditModal(shift: ShiftItemData) {
-    const startParts = extractKstTimeParts(
-      shift.scheduledStartAt,
-      shift.businessDate,
-    );
-    const endParts = extractKstTimeParts(
-      shift.scheduledEndAt,
-      shift.businessDate,
-    );
     setEditingShift(shift);
     setFormProfileId(shift.profileId);
     setFormDate(shift.businessDate);
-    setFormStartHhmm(startParts.hhmm);
-    setFormEndHhmm(endParts.hhmm);
-    setFormOvernight(endParts.nextDay);
+    setFormRange(rangeOfShift(shift));
+    setFormRangeTouched(true);
     setFormIsOpenShift(shift.isOpenShift);
     setModalError(null);
     setEditorMode("edit");
   }
 
-  // 변경 희망 시각·'자정 경과' 체크는 항상 지금 고른 일정에서 다시 계산한다.
+  // 변경 희망 시각은 항상 지금 고른 일정에서 다시 계산한다.
   // 고른 일정이 없으면 이전에 열었던 일정의 값이 남지 않도록 기본값으로 되돌린다. (#33)
   function selectRequestShift(shiftId: string) {
     const chosen = myEligibleShifts.find((s) => s.id === shiftId) ?? null;
     setReqShiftId(shiftId);
-    if (chosen) {
-      const sp = extractKstTimeParts(chosen.scheduledStartAt, chosen.businessDate);
-      const ep = extractKstTimeParts(chosen.scheduledEndAt, chosen.businessDate);
-      setReqStartHhmm(sp.hhmm);
-      setReqEndHhmm(ep.hhmm);
-      setReqOvernight(ep.nextDay);
-    } else {
-      setReqStartHhmm("18:00");
-      setReqEndHhmm("23:30");
-      setReqOvernight(false);
-    }
+    setReqRange(
+      chosen
+        ? rangeOfShift(chosen)
+        : defaultRangeForDate(todayBusinessDate, shiftTimeDefaults),
+    );
   }
 
   function openRequestModal(preselectShiftId?: string) {
@@ -285,18 +295,17 @@ export function ShiftsClient({
     if (isPending) return;
     setModalError(null);
 
-    const startIso = buildKstTimestamp(formDate, formStartHhmm, false);
-    const endIso = buildKstTimestamp(formDate, formEndHhmm, formOvernight);
+    const startIso = businessMinutesToIso(formDate, formRange.startMin);
+    const endIso = businessMinutesToIso(formDate, formRange.endMin);
     if (!startIso || !endIso) {
-      setModalError("출근/퇴근 예정 시각을 올바르게 입력해 주세요.");
+      setModalError("영업일을 올바르게 입력해 주세요.");
       return;
     }
-    if (new Date(endIso).getTime() <= new Date(startIso).getTime()) {
-      setModalError(
-        "퇴근 예정 시각은 출근 시각보다 늦어야 합니다. 자정 이후라면 '익일(자정 경과)'을 체크해 주세요.",
-      );
+    if (formRange.endMin <= formRange.startMin) {
+      setModalError("퇴근 예정 시각은 출근 시각보다 늦어야 합니다.");
       return;
     }
+    const isOpenShift = canGrantOpenPermission && formIsOpenShift;
 
     startTransition(async () => {
       const res =
@@ -306,14 +315,14 @@ export function ShiftsClient({
               profileId: formProfileId,
               scheduledStartAt: startIso,
               scheduledEndAt: endIso,
-              isOpenShift: formIsOpenShift,
+              isOpenShift,
             }))
           : await runAction(() => createShiftAction({
               profileId: formProfileId,
               businessDate: formDate,
               scheduledStartAt: startIso,
               scheduledEndAt: endIso,
-              isOpenShift: formIsOpenShift,
+              isOpenShift,
             }));
 
       if (!res.ok) {
@@ -366,21 +375,16 @@ export function ShiftsClient({
     let reqEndIso: string | null = null;
 
     if (reqChangeTime) {
-      reqStartIso = buildKstTimestamp(
+      reqStartIso = businessMinutesToIso(
         targetShift.businessDate,
-        reqStartHhmm,
-        false,
+        reqRange.startMin,
       );
-      reqEndIso = buildKstTimestamp(
-        targetShift.businessDate,
-        reqEndHhmm,
-        reqOvernight,
-      );
+      reqEndIso = businessMinutesToIso(targetShift.businessDate, reqRange.endMin);
       if (!reqStartIso || !reqEndIso) {
         setReqError("변경 희망 시각을 올바르게 입력해 주세요.");
         return;
       }
-      if (new Date(reqEndIso).getTime() <= new Date(reqStartIso).getTime()) {
+      if (reqRange.endMin <= reqRange.startMin) {
         setReqError("변경 퇴근 시각은 출근 시각보다 늦어야 합니다.");
         return;
       }
@@ -798,59 +802,47 @@ export function ShiftsClient({
                     type="date"
                     required
                     value={formDate}
-                    onChange={(e) => setFormDate(e.target.value)}
+                    onChange={(e) => {
+                      setFormDate(e.target.value);
+                      if (!formRangeTouched) {
+                        setFormRange(
+                          defaultRangeForDate(e.target.value, shiftTimeDefaults),
+                        );
+                      }
+                    }}
                     className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm tabular-nums text-ink-primary focus:border-accent-amber focus:outline-none"
                   />
                 </label>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block space-y-1.5">
-                  <span className="text-xs font-semibold text-ink-primary">
-                    출근 예정 시각
-                  </span>
-                  <input
-                    type="time"
-                    required
-                    value={formStartHhmm}
-                    onChange={(e) => setFormStartHhmm(e.target.value)}
-                    className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm tabular-nums text-ink-primary focus:border-accent-amber focus:outline-none"
-                  />
-                </label>
-                <label className="block space-y-1.5">
-                  <span className="text-xs font-semibold text-ink-primary">
-                    퇴근 예정 시각
-                  </span>
-                  <input
-                    type="time"
-                    required
-                    value={formEndHhmm}
-                    onChange={(e) => setFormEndHhmm(e.target.value)}
-                    className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm tabular-nums text-ink-primary focus:border-accent-amber focus:outline-none"
-                  />
-                </label>
-              </div>
+              <ShiftTimeRangeSlider
+                label="근무 시간"
+                startLabel="출근 예정 시각"
+                endLabel="퇴근 예정 시각"
+                value={formRange}
+                onChange={(next) => {
+                  setFormRange(next);
+                  setFormRangeTouched(true);
+                }}
+                disabled={isPending}
+              />
 
-              <div className="space-y-2 rounded-[11px] border border-border-line bg-bg-surface p-3">
-                <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-ink-primary">
-                  <input
-                    type="checkbox"
-                    checked={formOvernight}
-                    onChange={(e) => setFormOvernight(e.target.checked)}
-                    className="h-4 w-4 rounded accent-accent-amber"
-                  />
-                  자정 경과 (익일 새벽 퇴근)
-                </label>
-                <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-ink-primary">
+              {canGrantOpenPermission && (
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-[11px] border border-border-line bg-bg-surface p-3 text-xs font-semibold text-ink-primary">
                   <input
                     type="checkbox"
                     checked={formIsOpenShift}
                     onChange={(e) => setFormIsOpenShift(e.target.checked)}
-                    className="h-4 w-4 rounded accent-accent-amber"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded accent-accent-amber"
                   />
-                  당일 오픈 담당 지정 (크루 오픈 권한 부여)
+                  <span className="space-y-0.5">
+                    <span className="block">오픈 권한 지정</span>
+                    <span className="block text-[11px] font-normal leading-relaxed text-ink-muted">
+                      이 날 이 크루가 매장을 오픈할 수 있어요.
+                    </span>
+                  </span>
                 </label>
-              </div>
+              )}
 
               <button
                 type="submit"
@@ -960,42 +952,15 @@ export function ShiftsClient({
                   </label>
 
                   {reqChangeTime && (
-                    <div className="space-y-2.5 pt-1">
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <label className="block space-y-1">
-                          <span className="text-[11px] text-ink-muted">
-                            희망 출근
-                          </span>
-                          <input
-                            type="time"
-                            required
-                            value={reqStartHhmm}
-                            onChange={(e) => setReqStartHhmm(e.target.value)}
-                            className="min-h-[40px] w-full rounded-[8px] border border-[#454a40] bg-[#1a1d19] px-2.5 text-sm tabular-nums text-ink-primary"
-                          />
-                        </label>
-                        <label className="block space-y-1">
-                          <span className="text-[11px] text-ink-muted">
-                            희망 퇴근
-                          </span>
-                          <input
-                            type="time"
-                            required
-                            value={reqEndHhmm}
-                            onChange={(e) => setReqEndHhmm(e.target.value)}
-                            className="min-h-[40px] w-full rounded-[8px] border border-[#454a40] bg-[#1a1d19] px-2.5 text-sm tabular-nums text-ink-primary"
-                          />
-                        </label>
-                      </div>
-                      <label className="flex cursor-pointer items-center gap-2 text-[11px] text-ink-muted">
-                        <input
-                          type="checkbox"
-                          checked={reqOvernight}
-                          onChange={(e) => setReqOvernight(e.target.checked)}
-                          className="h-4 w-4 rounded accent-accent-amber"
-                        />
-                        자정 경과 (익일 새벽 퇴근)
-                      </label>
+                    <div className="pt-1">
+                      <ShiftTimeRangeSlider
+                        label="희망 근무 시간"
+                        startLabel="희망 출근 시각"
+                        endLabel="희망 퇴근 시각"
+                        value={reqRange}
+                        onChange={setReqRange}
+                        disabled={isPending}
+                      />
                     </div>
                   )}
                 </div>

@@ -18,6 +18,7 @@ import {
   loadStaffBreakDefaults,
   loadStoreOperationStates,
 } from "@/lib/operations/server-lookups";
+import { hasGrantedOpenPermission } from "@/lib/shifts/open-permission";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import { getKstYearMonth } from "@/lib/time/format";
@@ -286,7 +287,7 @@ export default async function OperationsPage() {
       role: staff?.role ?? "CREW",
       scheduledStartAt: s.scheduled_start_at,
       scheduledEndAt: s.scheduled_end_at,
-      isOpenShift: s.is_open_shift,
+      isOpenShift: hasGrantedOpenPermission(s.is_open_shift, staff?.role),
       isAbsent: s.is_absent,
       clockInAt: att?.clock_in_at ?? null,
       clockOutAt: att?.clock_out_at ?? null,
