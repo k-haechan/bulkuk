@@ -9,10 +9,9 @@ import {
 } from "@/app/actions/staff";
 import { runAction } from "@/lib/actions/run-action";
 import {
-  DEFAULT_HOURLY_WAGE,
-  DEFAULT_MONTHLY_SALARY,
   HOURLY_WAGE_INPUT,
   MONTHLY_SALARY_INPUT,
+  missingPayAmountMessage,
 } from "@/lib/admin/pay-input";
 import {
   EMPTY_CONTACT_FIELD,
@@ -27,6 +26,8 @@ import type { AdminStaffItem } from "@/lib/admin/staff-list";
 import { isMidMonthResignationOnMonthlyPay } from "@/lib/payroll/calc";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import type { PayType } from "@/types/auth";
+
+const PAY_AMOUNT_ERROR_ID = "staff-edit-pay-amount-error";
 
 interface AdminStaffEditModalProps {
   member: AdminStaffItem | null;
@@ -72,11 +73,12 @@ function AdminStaffEditModalInner({
     member.payTerm?.payType ?? "HOURLY",
   );
   const [hourlyWage, setHourlyWage] = useState(
-    String(member.payTerm?.hourlyWage ?? DEFAULT_HOURLY_WAGE),
+    String(member.payTerm?.hourlyWage ?? ""),
   );
   const [monthlySalary, setMonthlySalary] = useState(
-    String(member.payTerm?.monthlySalary ?? DEFAULT_MONTHLY_SALARY),
+    String(member.payTerm?.monthlySalary ?? ""),
   );
+  const [payAmountError, setPayAmountError] = useState<string | null>(null);
   const [roundingUnit, setRoundingUnit] = useState<"10" | "1">(
     member.payTerm?.roundingUnit === 1 ? "1" : "10",
   );
@@ -99,6 +101,15 @@ function AdminStaffEditModalInner({
   function handleSaveUpdate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (isPending) return;
+
+    const missingAmount = updatePayTerm
+      ? missingPayAmountMessage(
+          payType,
+          payType === "HOURLY" ? hourlyWage : monthlySalary,
+        )
+      : null;
+    setPayAmountError(missingAmount);
+    if (missingAmount) return;
 
     const phoneSubmit = resolveContactFieldSubmit(phoneDraft);
     const bankAccountSubmit = resolveContactFieldSubmit(bankAccountDraft);
@@ -281,7 +292,10 @@ function AdminStaffEditModalInner({
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setPayType("HOURLY")}
+                      onClick={() => {
+                        setPayType("HOURLY");
+                        setPayAmountError(null);
+                      }}
                       className={`min-h-[38px] rounded-[7px] text-xs font-bold ${
                         payType === "HOURLY"
                           ? "bg-accent-amber text-accent-amber-ink"
@@ -292,7 +306,10 @@ function AdminStaffEditModalInner({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPayType("MONTHLY")}
+                      onClick={() => {
+                        setPayType("MONTHLY");
+                        setPayAmountError(null);
+                      }}
                       className={`min-h-[38px] rounded-[7px] text-xs font-bold ${
                         payType === "MONTHLY"
                           ? "bg-accent-amber text-accent-amber-ink"
@@ -311,16 +328,32 @@ function AdminStaffEditModalInner({
                         </span>
                         <input
                           type="number"
-                          required
+                          aria-required="true"
+                          aria-invalid={payAmountError ? true : undefined}
+                          aria-describedby={
+                            payAmountError ? PAY_AMOUNT_ERROR_ID : undefined
+                          }
                           inputMode="numeric"
                           min={HOURLY_WAGE_INPUT.min}
                           max={HOURLY_WAGE_INPUT.max}
                           step={HOURLY_WAGE_INPUT.step}
                           value={hourlyWage}
-                          onChange={(e) => setHourlyWage(e.target.value)}
+                          onChange={(e) => {
+                            setHourlyWage(e.target.value);
+                            setPayAmountError(null);
+                          }}
                           className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-sm tabular-nums text-ink-primary"
                         />
                       </label>
+                      {payAmountError && (
+                        <p
+                          id={PAY_AMOUNT_ERROR_ID}
+                          role="alert"
+                          className="text-xs font-semibold text-status-rose"
+                        >
+                          {payAmountError}
+                        </p>
+                      )}
                       <div className="grid grid-cols-2 gap-2">
                         <label className="block space-y-1">
                           <span className="text-[11px] text-ink-muted">
@@ -355,22 +388,40 @@ function AdminStaffEditModalInner({
                       </div>
                     </div>
                   ) : (
-                    <label className="block space-y-1">
-                      <span className="text-[11px] text-ink-muted">
-                        고정 월급 (원)
-                      </span>
-                      <input
-                        type="number"
-                        required
-                        inputMode="numeric"
-                        min={MONTHLY_SALARY_INPUT.min}
-                        max={MONTHLY_SALARY_INPUT.max}
-                        step={MONTHLY_SALARY_INPUT.step}
-                        value={monthlySalary}
-                        onChange={(e) => setMonthlySalary(e.target.value)}
-                        className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-sm tabular-nums text-ink-primary"
-                      />
-                    </label>
+                    <div className="space-y-1">
+                      <label className="block space-y-1">
+                        <span className="text-[11px] text-ink-muted">
+                          고정 월급 (원)
+                        </span>
+                        <input
+                          type="number"
+                          aria-required="true"
+                          aria-invalid={payAmountError ? true : undefined}
+                          aria-describedby={
+                            payAmountError ? PAY_AMOUNT_ERROR_ID : undefined
+                          }
+                          inputMode="numeric"
+                          min={MONTHLY_SALARY_INPUT.min}
+                          max={MONTHLY_SALARY_INPUT.max}
+                          step={MONTHLY_SALARY_INPUT.step}
+                          value={monthlySalary}
+                          onChange={(e) => {
+                            setMonthlySalary(e.target.value);
+                            setPayAmountError(null);
+                          }}
+                          className="min-h-[40px] w-full rounded-[8px] border border-[#4a4f45] bg-[#151715] px-3 text-sm tabular-nums text-ink-primary"
+                        />
+                      </label>
+                      {payAmountError && (
+                        <p
+                          id={PAY_AMOUNT_ERROR_ID}
+                          role="alert"
+                          className="text-xs font-semibold text-status-rose"
+                        >
+                          {payAmountError}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
