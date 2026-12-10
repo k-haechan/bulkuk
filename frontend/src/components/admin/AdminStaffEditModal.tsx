@@ -138,6 +138,19 @@ function AdminStaffEditModalInner({
     }
     setErrorMsg(null);
 
+    const employmentStartChanged =
+      employmentStartedOn !== member.employmentStartedOn;
+    const changes = {
+      name: newName !== member.name,
+      payOrEmployment:
+        updatePayTerm ||
+        employmentStartChanged ||
+        phoneSubmit.value !== null ||
+        bankAccountSubmit.value !== null ||
+        phoneSubmit.clear ||
+        bankAccountSubmit.clear,
+    };
+
     startTransition(async () => {
       const res = await runAction(() => updateStaffPayProfileAction({
         targetProfileId: member.id,
@@ -153,10 +166,7 @@ function AdminStaffEditModalInner({
           updatePayTerm && payType === "HOURLY"
             ? Number(defaultBreakMinutes)
             : null,
-        employmentStartedOn:
-          employmentStartedOn !== member.employmentStartedOn
-            ? employmentStartedOn
-            : null,
+        employmentStartedOn: employmentStartChanged ? employmentStartedOn : null,
         phone: phoneSubmit.value,
         bankAccount: bankAccountSubmit.value,
         clearPhone: phoneSubmit.clear,
@@ -169,7 +179,7 @@ function AdminStaffEditModalInner({
       }
 
       // 이름은 급여·재직 정보가 저장된 뒤에 바꾼다. 급여 쪽이 거부되면 아무것도 바뀌지 않는다.
-      if (newName !== member.name) {
+      if (changes.name) {
         const renamed = await runAction(() =>
           updateStaffNameAction({ targetProfileId: member.id, name: newName }),
         );
@@ -180,7 +190,7 @@ function AdminStaffEditModalInner({
         }
       }
 
-      onSuccess(buildStaffUpdateSuccessMessage(newName, cleared));
+      onSuccess(buildStaffUpdateSuccessMessage(newName, cleared, changes));
       onClose();
       router.refresh();
     });
