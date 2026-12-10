@@ -109,7 +109,24 @@ describe("직원 수정 모달의 이름 (Issue #63 결정 9)", () => {
       targetProfileId: "22222222-2222-2222-2222-222222222203",
       name: "김크루정",
     });
-    expect(onSuccess.mock.calls[0]?.[0]).toContain("김크루정님");
+    expect(onSuccess.mock.calls[0]?.[0]).toBe("김크루정님의 이름을 바꿨어요.");
+  });
+
+  it("이름과 입사일을 함께 고치면 둘 다 바꿨다고 알린다", async () => {
+    actions.updateStaffPayProfileAction.mockResolvedValue({ ok: true });
+    actions.updateStaffNameAction.mockResolvedValue({ ok: true });
+    const { onSuccess } = openModal(crew());
+
+    rename("김크루정");
+    fireEvent.change(screen.getByLabelText(/입사일/), {
+      target: { value: "2026-10-02" },
+    });
+    save();
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(onSuccess.mock.calls[0]?.[0]).toBe(
+      "김크루정님의 이름과 급여·재직 정보를 업데이트했어요.",
+    );
   });
 
   it("퇴사 처리된 직원의 이름도 고칠 수 있다", async () => {

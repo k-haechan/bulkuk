@@ -141,10 +141,11 @@ describe("contact clear confirm message (M-7)", () => {
 describe("staff update success message (M-7)", () => {
   it("keeps the existing wording when nothing is cleared", () => {
     expect(
-      buildStaffUpdateSuccessMessage("김크루", {
-        phone: false,
-        bankAccount: false,
-      }),
+      buildStaffUpdateSuccessMessage(
+        "김크루",
+        { phone: false, bankAccount: false },
+        { name: false, payOrEmployment: true },
+      ),
     ).toBe("김크루님의 급여·재직 정보를 업데이트했어요.");
   });
 
@@ -153,11 +154,36 @@ describe("staff update success message (M-7)", () => {
     [{ phone: false, bankAccount: true }, "계좌번호는 비워 두었어요."],
     [{ phone: true, bankAccount: true }, "연락처·계좌번호는 비워 두었어요."],
   ])("says which fields are now empty: %o", (cleared, phrase) => {
-    const message = buildStaffUpdateSuccessMessage("김크루", cleared);
+    const message = buildStaffUpdateSuccessMessage("김크루", cleared, {
+      name: false,
+      payOrEmployment: true,
+    });
 
     expect(message).toContain("김크루님의 급여·재직 정보를 업데이트했어요.");
     expect(message).toContain(phrase);
     // 저장된 값이 있었는지 화면은 모른다. "지웠어요"처럼 있었다고 단정하는 말은 쓰지 않는다.
     expect(message).not.toContain("지웠");
+  });
+
+  it("says only the name changed when nothing else was touched", () => {
+    const message = buildStaffUpdateSuccessMessage(
+      "김크루정",
+      { phone: false, bankAccount: false },
+      { name: true, payOrEmployment: false },
+    );
+
+    expect(message).toBe("김크루정님의 이름을 바꿨어요.");
+  });
+
+  it("names both when the name and other details changed together", () => {
+    expect(
+      buildStaffUpdateSuccessMessage(
+        "김크루정",
+        { phone: true, bankAccount: false },
+        { name: true, payOrEmployment: true },
+      ),
+    ).toBe(
+      "김크루정님의 이름과 급여·재직 정보를 업데이트했어요. 연락처는 비워 두었어요.",
+    );
   });
 });
