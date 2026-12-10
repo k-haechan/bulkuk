@@ -65,7 +65,7 @@ export default async function HomePage() {
 
   const [
     storeRes,
-    operationStates,
+    operationStatesRes,
     prevClosedOpRes,
     myUnclosedAttRes,
     todayShiftsRes,
@@ -146,6 +146,7 @@ export default async function HomePage() {
   ]);
 
   const allowedRadiusM = storeRes.data?.allowed_radius_m ?? 40;
+  const operationStates = operationStatesRes.ok ? operationStatesRes.states : [];
   const openOp = operationStates.find((op) => op.status === "OPENED") ?? null;
   const todayOp =
     operationStates.find((op) => op.businessDate === businessDate) ?? null;

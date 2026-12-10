@@ -87,7 +87,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
     weekShiftsRes,
     requestShiftsRes,
     myUpcomingShiftsRes,
-    operationStates,
+    operationStatesRes,
     attRes,
     payrollRunsRes,
   ] = await Promise.all([
@@ -173,6 +173,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
     });
   }
 
+  const operationStates = operationStatesRes.ok ? operationStatesRes.states : [];
   const closedDateSet = new Set(
     operationStates
       .filter((op) => op.status === "CLOSED")

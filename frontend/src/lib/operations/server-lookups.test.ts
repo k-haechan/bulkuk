@@ -75,7 +75,7 @@ describe("loadStoreOperationStates", () => {
     const session = createFakeSessionClient({ data: [], error: null });
 
     // Act
-    const states = await loadStoreOperationStates({
+    const result = await loadStoreOperationStates({
       sessionClient: session.client,
       ...params,
     });
@@ -86,15 +86,18 @@ describe("loadStoreOperationStates", () => {
       p_from: "2026-11-01",
       p_to: "2026-11-30",
     });
-    expect(states).toEqual([
-      {
-        id: "op-1",
-        businessDate: "2026-11-10",
-        status: "CLOSED",
-        openedAt: "2026-11-10T08:00:00+00:00",
-        closedAt: "2026-11-10T17:00:00+00:00",
-      },
-    ]);
+    expect(result).toEqual({
+      ok: true,
+      states: [
+        {
+          id: "op-1",
+          businessDate: "2026-11-10",
+          status: "CLOSED",
+          openedAt: "2026-11-10T08:00:00+00:00",
+          closedAt: "2026-11-10T17:00:00+00:00",
+        },
+      ],
+    });
     expect(session.from).not.toHaveBeenCalled();
   });
 
@@ -116,7 +119,7 @@ describe("loadStoreOperationStates", () => {
       error: null,
     });
 
-    const states = await loadStoreOperationStates({
+    const result = await loadStoreOperationStates({
       sessionClient: session.client,
       ...params,
     });
@@ -128,15 +131,18 @@ describe("loadStoreOperationStates", () => {
     expect(session.or).toHaveBeenCalledWith(
       "and(business_date.gte.2026-11-01,business_date.lte.2026-11-30),status.eq.OPENED",
     );
-    expect(states).toEqual([
-      {
-        id: "op-2",
-        businessDate: "2026-12-05",
-        status: "OPENED",
-        openedAt: "2026-12-05T08:00:00+00:00",
-        closedAt: null,
-      },
-    ]);
+    expect(result).toEqual({
+      ok: true,
+      states: [
+        {
+          id: "op-2",
+          businessDate: "2026-12-05",
+          status: "OPENED",
+          openedAt: "2026-12-05T08:00:00+00:00",
+          closedAt: null,
+        },
+      ],
+    });
   });
 
   it("falls back when the admin client cannot be created", async () => {
@@ -145,28 +151,28 @@ describe("loadStoreOperationStates", () => {
     });
     const session = createFakeSessionClient({ data: [], error: null });
 
-    const states = await loadStoreOperationStates({
+    const result = await loadStoreOperationStates({
       sessionClient: session.client,
       ...params,
     });
 
-    expect(states).toEqual([]);
+    expect(result).toEqual({ ok: true, states: [] });
     expect(session.from).toHaveBeenCalledWith("daily_operations");
   });
 
-  it("returns an empty list when both the lookup and the fallback fail", async () => {
+  it("reports a failed read when both the lookup and the fallback fail", async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
     const session = createFakeSessionClient({
       data: null,
       error: { message: "also boom" },
     });
 
-    const states = await loadStoreOperationStates({
+    const result = await loadStoreOperationStates({
       sessionClient: session.client,
       ...params,
     });
 
-    expect(states).toEqual([]);
+    expect(result).toEqual({ ok: false });
   });
 });
 
