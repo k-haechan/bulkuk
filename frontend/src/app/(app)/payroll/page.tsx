@@ -10,6 +10,7 @@ import { requireActiveSession } from "@/lib/auth/session";
 import {
   calculateEstimatedPayrollForEmployee,
   getMonthBounds,
+  isEligiblePayrollTarget,
   listRecentYearMonths,
   type PayTermInput,
   type QualifyingAttendanceInput,
@@ -76,12 +77,14 @@ interface AttendanceRow {
 function estimatePayroll({
   selectedMonth,
   employmentStartedOn,
+  employmentEndedOn,
   payTerms,
   attendances,
   operationStates,
 }: {
   selectedMonth: string;
   employmentStartedOn: string | null;
+  employmentEndedOn: string | null;
   payTerms: PayTermRow[];
   attendances: AttendanceRow[];
   operationStates: StoreOperationState[];
@@ -104,6 +107,16 @@ function estimatePayroll({
       breakMinutes: a.break_minutes,
       status: a.status,
     }));
+
+  const { monthStart, monthEnd } = getMonthBounds(selectedMonth);
+  const isPayTarget = isEligiblePayrollTarget({
+    employmentStartedOn,
+    employmentEndedOn,
+    hasQualifyingAttendance: qualifyingAttendances.length > 0,
+    monthStart,
+    monthEnd,
+  });
+  if (!isPayTarget) return { status: "NOT_PAY_TARGET" };
 
   const terms: PayTermInput[] = payTerms.map((t) => ({
     effectiveFrom: t.effective_from,
@@ -173,10 +186,13 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
         .maybeSingle<SnapshotRow>(),
       supabase
         .from("employee_pay_profiles")
-        .select("employment_started_on")
+        .select("employment_started_on, employment_ended_on")
         .eq("store_id", profile.storeId)
         .eq("profile_id", profile.id)
-        .maybeSingle<{ employment_started_on: string }>(),
+        .maybeSingle<{
+          employment_started_on: string;
+          employment_ended_on: string | null;
+        }>(),
       supabase
         .from("employee_pay_terms")
         .select(
@@ -229,6 +245,7 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
   const estimateState: PayrollEstimateState =
     !operationStatesRes.ok ||
     snapshotRes.error ||
+    payProfileRes.error ||
     payTermsRes.error ||
     attRes.error
       ? { status: "UNAVAILABLE" }
@@ -236,6 +253,7 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
           selectedMonth,
           employmentStartedOn:
             payProfileRes.data?.employment_started_on ?? null,
+          employmentEndedOn: payProfileRes.data?.employment_ended_on ?? null,
           payTerms: (payTermsRes.data ?? []) as PayTermRow[],
           attendances: (attRes.data ?? []) as AttendanceRow[],
           operationStates: operationStatesRes.states,

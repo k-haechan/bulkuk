@@ -52,10 +52,14 @@ export interface PayrollEstimateView {
   missingPayTerm: boolean;
 }
 
-/** `UNAVAILABLE`: 급여 계산에 필요한 기록을 읽지 못해 금액을 보증할 수 없는 상태. */
+/**
+ * `UNAVAILABLE`: 급여 계산에 필요한 기록을 읽지 못해 금액을 보증할 수 없는 상태.
+ * `NOT_PAY_TARGET`: 관리자 정산과 같은 지급 대상 판정(`isEligiblePayrollTarget`)에서 빠지는 달.
+ */
 export type PayrollEstimateState =
   | { status: "ESTIMATED"; estimate: PayrollEstimateView }
-  | { status: "UNAVAILABLE" };
+  | { status: "UNAVAILABLE" }
+  | { status: "NOT_PAY_TARGET" };
 
 interface PayrollClientProps {
   staffName: string;
@@ -147,7 +151,14 @@ export function PayrollClient({
           <p className="text-xs font-semibold text-ink-muted">
             {formatYearMonthKr(selectedMonth)}
           </p>
-          <RetryNotice message="급여 계산에 필요한 기록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." />
+          {estimateState.status === "UNAVAILABLE" ? (
+            <RetryNotice message="급여 계산에 필요한 기록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." />
+          ) : (
+            <p className="mt-4 rounded-[11px] border border-border-line bg-bg-elevated p-4 text-sm text-ink-muted">
+              선택한 달은 근무 기간(입사일~퇴사일) 밖이라 급여 지급 대상이 아니에요.
+              입사일·퇴사일이 다르다면 사장님께 문의해 주세요.
+            </p>
+          )}
         </section>
       </div>
     );
