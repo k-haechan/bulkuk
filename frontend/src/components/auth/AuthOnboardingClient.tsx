@@ -232,7 +232,7 @@ export function AuthOnboardingClient({
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
             {isAuthenticated
-              ? "사장님께 전달받은 6자리 초대 코드(또는 Day-0 사장님 선물 코드)를 입력해 본인 정보를 확인해 주세요."
+              ? "사장님께 전달받은 6자리 초대 코드를 입력해 본인 정보를 확인해 주세요."
               : "사장님께 받은 6자리 초대 코드로 1분 안에 매장 계정을 연결할 수 있어요."}
           </p>
         </div>
