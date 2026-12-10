@@ -22,6 +22,7 @@ vi.mock("@/app/actions/staff", () => ({
   createStaffProfileAction: actions.createStaffProfileAction,
   reissueInviteCodeAction: vi.fn(),
   updateStaffPayProfileAction: vi.fn(),
+  updateStaffNameAction: vi.fn(),
   deactivateStaffAction: vi.fn(),
   updateStoreSettingsAction: vi.fn(),
 }));
