@@ -236,7 +236,7 @@ export function AppShell({ profile, storeName, children }: AppShellProps) {
 
       {/* Main Content Wrapper */}
       <div className="flex min-h-dvh flex-col md:pl-[222px]">
-        {/* Top Header — includes safe-area-inset-top for iOS black-translucent PWA */}
+        {/* Top Header — safe-area-inset-top covers home-screen icons added while black-translucent was set */}
         <header className="sticky top-0 z-10 border-b border-[#2e312c] bg-[#181a17] pt-[env(safe-area-inset-top)]">
           <div className="flex h-[58px] items-center justify-between px-4 md:h-[66px] md:px-9">
             {/* Mobile Brand */}
