@@ -135,7 +135,7 @@ function dayDetail(ctx, day, status, entries) {
       '<div class="tl-track">' + bar("tl-plan", r.start, r.end) +
       (recorded ? bar("tl-real" + (r.cout == null ? " live" : ""), r.cin, r.cout) : '') + '</div></div>' +
       '<div class="tl-meta"><div><p' + (recorded ? '' : ' class="k-' + kind.toLowerCase() + '"') + '>' + desc + '</p>' +
-      (r.open ? pill("오픈 담당", "gold") : pill("일반 근무")) +
+      (BK.openGranted(ctx.st, r) ? pill("오픈 권한", "gold") : pill("일반 근무")) +
       (r.fixes?.length ? pill("보정", "gold") : '') +
       (waiting ? pill("변경 결재 대기", "gold") : '') + '</div>' +
       (actions ? '<div>' + actions + '</div>' : '') + '</div></div>';
@@ -174,10 +174,10 @@ function reqInputs(ctx, r, kind) {
     return '<label class="field">대타 직원 선택 (본인·퇴사자 자동 제외)<select required name="target"><option value="">직원 선택</option>' +
       ps.map(p => '<option value="' + BK.e(p.id) + '">' + BK.e(p.name) + ' (' + BK.roles[p.role] + ')</option>').join("") + '</select></label>';
   }
-  return '<div class="twocol">' +
-    BKShell.inputText("희망 출근 시각", "start", 'type="time" required value="' + BK.time(r.start) + '"') +
-    BKShell.inputText("희망 퇴근 시각", "end", 'type="time" required value="' + BK.time(r.end) + '"') +
-    '</div><label class="checkline"><input type="checkbox" name="overnight" ' + (r.end >= 1440 ? "checked" : "") + '> 자정 경과 (익일 퇴근)</label>';
+  return BKShell.timeRange({
+    label: "희망 근무 시간", startName: "start", endName: "end",
+    startLabel: "희망 출근 시각", endLabel: "희망 퇴근 시각", start: r.start, end: r.end
+  });
 }
 
 function reqSheet(ctx, shiftId = "") {
@@ -225,23 +225,33 @@ function shiftFormSheet(ctx, editId = "") {
     return ctx.notify("마감 완료(CLOSED)된 영업일의 근무 일정은 등록·수정할 수 없습니다.");
   }
   const staff = ctx.st.people.filter(p => p.role !== "OWNER" && p.active !== false);
-  const sVal = existing ? BK.time(existing.start) : "17:00";
-  const eVal = existing ? BK.time(existing.end) : "01:00";
-  const isOver = existing ? existing.end >= 1440 : true;
+  // 새 일정은 매장 설정의 기본 근무 시간(평일·주말)으로 열고, 수정은 저장된 시각 그대로 연다.
+  const range = existing || BK.defaultShiftRange(ctx.st, targetDay);
+  const empId = existing?.emp || staff[0]?.id;
   ctx.show(existing ? "근무 일정 수정" : "근무 일정 등록",
-    '<p class="hint">마감 완료(CLOSED)된 영업일은 일정 변경이 서버에서 차단됩니다. 오픈 담당으로 지정된 크루는 해당 영업일 홈에서 매장 오픈을 실행할 수 있습니다.</p>' +
+    '<p class="hint">마감 완료(CLOSED)된 영업일은 일정 변경이 서버에서 차단됩니다. 오픈 권한을 받은 크루는 해당 영업일 홈에서 매장 오픈을 실행할 수 있습니다.</p>' +
     '<form data-form="shift-form" data-id="' + BK.e(editId) + '">' +
-    '<label class="field">대상 직원<select name="emp" required>' +
-    staff.map(p => '<option value="' + BK.e(p.id) + '" ' + (existing?.emp === p.id ? "selected" : "") + '>' + BK.e(p.name) + ' (' + BK.roles[p.role] + ')</option>').join("") +
+    '<label class="field">대상 직원<select name="emp" required data-change="shift-emp">' +
+    staff.map(p => '<option value="' + BK.e(p.id) + '" ' + (empId === p.id ? "selected" : "") + '>' + BK.e(p.name) + ' (' + BK.roles[p.role] + ')</option>').join("") +
     '</select></label>' +
-    BKShell.inputText("근무 영업일", "day", 'type="date" required value="' + BK.e(targetDay) + '"') +
-    '<div class="twocol">' +
-    BKShell.inputText("예정 출근 시각", "start", 'type="time" required value="' + sVal + '"') +
-    BKShell.inputText("예정 퇴근 시각", "end", 'type="time" required value="' + eVal + '"') +
-    '</div>' +
-    '<label class="checkline"><input type="checkbox" name="overnight" ' + (isOver ? "checked" : "") + '> 자정 경과 (익일 새벽 퇴근)</label>' +
-    '<label class="checkline"><input type="checkbox" name="isOpen" ' + (existing?.open ? "checked" : "") + '> 당일 오픈 담당 지정 (is_open_shift)</label>' +
+    BKShell.inputText("근무 영업일", "day", 'type="date" required data-change="shift-day" value="' + BK.e(targetDay) + '"') +
+    '<div id="shift-range">' + shiftRange(range) + '</div>' +
+    '<div id="open-permission">' + openPermission(ctx, empId, Boolean(existing?.open)) + '</div>' +
     '<button class="btn amber wide" type="submit">' + (existing ? "근무 일정 수정 저장" : "근무 일정 저장하기") + '</button></form>');
+}
+
+function shiftRange(range) {
+  return BKShell.timeRange({
+    label: "근무 시간", startName: "start", endName: "end",
+    startLabel: "출근 예정 시각", endLabel: "퇴근 예정 시각", start: range.start, end: range.end
+  });
+}
+
+// 오픈 권한은 크루에게만 준다. 매니저는 출근 체크 후 항상 오픈할 수 있어 체크를 보여 주지 않는다.
+function openPermission(ctx, empId, checked) {
+  if (BK.member(ctx.st, empId)?.role !== "CREW") return "";
+  return '<label class="checkline described"><input type="checkbox" name="isOpen" ' + (checked ? "checked" : "") + '>' +
+    '<span>오픈 권한 지정<small>이 날 이 크루가 매장을 오픈할 수 있어요.</small></span></label>';
 }
 
 BKShell.mount({
@@ -324,6 +334,19 @@ BKShell.mount({
     }
   },
   onChange(t, ctx) {
+    if (t.dataset.change === "shift-emp") {
+      // 매니저로 바꿨다가 크루로 돌아와도 고른 값이 남도록 체크 상태를 폼에 적어 둔다.
+      const box = t.form.querySelector("#open-permission");
+      if (t.form.elements.isOpen) t.form.dataset.open = t.form.elements.isOpen.checked ? "1" : "";
+      box.innerHTML = openPermission(ctx, t.value, t.form.dataset.open === "1");
+    }
+    if (t.dataset.change === "shift-day") {
+      // 새 일정에서 손잡이를 건드리기 전에 영업일을 바꾸면 그 요일의 기본 근무 시간으로 다시 놓는다.
+      const box = t.form.querySelector("#shift-range");
+      if (!t.form.dataset.id && t.value && !box.querySelector(".timerange").dataset.touched) {
+        box.innerHTML = shiftRange(BK.defaultShiftRange(ctx.st, t.value));
+      }
+    }
     if (t.dataset.change === "req-kind" || t.dataset.change === "req-shift") {
       const f = t.form;
       const r = ctx.st.shifts.find(x => x.id === f.elements.shift.value);
@@ -332,9 +355,10 @@ BKShell.mount({
   },
   onSubmit(kind, fd, form, ctx) {
     if (kind === "shift-form") {
-      const sM = BK.mins(fd.get("start"));
-      const eM = BK.mins(fd.get("end")) + (fd.has("overnight") ? 1440 : 0);
+      const sM = Number(fd.get("start"));
+      const eM = Number(fd.get("end"));
       if (eM <= sM) return ctx.notify("예정 퇴근 시각이 출근 시각보다 늦어야 해요.");
+      const isOpen = BK.member(ctx.st, fd.get("emp"))?.role === "CREW" && fd.has("isOpen");
       const dy = String(fd.get("day"));
       if (isDayClosed(ctx, dy)) return ctx.notify("마감 완료(CLOSED)된 영업일에는 일정을 저장할 수 없습니다.");
       const editId = form.dataset.id;
@@ -345,7 +369,7 @@ BKShell.mount({
           emp: fd.get("emp"),
           start: sM,
           end: eM,
-          open: fd.has("isOpen")
+          open: isOpen
         });
         focusDay = dy;
         ctx.persist("근무 일정을 수정했어요.");
@@ -357,7 +381,7 @@ BKShell.mount({
         emp: fd.get("emp"),
         start: sM,
         end: eM,
-        open: fd.has("isOpen"),
+        open: isOpen,
         cin: null,
         cout: null,
         absent: false,
@@ -379,8 +403,8 @@ BKShell.mount({
     const k = fd.get("kind");
     const q = { id: BK.uid(), emp: ctx.me().id, shift: r.id, day: r.day, kind: k, note: String(fd.get("note") || "").trim(), status: "pending" };
     if (k === "time") {
-      q.start = BK.mins(fd.get("start"));
-      q.end = BK.mins(fd.get("end")) + (fd.has("overnight") ? 1440 : 0);
+      q.start = Number(fd.get("start"));
+      q.end = Number(fd.get("end"));
       if (q.end <= q.start) return ctx.notify("희망 퇴근 시각이 출근 시각보다 늦어야 해요.");
     } else {
       const targetId = fd.get("target");

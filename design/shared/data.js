@@ -11,7 +11,7 @@
    ========================================================================== */
 
 window.BK = (() => {
-  const KEY = "bulkuk.m1.v5.design";
+  const KEY = "bulkuk.m1.v6.design";
 
   const roles = { OWNER: "사장", MANAGER: "매니저", CREW: "크루" };
   const payTypes = { HOURLY: "시급제", MONTHLY: "월급제" };
@@ -50,7 +50,14 @@ window.BK = (() => {
   const mins = str => str.split(":").reduce((a, v) => a * 60 + Number(v), 0);
   const member = (s, id) => s.people.find(p => p.id === id);
   const shifts = (s, day) => s.shifts.filter(r => r.day === day).sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
+  // 오픈 권한(is_open_shift)은 크루에게만 뜻이 있다. 대타 승인으로 매니저에게 넘어간 일정의 옛 값은 표시하지 않는다.
+  const openGranted = (s, r) => Boolean(r.open) && member(s, r.emp)?.role === "CREW";
   const allowedOpen = (s, p) => p.role !== "CREW" || shifts(s, s.day).some(r => r.emp === p.id && r.open && !r.absent);
+  // 토·일이면 주말 기본 근무 시간, 아니면 평일 기본 근무 시간.
+  const defaultShiftRange = (s, day) => {
+    const dow = new Date(day + "T12:00Z").getUTCDay();
+    return s.config.shiftDefaults[dow === 0 || dow === 6 ? "weekend" : "weekday"];
+  };
   const duration = r => (!r.absent && r.cin != null && r.cout != null) ? Math.max(0, r.cout - r.cin) : 0;
   const hrs = m => Math.floor(m / 60) + "시간" + (m % 60 ? " " + m % 60 + "분" : "");
   const clock = () => {
@@ -99,7 +106,8 @@ window.BK = (() => {
           emp,
           start,
           end,
-          open: i === 0 || i === 1,
+          // 오픈 권한은 크루에게만 준다. 매니저는 출근 체크 후 항상 오픈할 수 있다.
+          open: i === 1,
           cin,
           cout,
           absent: false,
@@ -201,7 +209,7 @@ window.BK = (() => {
     };
 
     const s = {
-      version: 5,
+      version: 6,
       active: "d",
       day,
       offline: false,
@@ -248,7 +256,11 @@ window.BK = (() => {
       ],
       invites: { "246810": { emp: "s", demo: true } },
       snapshots: {},
-      config: { lat: 37.5088385, lon: 127.106382, radius: 40 },
+      config: {
+        lat: 37.5088385, lon: 127.106382, radius: 40,
+        // 매장 설정의 기본 근무 시간(영업일 0시부터 지난 분). 일정 등록을 열 때 슬라이더에 미리 놓인다.
+        shiftDefaults: { weekday: { start: 1020, end: 1380 }, weekend: { start: 1020, end: 1500 } }
+      },
       events: [
         { text: "김도윤 매니저 · 16:30 매장 오픈 (#오픈-마감 전송됨)", at: day },
         { text: "김도윤 매니저 · 긴급 필요 물품 등록: 예비 탄산(CO2) 가스 탱크 (#오픈-마감)", at: day },
@@ -362,7 +374,7 @@ window.BK = (() => {
   function loadRaw() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s?.version === 5 && s.people && s.records && s.recipes && s.manuals && s.supplies) return s;
+      if (s?.version === 6 && s.people && s.records && s.recipes && s.manuals && s.supplies) return s;
     } catch {}
     return seed();
   }
@@ -469,7 +481,7 @@ window.BK = (() => {
   return {
     KEY, roles, payTypes, roleDefaultUser, recipeCats, inquiryCats, inquiryStatuses, e,
     today, offset, fmt, week, won, signedWon, time, longTime, mins, member, shifts,
-    allowedOpen, duration, hrs, clock, uid, isUnresolved, seed, formatPayRules,
+    allowedOpen, openGranted, defaultShiftRange, duration, hrs, clock, uid, isUnresolved, seed, formatPayRules,
     params, applyOpState, initState, save, lastClosed, activeRecord, getAdjustment,
     setAdjustment, payRows, payrollRows, relevantMonths, geoDistance
   };

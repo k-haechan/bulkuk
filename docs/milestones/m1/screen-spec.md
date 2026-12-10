@@ -286,7 +286,7 @@
   <tr>
     <td align="center" valign="top">
       <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fshifts.html%3Frole%3Dmanager"><img src="../../../design/captures/19_shifts_weekly.png" width="190" alt="주간 근무표" /></a><br/>
-      <b>주간 근무표 CRUD &amp; 결재</b> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fshifts.html%3Frole%3Dmanager">▶ 주간 근무표 목업 ↗</a> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fshifts.html%3Frole%3Dmanager%26state%3Dno-open">▶ 오픈 없는 날 목업 ↗</a> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fshifts.html%3Frole%3Dmanager%26tab%3Drequests">▶ 변경 결재 목업 ↗</a>
+      <b>주간 근무표 CRUD &amp; 결재</b> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fshifts.html%3Frole%3Dmanager">▶ 주간 근무표 목업 ↗</a> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fshifts.html%3Frole%3Dmanager%26modal%3Dnew-shift">▶ 일정 등록 목업 ↗</a> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fshifts.html%3Frole%3Dmanager%26state%3Dno-open">▶ 오픈 없는 날 목업 ↗</a> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fshifts.html%3Frole%3Dmanager%26tab%3Drequests">▶ 변경 결재 목업 ↗</a>
     </td>
   </tr>
 </table>
@@ -354,7 +354,7 @@
     <td align="center" width="50%" valign="top">
       <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dpay%26modal%3Dadjust"><img src="../../../design/captures/21_admin_payroll_adjust.png" width="190" alt="사장 월말 급여 조정" /></a><br/>
       <b>월말 급여 조정 시트 (<code>M1-B11</code>)</b><br/>
-      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dpay%26modal%3Dadjust">▶ 조정 시트 목업 ↗</a> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dsettings">▶ GPS 설정 목업 ↗</a>
+      <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dpay%26modal%3Dadjust">▶ 조정 시트 목업 ↗</a> · <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dsettings">▶ 매장 설정 목업 ↗</a>
     </td>
     <td align="center" width="50%" valign="top">
       <a href="https://bulkuk.pages.dev/design/mockup.html?target=pages%2Fadmin.html%3Frole%3Downer%26tab%3Dstaff"><img src="../../../design/captures/21b_admin_staff.png" width="190" alt="사장 직원 및 초대 코드 관리" /></a><br/>

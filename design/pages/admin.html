@@ -95,6 +95,21 @@ function adjustSheet(ctx, empId) {
     '<button class="btn amber wide" type="submit">조정 금액 저장</button></form>');
 }
 
+// 기본 근무 시간: 근무 일정 등록을 열 때 슬라이더에 미리 놓이는 평일·주말 시간 (구현: AdminShiftDefaultsSection.tsx)
+function shiftDefaultsPanel(ctx) {
+  const d = ctx.st.config.shiftDefaults;
+  const slider = (key, label, prefix) => '<div class="rangebox">' + BKShell.timeRange({
+    label, startName: key + "Start", endName: key + "End",
+    startLabel: prefix + " 출근 예정 시각", endLabel: prefix + " 퇴근 예정 시각", start: d[key].start, end: d[key].end
+  }) + '</div>';
+  return BKShell.panel("기본 근무 시간",
+    '<p class="hint">근무 일정을 등록할 때 미리 놓이는 시간이에요. 등록 화면에서 일정마다 바꿀 수 있고, 이미 등록한 일정은 바뀌지 않아요.</p>' +
+    '<form data-form="shift-defaults">' +
+    slider("weekday", "평일 (월~금)", "평일") +
+    slider("weekend", "주말 (토·일)", "주말") +
+    '<button class="btn amber wide" type="submit">기본 근무 시간 저장</button></form>');
+}
+
 BKShell.mount({
   route: "/admin",
   title: "매장 관리",
@@ -103,7 +118,7 @@ BKShell.mount({
   renderMain(ctx) {
     const { heading, tabsBar, panel, btn, pill, avatar, ic, monthSelect } = BKShell;
     const { e } = BK;
-    const groups = [["pay", "월말 급여 확정"], ["staff", "직원·초대 코드"], ["settings", "매장 GPS 설정"]];
+    const groups = [["pay", "월말 급여 확정"], ["staff", "직원·초대 코드"], ["settings", "매장 설정"]];
     let contents = "";
 
     if (adminView === "pay") {
@@ -151,7 +166,8 @@ BKShell.mount({
         '<form data-form="radius"><label class="field">GPS 허용 반경 <output id="radius-label">' + ctx.st.config.radius + 'm</output>' +
         '<input type="range" min="30" max="50" step="1" name="radius" value="' + ctx.st.config.radius + '"></label>' +
         '<div class="rangescale"><span>30m (정밀)</span><span>기본 40m</span><span>50m (여유)</span></div>' +
-        '<button class="btn amber wide" type="submit">허용 반경 저장</button></form>');
+        '<button class="btn amber wide" type="submit">허용 반경 저장</button></form>') +
+        shiftDefaultsPanel(ctx);
     }
 
     return heading("매장 관리", "송리단길 벌컥 · 사장 전용") + tabsBar(groups, adminView, "admin-view") + '<div class="formwrap">' + contents + '</div>';
@@ -231,6 +247,15 @@ BKShell.mount({
     }
   },
   onSubmit(kind, fd, form, ctx) {
+    if (kind === "shift-defaults") {
+      const d = {
+        weekday: { start: Number(fd.get("weekdayStart")), end: Number(fd.get("weekdayEnd")) },
+        weekend: { start: Number(fd.get("weekendStart")), end: Number(fd.get("weekendEnd")) }
+      };
+      ctx.st.config.shiftDefaults = d;
+      ctx.persist("기본 근무 시간을 저장했어요. 평일 " + BKShell.rangeText(d.weekday.start, d.weekday.end) + ", 주말 " + BKShell.rangeText(d.weekend.start, d.weekend.end));
+      ctx.render();
+    }
     if (kind === "radius") {
       ctx.st.config.radius = Math.max(30, Math.min(50, Number(fd.get("radius"))));
       ctx.persist("GPS 허용 반경을 " + ctx.st.config.radius + "m로 저장했어요.");

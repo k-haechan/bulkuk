@@ -37,7 +37,7 @@ BKShell.mount({
     const me = ctx.me();
     const needClockIn = me.role !== "OWNER" && (!myRow || myRow.cin == null);
     const openGuide = '<div class="openbox" style="display:block">' +
-      pill(me.role === "CREW" ? "오늘 오픈 담당 배정됨" : "매장 오픈 대기", "gold") +
+      pill(me.role === "CREW" ? "오늘 오픈 권한 지정됨" : "매장 오픈 대기", "gold") +
       '<h2 style="margin:8px 0 4px;font-size:18px">전일 전달사항과 오픈 매뉴얼 확인 후 매장을 열어주세요</h2>' +
       '<p class="hint">' + (me.role === "OWNER"
         ? "사장님은 출근 체크 없이도 매장 반경 내 GPS 확인으로 바로 오픈할 수 있습니다."
