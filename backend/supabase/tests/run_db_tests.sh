@@ -190,6 +190,72 @@ if [[ "${LINKED_COUNT}" != "0" ]]; then
   exit 1
 fi
 
+echo "==> 4b2. Running 2-session expiry-clock test (reissue_invite_code commits inside an open redeem_invite_code transaction)..."
+# 연결 요청의 트랜잭션이 먼저 시작되고, 재발급이 그 뒤에 시작해 매장 잠금을 먼저 잡고 커밋하는 경우다.
+# 재발급은 옛 코드의 expires_at 을 자기 now() 로 당기므로, 그 값은 연결 요청의 now()(트랜잭션 시작 시각)보다 늦다.
+# 잠금 뒤 다시 읽은 expires_at 을 트랜잭션 시작 시각과 비교하면 재발급으로 만료된 옛 코드로 연결된다.
+psql "${PSQL_ARGS[@]}" <<'SQL'
+INSERT INTO auth.users (id, email)
+VALUES ('cccccccc-cccc-cccc-cccc-ccccccccccc4', 'clock-invitee@test.local');
+
+INSERT INTO public.profiles (id, store_id, auth_user_id, name, role, is_active)
+VALUES ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee4', 'dddddddd-dddd-dddd-dddd-ddddddddddd1', NULL, '만료시각초대대기', 'CREW', true);
+
+INSERT INTO public.employee_pay_profiles (profile_id, store_id, employment_started_on)
+VALUES ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee4', 'dddddddd-dddd-dddd-dddd-ddddddddddd1', DATE '2026-12-01');
+
+INSERT INTO public.invite_codes (store_id, profile_id, code, expires_at, created_by)
+VALUES (
+  'dddddddd-dddd-dddd-dddd-ddddddddddd1',
+  'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee4',
+  'CLKTST',
+  now() + interval '1 hour',
+  'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1'
+);
+SQL
+
+# Session A opens the redeem transaction first (its now() is fixed at BEGIN) and calls redeem_invite_code
+# only after the marker's 1s wait. PostgREST likewise runs set_config calls in the RPC's transaction first.
+CLOCK_REDEEM_LOG="$(mktemp)"
+psql "${PSQL_ARGS[@]}" -tA >"${CLOCK_REDEEM_LOG}" 2>&1 <<'SQL' &
+BEGIN;
+SELECT set_config('request.jwt.claim.sub', 'cccccccc-cccc-cccc-cccc-ccccccccccc4', true);
+SELECT pg_advisory_xact_lock(3400);
+SELECT pg_sleep(1.0);
+SELECT public.redeem_invite_code('CLKTST');
+COMMIT;
+SQL
+PID_A=$!
+
+wait_for_marker 3400
+
+# Session B: the owner reissues after A's transaction started. It takes the store lock first and commits.
+REISSUE_OUT="$(run_session_b "SELECT public.reissue_invite_code('cccccccc-cccc-cccc-cccc-ccccccccccc1', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee4', 72);")"
+
+wait "${PID_A}" || true
+CLOCK_REDEEM_OUT="$(cat "${CLOCK_REDEEM_LOG}")"
+rm -f "${CLOCK_REDEEM_LOG}"
+
+if [[ "${REISSUE_OUT}" != *'"invite_code"'* ]]; then
+  echo "Expiry-clock test FAILED: reissue_invite_code must succeed before the redeem call, got: ${REISSUE_OUT}" >&2
+  exit 1
+fi
+
+if [[ "${CLOCK_REDEEM_OUT}" != *'"ok": false'* ]]; then
+  echo "Expiry-clock test FAILED: the code replaced before redeem took the store lock must be rejected, got: ${CLOCK_REDEEM_OUT}" >&2
+  exit 1
+fi
+
+assert_sql "expiry clock: the replaced code did not link the profile" "SELECT COUNT(*) FROM public.profiles WHERE id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee4' AND auth_user_id IS NOT NULL;" "0"
+assert_sql "expiry clock: the replaced code stays unused" "SELECT COUNT(*) FROM public.invite_codes WHERE code = 'CLKTST' AND used_at IS NULL;" "1"
+
+# The reissued code still links the same account.
+NEW_CODE_OUT="$(run_session_b "SELECT set_config('request.jwt.claim.sub', 'cccccccc-cccc-cccc-cccc-ccccccccccc4', false); SELECT public.redeem_invite_code((SELECT code FROM public.invite_codes WHERE profile_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee4' AND used_at IS NULL AND expires_at > now()));")"
+if [[ "${NEW_CODE_OUT}" != *'"ok": true'* ]]; then
+  echo "Expiry-clock test FAILED: the reissued code must link the profile, got: ${NEW_CODE_OUT}" >&2
+  exit 1
+fi
+
 echo "==> 4c. Running M1 RPC input integrity test suite (Issue #33)..."
 psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_rpc_input_integrity.sql"
 
