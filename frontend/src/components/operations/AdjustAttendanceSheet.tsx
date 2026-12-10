@@ -39,7 +39,6 @@ const REASON_CHIPS = [
 const VOID_REASON_CHIPS = [
   "매장 휴무 · 미근무 오작동",
   "출근 취소 · 실제 미근무",
-  "테스트 기록 무효 처리",
 ];
 
 export function AdjustAttendanceSheet({
