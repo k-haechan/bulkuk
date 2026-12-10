@@ -19,7 +19,10 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    // black-translucent를 쓰면 iOS 27 홈 화면 앱에서 시스템이 상태바 아래 헤더까지 흐림을 덮는다.
+    // default에서는 앱이 상태바 아래에서 시작하고 상태바가 헤더와 이어지는 어두운 색으로 채워진다.
+    // 이 값은 홈 화면에 추가할 때 저장되므로 이미 추가한 아이콘은 지웠다가 다시 추가해야 바뀐다.
+    statusBarStyle: "default",
     title: "벌컥",
   },
 };
