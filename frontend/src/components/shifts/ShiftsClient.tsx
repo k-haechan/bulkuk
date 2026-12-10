@@ -5,16 +5,12 @@ import { useMemo, useState, useTransition } from "react";
 import {
   AlertTriangle,
   ArrowLeftRight,
-  CalendarDays,
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Loader2,
-  Lock,
-  Pencil,
   Plus,
-  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -25,6 +21,10 @@ import {
   updateShiftAction,
 } from "@/app/actions/shifts";
 import { runAction } from "@/lib/actions/run-action";
+import type {
+  DayAttendanceInput,
+  DayOperation,
+} from "@/lib/shifts/day-records";
 import {
   buildKstTimestamp,
   extractKstTimeParts,
@@ -32,6 +32,7 @@ import {
   formatKstTime,
 } from "@/lib/time/format";
 import type { UserRole } from "@/types/auth";
+import { WeekRecordsCalendar } from "./WeekRecordsCalendar";
 
 export interface ShiftStaffOption {
   id: string;
@@ -73,6 +74,12 @@ interface ShiftsClientProps {
   initialTab: "schedule" | "requests";
   closedDates: string[];
   lockedMonths: string[];
+  /** 이번 주(오늘까지)의 영업일 상태. 오픈 기록이 없는 날은 여기에 없다. */
+  operations: DayOperation[];
+  /** false: 영업일 상태 조회가 실패했다(행이 없다고 단정하지 않는다). */
+  operationsLoaded: boolean;
+  /** 이번 주 출퇴근 기록. 크루는 RLS에 따라 본인 기록만 받는다. */
+  weekAttendances: DayAttendanceInput[];
   staffOptions: ShiftStaffOption[];
   weekShifts: ShiftItemData[];
   requestShifts: ShiftItemData[];
@@ -85,8 +92,6 @@ function addDays(dateStr: string, delta: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-const WEEKDAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
-
 export function ShiftsClient({
   storeName,
   actorProfileId,
@@ -97,6 +102,9 @@ export function ShiftsClient({
   initialTab,
   closedDates,
   lockedMonths,
+  operations,
+  operationsLoaded,
+  weekAttendances,
   staffOptions,
   weekShifts,
   requestShifts,
@@ -178,7 +186,11 @@ export function ShiftsClient({
     return map;
   }, [weekShifts]);
 
-  const selectedDayShifts = shiftsByDate.get(selectedDate) ?? [];
+  const eligibleShiftIds = useMemo(
+    () => new Set(myEligibleShifts.map((s) => s.id)),
+    [myEligibleShifts],
+  );
+
   const isSelectedDateClosed = closedDateSet.has(selectedDate);
   const isSelectedDateLocked = lockedMonthSet.has(selectedDate.slice(0, 7));
 
@@ -579,164 +591,23 @@ export function ShiftsClient({
               </button>
             </div>
 
-            {/* 7-Day Calendar Strip */}
-            <div className="mt-4 grid grid-cols-7 gap-1.5">
-              {weekDates.map((dateStr, idx) => {
-                const dayShifts = shiftsByDate.get(dateStr) ?? [];
-                const isSelected = dateStr === selectedDate;
-                const isToday = dateStr === todayBusinessDate;
-                const isClosed = closedDateSet.has(dateStr);
-                return (
-                  <button
-                    key={dateStr}
-                    type="button"
-                    onClick={() => setSelectedDate(dateStr)}
-                    className={`flex flex-col items-center rounded-[10px] border px-1 py-2.5 transition-colors ${
-                      isSelected
-                        ? "border-accent-amber bg-[#362e1e] text-[#ffd283]"
-                        : isToday
-                          ? "border-[#5a5138] bg-bg-elevated text-ink-primary"
-                          : "border-border-line bg-bg-elevated text-ink-muted hover:text-ink-primary"
-                    }`}
-                  >
-                    <span className="text-[10px] font-semibold">
-                      {WEEKDAY_LABELS[idx]}
-                    </span>
-                    <span className="mt-1 text-sm font-extrabold tabular-nums">
-                      {Number(dateStr.slice(8, 10))}
-                    </span>
-                    <div className="mt-1.5 flex items-center gap-1">
-                      {isClosed ? (
-                        <Lock className="h-3 w-3 text-[#b2a4e8]" />
-                      ) : dayShifts.length > 0 ? (
-                        <span className="rounded-full bg-accent-amber/20 px-1.5 text-[10px] font-bold text-accent-amber tabular-nums">
-                          {dayShifts.length}
-                        </span>
-                      ) : (
-                        <span className="h-3 text-[10px] text-ink-muted/40">
-                          ·
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Selected Day Shifts */}
-          <section className="rounded-[15px] border border-border-line bg-bg-surface p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-accent-amber" />
-                <h2 className="text-base font-extrabold text-ink-primary">
-                  {formatBusinessDateKr(selectedDate)} 근무 예정자
-                </h2>
-              </div>
-              {isSelectedDateClosed ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-[#312b47] px-2.5 py-1 text-[11px] font-bold text-[#c7b8ff]">
-                  <Lock className="h-3 w-3" />
-                  마감 완료 · 일정 수정 불가
-                </span>
-              ) : isSelectedDateLocked ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-[#46332f] px-2.5 py-1 text-[11px] font-bold text-status-rose">
-                  <Lock className="h-3 w-3" />
-                  급여 확정 월 · 수정 불가
-                </span>
-              ) : null}
-            </div>
-
-            {selectedDayShifts.length === 0 ? (
-              <p className="mt-4 rounded-[11px] border border-border-line bg-bg-elevated p-5 text-center text-xs text-ink-muted">
-                이 영업일에 배정된 근무 일정이 없어요.
-              </p>
-            ) : (
-              <ul className="mt-4 space-y-2.5">
-                {selectedDayShifts.map((shift) => {
-                  const isOwnEligible = myEligibleShifts.some(
-                    (e) => e.id === shift.id,
-                  );
-                  return (
-                    <li
-                      key={shift.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-border-line bg-bg-elevated p-4"
-                    >
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-extrabold text-ink-primary">
-                            {shift.staffName}
-                          </span>
-                          {shift.isOpenShift ? (
-                            <span className="rounded bg-[#473b25] px-2 py-0.5 text-[10px] font-bold text-status-gold">
-                              오픈 담당
-                            </span>
-                          ) : (
-                            <span className="rounded bg-[#33362f] px-2 py-0.5 text-[10px] font-semibold text-ink-muted">
-                              일반 근무
-                            </span>
-                          )}
-                          {shift.isAbsent && (
-                            <span className="rounded bg-[#46332f] px-2 py-0.5 text-[10px] font-bold text-status-rose">
-                              미근무
-                            </span>
-                          )}
-                          {shift.requestStatus === "PENDING" && (
-                            <span className="rounded bg-[#3c3324] px-2 py-0.5 text-[10px] font-bold text-[#ffd283]">
-                              변경 결재 대기
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 text-xs tabular-nums text-ink-muted">
-                          {formatKstTime(shift.scheduledStartAt)} –{" "}
-                          {formatKstTime(shift.scheduledEndAt)}
-                          {shift.hasAttendance && " · 출근 기록 있음"}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        {isOwnEligible && (
-                          <button
-                            type="button"
-                            onClick={() => openRequestModal(shift.id)}
-                            className="min-h-[34px] rounded-[8px] border border-[#454a40] bg-[#2a2e27] px-2.5 text-[11px] font-bold text-accent-amber hover:bg-[#34392f]"
-                          >
-                            대타·변경
-                          </button>
-                        )}
-                        {isAdmin &&
-                          !shift.isDateClosed &&
-                          !shift.isPayrollLocked && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openEditModal(shift)}
-                                aria-label="일정 수정"
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[#454a40] bg-[#2a2e27] text-ink-muted hover:text-ink-primary"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={shift.hasAttendance || isPending}
-                                onClick={() => handleDeleteShift(shift)}
-                                aria-label="일정 삭제"
-                                title={
-                                  shift.hasAttendance
-                                    ? "이미 출근 기록이 있는 일정은 삭제할 수 없습니다."
-                                    : "일정 삭제"
-                                }
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[#6b433b] bg-[#2e201d] text-status-rose disabled:cursor-not-allowed disabled:opacity-35"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </>
-                          )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            <WeekRecordsCalendar
+              weekDates={weekDates}
+              todayBusinessDate={todayBusinessDate}
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+              shiftsByDate={shiftsByDate}
+              attendances={weekAttendances}
+              operations={operations}
+              operationsLoaded={operationsLoaded}
+              lockedMonths={lockedMonthSet}
+              isAdmin={isAdmin}
+              isPending={isPending}
+              eligibleShiftIds={eligibleShiftIds}
+              onRequestChange={openRequestModal}
+              onEditShift={openEditModal}
+              onDeleteShift={handleDeleteShift}
+            />
           </section>
         </div>
       )}

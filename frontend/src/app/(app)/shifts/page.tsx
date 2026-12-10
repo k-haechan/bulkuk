@@ -6,6 +6,12 @@ import {
 } from "@/components/shifts/ShiftsClient";
 import { requireActiveSession } from "@/lib/auth/session";
 import { loadStoreOperationStates } from "@/lib/operations/server-lookups";
+import {
+  isOperationHistoryComplete,
+  toWeekAttendances,
+  type DayOperation,
+  type WeekAttendanceRow,
+} from "@/lib/shifts/day-records";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import type { UserRole } from "@/types/auth";
@@ -147,7 +153,9 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
     }),
     supabase
       .from("attendance_logs")
-      .select("profile_id, business_date, no_open_resolution")
+      .select(
+        "profile_id, business_date, clock_in_at, clock_out_at, break_minutes, status, no_open_resolution",
+      )
       .eq("store_id", profile.storeId)
       .gte("business_date", minLookupDate),
     supabase
@@ -184,16 +192,28 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       (r) => r.year_month,
     ),
   );
+  const attendanceRows = (attRes.data ?? []) as WeekAttendanceRow[];
   const attendedKeys = new Set<string>();
-  for (const row of (attRes.data ?? []) as {
-    profile_id: string;
-    business_date: string;
-    no_open_resolution: string | null;
-  }[]) {
+  for (const row of attendanceRows) {
     if (row.no_open_resolution !== "VOID") {
       attendedKeys.add(`${row.profile_id}:${row.business_date}`);
     }
   }
+  // 주간 캘린더에 보여 줄 출퇴근 기록과 영업일 상태(Issue #74).
+  // 크루는 RLS에 따라 본인 출퇴근 기록만 받는다.
+  const weekAttendances = toWeekAttendances(
+    attendanceRows,
+    weekDates,
+    (profileId) => profileMap.get(profileId)?.name,
+  );
+  const weekOperations: DayOperation[] = operationStates
+    .filter((op) => weekDates.includes(op.businessDate))
+    .map((op) => ({
+      businessDate: op.businessDate,
+      status: op.status,
+      openedAt: op.openedAt,
+      closedAt: op.closedAt,
+    }));
 
   function mapShift(row: ShiftRow): ShiftItemData {
     return {
@@ -256,6 +276,9 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       initialTab={initialTab}
       closedDates={Array.from(closedDateSet)}
       lockedMonths={Array.from(lockedMonthSet)}
+      operations={weekOperations}
+      operationsLoaded={isOperationHistoryComplete(operationStatesRes, isAdmin)}
+      weekAttendances={weekAttendances}
       staffOptions={staffOptions}
       weekShifts={weekShifts}
       requestShifts={requestShifts}

@@ -28,9 +28,13 @@ export interface StoreOperationState {
   closedAt: string | null;
 }
 
-/** `ok: false`: neither the server-only lookup nor the RLS session query could read the states. */
+/**
+ * `ok: false`: neither the server-only lookup nor the RLS session query could read the states.
+ * `source: "session"`: the RLS fallback answered, so a CREW gets no CLOSED days — a missing
+ * business day then does not prove the store never opened (GitHub Issue #74).
+ */
 export type StoreOperationStatesResult =
-  | { ok: true; states: StoreOperationState[] }
+  | { ok: true; source: "lookup" | "session"; states: StoreOperationState[] }
   | { ok: false };
 
 interface StoreOperationStateRow {
@@ -120,7 +124,9 @@ export async function loadStoreOperationStates({
     "get_store_operation_states",
     { p_actor_auth_user_id: actorAuthUserId, p_from: from, p_to: to },
   );
-  if (rows) return { ok: true, states: rows.map(toOperationState) };
+  if (rows) {
+    return { ok: true, source: "lookup", states: rows.map(toOperationState) };
+  }
 
   const { data, error } = await sessionClient
     .from("daily_operations")
@@ -134,6 +140,7 @@ export async function loadStoreOperationStates({
   if (error || !data) return { ok: false };
   return {
     ok: true,
+    source: "session",
     states: (data as StoreOperationStateRow[]).map(toOperationState),
   };
 }

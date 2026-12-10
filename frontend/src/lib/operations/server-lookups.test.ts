@@ -88,6 +88,7 @@ describe("loadStoreOperationStates", () => {
     });
     expect(result).toEqual({
       ok: true,
+      source: "lookup",
       states: [
         {
           id: "op-1",
@@ -133,6 +134,7 @@ describe("loadStoreOperationStates", () => {
     );
     expect(result).toEqual({
       ok: true,
+      source: "session",
       states: [
         {
           id: "op-2",
@@ -156,7 +158,7 @@ describe("loadStoreOperationStates", () => {
       ...params,
     });
 
-    expect(result).toEqual({ ok: true, states: [] });
+    expect(result).toEqual({ ok: true, source: "session", states: [] });
     expect(session.from).toHaveBeenCalledWith("daily_operations");
   });
 
