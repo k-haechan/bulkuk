@@ -609,7 +609,7 @@ describe("mapStaffRpcError", () => {
     ["CANNOT_CLEAR_END_DATE_OF_INACTIVE_STAFF", "퇴사 처리된 직원"],
     ["PAY_TERM_CONFLICT_WITH_LATER_TERM:2027-02-15", "이후에 적용되는"],
     ["PAY_TERM_CONFLICT_IN_MONTH:2027-02-15", "같은 달"],
-    ["MID_MONTH_TERM_REQUIRES_EXISTING_HOURLY_TERM", "시급제인 직원"],
+    ["MID_MONTH_TERM_REQUIRES_EXISTING_HOURLY_TERM", "적용일을 입사일로"],
     ["MID_MONTH_CHANGE_ONLY_HOURLY_WAGE_ALLOWED", "시급만"],
     ["INVALID_DEFAULT_BREAK_MINUTES", "기본 휴게시간"],
   ])("maps %s to a specific Korean message", (rpcMessage, phrase) => {

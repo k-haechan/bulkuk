@@ -57,7 +57,15 @@ function mapShiftRpcError(raw: string): { code: string; message: string } {
   if (upper.includes("SHIFT_HAS_ATTENDANCE")) {
     return {
       code: "SHIFT_HAS_ATTENDANCE",
-      message: "이미 출근 기록이 있는 근무 일정은 삭제할 수 없습니다.",
+      message:
+        "이미 출근 기록이 있는 근무 일정은 삭제하거나 다른 직원에게 넘길 수 없습니다.",
+    };
+  }
+  if (upper.includes("SHIFT_REQUEST_PENDING")) {
+    return {
+      code: "SHIFT_REQUEST_PENDING",
+      message:
+        "결재 대기 중인 대타·근무 변경 요청이 있어 담당자를 바꿀 수 없습니다. 요청을 먼저 승인하거나 반려해 주세요.",
     };
   }
   if (upper.includes("SHIFT_NOT_FOUND")) {
