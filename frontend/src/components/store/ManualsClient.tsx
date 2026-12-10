@@ -542,7 +542,7 @@ function ManualEditorModal({
               maxLength={80}
               value={formTitle}
               onChange={(e) => setFormTitle(e.target.value)}
-              placeholder="예: 생맥주 CO2 압력 게이지(2.5 bar) 확인"
+              placeholder="예: 생맥주 탄산가스 압력 게이지 확인"
               className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm text-ink-primary focus:border-accent-amber focus:outline-none"
             />
           </label>
