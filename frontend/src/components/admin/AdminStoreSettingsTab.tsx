@@ -2,7 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { AlertTriangle, LocateFixed, MapPin, Save } from "lucide-react";
+import {
+  AlertTriangle,
+  LocateFixed,
+  MapPin,
+  RefreshCw,
+  Save,
+} from "lucide-react";
 import { updateStoreSettingsAction } from "@/app/actions/staff";
 import { runAction } from "@/lib/actions/run-action";
 import { measureHighAccuracyGps } from "@/lib/gps/browser";
@@ -13,15 +19,64 @@ export interface AdminStoreSettingsData {
   allowedRadiusM: number;
 }
 
+/** `UNAVAILABLE`: 매장 행을 읽지 못해 저장된 좌표를 모르는 상태. 저장할 수 없다. */
+export type AdminStoreSettingsState =
+  | { status: "LOADED"; settings: AdminStoreSettingsData }
+  | { status: "UNAVAILABLE" };
+
 interface AdminStoreSettingsTabProps {
-  settings: AdminStoreSettingsData;
+  state: AdminStoreSettingsState;
   onToast: (message: string) => void;
 }
 
 export function AdminStoreSettingsTab({
-  settings,
+  state,
   onToast,
 }: AdminStoreSettingsTabProps) {
+  return state.status === "LOADED" ? (
+    <StoreSettingsForm settings={state.settings} onToast={onToast} />
+  ) : (
+    <StoreSettingsUnavailable />
+  );
+}
+
+function StoreSettingsUnavailable() {
+  const router = useRouter();
+
+  return (
+    <section className="max-w-[720px] space-y-4 rounded-[15px] border border-border-line bg-bg-surface p-5 md:p-6">
+      <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink-primary">
+        <MapPin className="h-5 w-5 text-accent-amber" />
+        매장 기준 좌표 및 GPS 허용 반경
+      </h2>
+      <div
+        role="alert"
+        className="rounded-[12px] border border-[#6b433b] bg-[#2e201d] p-4 text-[#f0b49f]"
+      >
+        <p className="flex items-start gap-2 text-sm font-bold">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          매장 좌표와 허용 반경을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.
+        </p>
+        <button
+          type="button"
+          onClick={() => router.refresh()}
+          className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-4 text-sm font-semibold text-ink-primary transition-colors hover:bg-[#34392f]"
+        >
+          <RefreshCw className="h-4 w-4" />
+          다시 불러오기
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function StoreSettingsForm({
+  settings,
+  onToast,
+}: {
+  settings: AdminStoreSettingsData;
+  onToast: (message: string) => void;
+}) {
   const router = useRouter();
   const [latitude, setLatitude] = useState(String(settings.latitude));
   const [longitude, setLongitude] = useState(String(settings.longitude));

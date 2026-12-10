@@ -27,7 +27,7 @@ import {
 import { AdminStaffEditModal } from "@/components/admin/AdminStaffEditModal";
 import {
   AdminStoreSettingsTab,
-  type AdminStoreSettingsData,
+  type AdminStoreSettingsState,
 } from "@/components/admin/AdminStoreSettingsTab";
 import {
   HOURLY_WAGE_INPUT,
@@ -52,7 +52,7 @@ interface AdminPanelClientProps {
   defaultStartedOn: string;
   initialTab: AdminTabKey;
   payrollData: AdminPayrollMonthData;
-  storeSettings: AdminStoreSettingsData;
+  storeSettings: AdminStoreSettingsState;
 }
 
 function formatWon(amount: number | null): string {
@@ -573,7 +573,7 @@ export function AdminPanelClient({
 
       {/* Tab 3: Store GPS Settings */}
       {activeTab === "settings" && (
-        <AdminStoreSettingsTab settings={storeSettings} onToast={showToast} />
+        <AdminStoreSettingsTab state={storeSettings} onToast={showToast} />
       )}
 
       {/* M1-B07: Staff Edit / Deactivate Modal */}
