@@ -69,6 +69,8 @@ interface WeekRecordsCalendarProps {
   onSelectDate: (businessDate: string) => void;
   shiftsByDate: Map<string, ShiftItemData[]>;
   attendances: DayAttendanceInput[];
+  /** 출퇴근 기록 조회에 실패했으면 `false`. */
+  attendancesLoaded: boolean;
   operations: DayOperation[];
   operationsLoaded: boolean;
   lockedMonths: Set<string>;
@@ -146,6 +148,7 @@ export function WeekRecordsCalendar({
   onSelectDate,
   shiftsByDate,
   attendances,
+  attendancesLoaded,
   operations,
   operationsLoaded,
   lockedMonths,
@@ -180,6 +183,7 @@ export function WeekRecordsCalendar({
           dayStatus: status,
           shifts: dayShifts,
           attendances,
+          attendancesLoaded,
         }),
         shiftsById: new Map(dayShifts.map((s) => [s.id, s] as const)),
       };
@@ -189,6 +193,7 @@ export function WeekRecordsCalendar({
     todayBusinessDate,
     shiftsByDate,
     attendances,
+    attendancesLoaded,
     operations,
     operationsLoaded,
   ]);
@@ -238,9 +243,11 @@ export function WeekRecordsCalendar({
                 <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 md:flex-col md:items-stretch md:gap-y-2">
                   {day.entries.length === 0 ? (
                     <span className="text-[11px] text-ink-muted/70">
-                      {isDayOver(day.businessDate, todayBusinessDate, day.status)
-                        ? "근무 기록 없음"
-                        : "근무 일정 없음"}
+                      {!isDayOver(day.businessDate, todayBusinessDate, day.status)
+                        ? "근무 일정 없음"
+                        : attendancesLoaded
+                          ? "근무 기록 없음"
+                          : "기록을 불러오지 못함"}
                     </span>
                   ) : (
                     day.entries.map((entry) => (
@@ -274,6 +281,7 @@ export function WeekRecordsCalendar({
                 <DayDetail
                   day={day}
                   todayBusinessDate={todayBusinessDate}
+                  attendancesLoaded={attendancesLoaded}
                   isPayrollLocked={lockedMonths.has(day.businessDate.slice(0, 7))}
                   isAdmin={isAdmin}
                   isPending={isPending}
@@ -294,6 +302,7 @@ export function WeekRecordsCalendar({
 interface DayDetailProps {
   day: DayView;
   todayBusinessDate: string;
+  attendancesLoaded: boolean;
   isPayrollLocked: boolean;
   isAdmin: boolean;
   isPending: boolean;
@@ -306,6 +315,7 @@ interface DayDetailProps {
 function DayDetail({
   day,
   todayBusinessDate,
+  attendancesLoaded,
   isPayrollLocked,
   isAdmin,
   isPending,
@@ -316,6 +326,11 @@ function DayDetail({
 }: DayDetailProps) {
   const over = isDayOver(day.businessDate, todayBusinessDate, day.status);
   const note = DAY_NOTE[day.status];
+  // 앞날에는 출퇴근 기록이 없으므로 오늘·지난 날에만 알린다.
+  const attendanceNote =
+    !attendancesLoaded && day.businessDate <= todayBusinessDate
+      ? "출퇴근 기록을 불러오지 못했습니다."
+      : null;
   const range = computeTimelineRange([
     day.operation?.openedAt,
     day.operation?.closedAt,
@@ -357,9 +372,15 @@ function DayDetail({
         </p>
       )}
 
+      {attendanceNote && (
+        <p className="mt-3 rounded-[9px] border border-[#6b433b] bg-[#2e201d] px-3 py-2 text-xs font-semibold text-[#f0b49f]">
+          {attendanceNote}
+        </p>
+      )}
+
       {day.entries.length === 0 && !day.operation ? (
         <p className="mt-4 rounded-[11px] border border-border-line bg-bg-elevated p-5 text-center text-xs text-ink-muted">
-          {over
+          {over && attendancesLoaded
             ? "이 영업일에 근무 일정과 출근 기록이 없어요."
             : "이 영업일에 배정된 근무 일정이 없어요."}
         </p>

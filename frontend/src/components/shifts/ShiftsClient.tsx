@@ -80,6 +80,8 @@ interface ShiftsClientProps {
   operationsLoaded: boolean;
   /** 이번 주 출퇴근 기록. 크루는 RLS에 따라 본인 기록만 받는다. */
   weekAttendances: DayAttendanceInput[];
+  /** 출퇴근 기록 조회에 실패했으면 `false`(기록이 없다고 단정하지 않는다). */
+  attendancesLoaded: boolean;
   staffOptions: ShiftStaffOption[];
   weekShifts: ShiftItemData[];
   requestShifts: ShiftItemData[];
@@ -105,6 +107,7 @@ export function ShiftsClient({
   operations,
   operationsLoaded,
   weekAttendances,
+  attendancesLoaded,
   staffOptions,
   weekShifts,
   requestShifts,
@@ -598,6 +601,7 @@ export function ShiftsClient({
               onSelectDate={setSelectedDate}
               shiftsByDate={shiftsByDate}
               attendances={weekAttendances}
+              attendancesLoaded={attendancesLoaded}
               operations={operations}
               operationsLoaded={operationsLoaded}
               lockedMonths={lockedMonthSet}

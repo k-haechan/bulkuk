@@ -98,6 +98,7 @@ function openEditorFor(shift: ShiftItemData) {
       operations={[]}
       operationsLoaded
       weekAttendances={[]}
+      attendancesLoaded
       staffOptions={STAFF}
       weekShifts={[shift]}
       requestShifts={[]}
@@ -231,11 +232,13 @@ describe("ShiftsClient 주간 캘린더 출근 기록 (M1-S06, Issue #74)", () =
       closedOperation("2026-12-09"),
     ],
     operationsLoaded = true,
+    attendancesLoaded = true,
   }: {
     weekShifts: ShiftItemData[];
     weekAttendances?: DayAttendanceInput[];
     operations?: DayOperation[];
     operationsLoaded?: boolean;
+    attendancesLoaded?: boolean;
   }) {
     render(
       <ShiftsClient
@@ -253,6 +256,7 @@ describe("ShiftsClient 주간 캘린더 출근 기록 (M1-S06, Issue #74)", () =
         operations={operations}
         operationsLoaded={operationsLoaded}
         weekAttendances={weekAttendances}
+        attendancesLoaded={attendancesLoaded}
         staffOptions={STAFF}
         weekShifts={weekShifts}
         requestShifts={[]}
@@ -396,5 +400,23 @@ describe("ShiftsClient 주간 캘린더 출근 기록 (M1-S06, Issue #74)", () =
     expect(
       screen.getByText("영업일 상태를 불러오지 못했습니다."),
     ).toBeTruthy();
+  });
+
+  it("출퇴근 기록을 읽지 못했으면 지난 날을 '출근 기록 없음'·'근무 기록 없음'이라고 단정하지 않는다", () => {
+    renderWeek({
+      weekShifts: [shiftOn("p-kim", "김크루", "2026-12-08")],
+      attendancesLoaded: false,
+    });
+
+    const tuesday = dayButton("화", 8);
+    expect(within(tuesday).queryByText("출근 기록 없음")).toBeNull();
+    expect(within(tuesday).getByText("예정 19:00~23:00")).toBeTruthy();
+    expect(within(dayButton("수", 9)).queryByText("근무 기록 없음")).toBeNull();
+
+    fireEvent.click(tuesday);
+    expect(
+      screen.getByText("출퇴근 기록을 불러오지 못했습니다."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/출근 기록 없음/)).toBeNull();
   });
 });

@@ -279,6 +279,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       operations={weekOperations}
       operationsLoaded={isOperationHistoryComplete(operationStatesRes, isAdmin)}
       weekAttendances={weekAttendances}
+      attendancesLoaded={!attRes.error}
       staffOptions={staffOptions}
       weekShifts={weekShifts}
       requestShifts={requestShifts}

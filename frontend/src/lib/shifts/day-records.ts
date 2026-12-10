@@ -166,6 +166,8 @@ interface BuildDayEntriesParams {
   dayStatus: DayStatus;
   shifts: DayShiftInput[];
   attendances: DayAttendanceInput[];
+  /** 출퇴근 기록 조회에 실패했으면 `false`. 기록이 없다고 단정하지 않고 예정 시각만 보여 준다. */
+  attendancesLoaded?: boolean;
 }
 
 export function buildDayEntries({
@@ -174,6 +176,7 @@ export function buildDayEntries({
   dayStatus,
   shifts,
   attendances,
+  attendancesLoaded = true,
 }: BuildDayEntriesParams): DayEntry[] {
   const over = isDayOver(businessDate, todayBusinessDate, dayStatus);
   const isToday = businessDate === todayBusinessDate;
@@ -203,9 +206,14 @@ export function buildDayEntries({
         : { kind: "MISSING_CLOCK_OUT", label: `${clockIn}~퇴근 미체크` };
     }
     if (shift?.isAbsent) return { kind: "ABSENT", label: "미근무" };
-    if (over || !shift) return { kind: "NO_RECORD", label: "출근 기록 없음" };
+    if (!shift || (over && attendancesLoaded)) {
+      return { kind: "NO_RECORD", label: "출근 기록 없음" };
+    }
     const range = formatKstRange(shift.scheduledStartAt, shift.scheduledEndAt);
-    return { kind: "SCHEDULED", label: isToday ? `예정 ${range}` : range };
+    return {
+      kind: "SCHEDULED",
+      label: isToday || over ? `예정 ${range}` : range,
+    };
   }
 
   function toEntry(

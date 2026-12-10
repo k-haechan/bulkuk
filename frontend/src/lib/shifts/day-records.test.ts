@@ -189,6 +189,21 @@ describe("isDayOver (지난 영업일 판정)", () => {
 });
 
 describe("buildDayEntries (날짜 칸에 보여 줄 사람별 기록)", () => {
+  it("출퇴근 기록을 불러오지 못했으면 지난 날 일정에 '출근 기록 없음'이라고 단정하지 않는다", () => {
+    const entries = buildDayEntries({
+      businessDate: "2026-12-08",
+      todayBusinessDate: TODAY,
+      dayStatus: "NO_OPEN",
+      shifts: [shift("크루", "2026-12-08")],
+      attendances: [],
+      attendancesLoaded: false,
+    });
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.kind).toBe("SCHEDULED");
+    expect(entries[0]?.label).toBe("예정 19:00~23:00");
+  });
+
   it("지난 날은 예정 시각이 아니라 실제 출퇴근 시각을 보여 준다", () => {
     const entries = buildDayEntries({
       businessDate: "2026-12-07",
