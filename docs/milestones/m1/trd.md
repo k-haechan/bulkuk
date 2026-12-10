@@ -37,6 +37,8 @@
 | `latitude` | `double precision` | NOT NULL | 매장 기준 위도 |
 | `longitude` | `double precision` | NOT NULL | 매장 기준 경도 |
 | `allowed_radius_m` | `integer` | NOT NULL, DEFAULT `40`, CHECK (`30 <= allowed_radius_m AND allowed_radius_m <= 50`) | GPS 허용 반경 (m) |
+| `weekday_shift_start_min` / `weekday_shift_end_min` | `integer` | NOT NULL, DEFAULT `1020` / `1380`, CHECK (30분 단위, `360 <= start < end <= 1800`) | 평일(월~금) 기본 출근·퇴근 예정 시각. 영업일 00:00 KST부터 센 분(17:00 = `1020`, 23:00 = `1380`). `1440` 이상이면 익일 새벽 |
+| `weekend_shift_start_min` / `weekend_shift_end_min` | `integer` | NOT NULL, DEFAULT `1020` / `1500`, CHECK (30분 단위, `360 <= start < end <= 1800`) | 주말(토·일) 기본 출근·퇴근 예정 시각. 같은 단위(익일 01:00 = `1500`) |
 | `timezone` | `text` | NOT NULL, DEFAULT `'Asia/Seoul'` | 영업일 기준 타임존 |
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
 
@@ -118,7 +120,7 @@
 | `business_date` | `date` | NOT NULL | 근무 예정 영업일 |
 | `scheduled_start_at` | `timestamptz` | NOT NULL | 예정 출근 시각 |
 | `scheduled_end_at` | `timestamptz` | NOT NULL | 예정 퇴근 시각 (자정 경과 허용) |
-| `is_open_shift` | `boolean` | NOT NULL, DEFAULT `false` | 당일 오픈 담당 배정 여부 |
+| `is_open_shift` | `boolean` | NOT NULL, DEFAULT `false` | 크루에게 그 영업일 오픈 권한을 줬는지 여부. 매니저는 출근 체크 후 항상 오픈할 수 있어 화면이 매니저 일정을 `false`로 저장한다(DB 제약은 아니며 예전 행은 `true`일 수 있음) |
 | `is_absent` | `boolean` | NOT NULL, DEFAULT `false` | 일일 마감 시 미근무(결근/취소) 확정 여부 |
 | `absent_note` | `text` | NULLABLE | 미근무 처리 사유 |
 | `request_status` | `shift_request_status` | NOT NULL, DEFAULT `'NONE'` | 변경/대타 결재 상태 |
@@ -354,7 +356,7 @@
 | `invite_codes` | 소속 매장 SELECT (발급·재발급·만료는 서버 경유) | 접근 불가 | 코드 검증·바인딩은 `redeem_invite_code` RPC 경유 |
 | `invite_code_attempts` | 접근 불가 | 접근 불가 | 접근 불가 (시도 제한 함수 내부에서만 사용) |
 | `shifts` | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 본인 행 SELECT (변경 신청은 `request_shift_change` RPC 경유) |
-| `daily_operations` | 소속 매장 SELECT | 소속 매장 SELECT | 해당 영업일 오픈 담당인 경우 직전 마감 전달사항과 해당 영업일 `OPENED` 상태 SELECT 허용 (영업일 상태·오픈/마감 시각은 서버 전용 `get_store_operation_states` 경유, 전달사항·체크리스트 제외) |
+| `daily_operations` | 소속 매장 SELECT | 소속 매장 SELECT | 해당 영업일 오픈 권한이 있는 경우 직전 마감 전달사항과 해당 영업일 `OPENED` 상태 SELECT 허용 (영업일 상태·오픈/마감 시각은 서버 전용 `get_store_operation_states` 경유, 전달사항·체크리스트 제외) |
 | `attendance_logs` | 소속 매장 SELECT | 소속 매장 SELECT | 본인 행 SELECT |
 | `payroll_runs` | 소속 매장 SELECT | 접근 불가 | 접근 불가 |
 | `payroll_snapshots` | 소속 매장 SELECT | 본인 행 SELECT | 본인 행 SELECT |
@@ -433,7 +435,8 @@
 | `updateStaffPayProfile` / `deactivateStaff` / `reissueInviteCode` | `OWNER` | 급여 조건 적용일 기록·확정 월 변경 차단(월중 시급 변경 시 `pay_type = 'HOURLY'`·`rounding_unit` 일치 검증, 바로 뒤에 오는 월중 조건과도 같은 조건을 다시 검증해 어긋나면 `PAY_TERM_CONFLICT_WITH_LATER_TERM`). 연락처·계좌·퇴사일은 값을 보내지 않으면(`NULL`·빈 문자열) 그대로 두고, 지울 때만 `p_clear_phone`·`p_clear_bank_account`·`p_clear_employment_ended_on`을 보낸다(퇴사 처리된 직원의 퇴사일은 지울 수 없다). 화면(`M1-B07` 수정 모달)에서 쓰는 것은 연락처·계좌 지우기뿐이며, 퇴사일을 고치거나 지우는 조작부는 없다(퇴사일은 `deactivateStaff`로만 기록). 시급제 조건을 새로 만들 때 기본 휴게 분·절사 단위를 보내지 않으면 그 시점에 유효한 시급제 조건의 값을 이어받는다 / 마지막 근무 영업일 기록 및 계정 비활성화(본인 차단·미사용 코드 만료) / 기존 미사용 코드 만료 후 재발급 | *(없음)* |
 | `updateStaffName` | `OWNER` | `service_role` 전용 `update_staff_name` RPC: 매장 잠금 뒤 사장의 활성·역할을 다시 확인하고, 같은 매장의 사장이 아닌 프로필(재직·퇴사 모두)의 `profiles.name`만 앞뒤 공백을 뺀 1~20자로 바꾼다(어기면 `INVALID_STAFF_NAME`, 다른 매장·사장 프로필은 `STAFF_NOT_FOUND`). 직급·재직 여부는 바꾸지 않는다. 확정 급여 스냅샷은 이름 대신 `profile_id`를 담으므로 고치지 않으며, 확정한 달도 새 이름으로 보인다. 화면(`M1-B07` 수정 모달)은 급여·재직 정보를 먼저 저장하고 이름이 바뀐 경우에만 이어서 호출한다 | *(없음)* |
 | `updateStoreSettings` | `OWNER` | 소속 `stores` 좌표(`latitude`/`longitude`) 및 `allowed_radius_m`(30~50m 범위 검증) 갱신. 대상 매장은 브라우저 값이 아니라 서버 세션의 프로필로 정하며, 세션·프로필을 확인하지 못하면 쓰지 않고 거부한다. `/admin`은 매장 행을 읽지 못하면 대체 좌표를 채우지 않고 저장 폼을 보여 주지 않는다 | *(없음)* |
-| `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 담당 `CREW` | 미출근 `OWNER` GPS 검증 후 `open_store` 호출. 오전 6시 영업일 기준으로 이전 미마감·동일 영업일 마감 여부, 출근·배정 권한, 전달사항과 필수 매뉴얼 확인을 검증한다. `OPENED` 생성과 동일 매장·영업일 미연결 근태를 한 번에 연결한다 | `STORE_OPENED` (`#오픈-마감`) |
+| `updateDefaultShiftHours` | `OWNER` | 소속 `stores`의 평일·주말 기본 근무 시간 4개 열을 갱신한다. 값은 영업일 00:00 KST부터 센 분이며 DB CHECK와 같은 규칙(30분 단위, 06:00~익일 06:00, 출근 < 퇴근)을 서버에서 먼저 검증한다. 대상 매장은 서버 세션의 프로필로 정하고, RLS(`stores_update_owner`)가 사장 외 수정을 2차로 막는다. `/admin`·`/shifts`는 이 열을 GPS 설정과 따로 읽어, 읽지 못하면 `/admin`은 저장 폼을 숨기고 `/shifts`는 코드 기본값(평일 17:00~23:00, 주말 17:00~익일 01:00)으로 시작한다 | *(없음)* |
+| `openStore` | `OWNER`, 출근 완료 `MANAGER`, 출근 완료 오픈 권한 `CREW` | 미출근 `OWNER` GPS 검증 후 `open_store` 호출. 오전 6시 영업일 기준으로 이전 미마감·동일 영업일 마감 여부, 출근·배정 권한, 전달사항과 필수 매뉴얼 확인을 검증한다. `OPENED` 생성과 동일 매장·영업일 미연결 근태를 한 번에 연결한다 | `STORE_OPENED` (`#오픈-마감`) |
 | `adjustAttendance` | `OWNER`, `MANAGER` | `adjust_attendance`에서 정산월 잠금과 실제 출퇴근 순서를 검증하고 `ADJUSTED`, `adjusted_by`, `adjusted_at`, `adjustment_reason`을 기록한다. 영업일·출퇴근 시각 범위 검증은 1.2절 `attendance_logs` 참고. 휴게 분만 고칠 때(`breakOnly`)는 출퇴근 시각과 기존 상태를 그대로 두고 사유·보정자·보정 시각을 기록한다. 화면에서는 마감 STEP 1의 완료 근태 `[시각 보정]`에서 출근·퇴근 입력(시각·익일 여부)을 처음 값 그대로 두고 휴게만 바꿨을 때 이 경로로 보낸다. 마감 뒤 휴게를 고치는 화면은 없다. 알림에 넣는 대상 직원 이름과 시각은 RPC 반환값을 쓴다. 지난 영업일의 미연결 기록은 해당 날짜에 오픈 행이 없을 때만 `WORKED` 또는 `VOID`로 종결한다. `VOID`가 아닌 실제 근무 보정 시 동일 영업일 `shifts.is_absent`는 자동 해제된다 | `ATTENDANCE_ADJUSTED` (`#출퇴근-근무표`, 휴게 분만 고친 경우 포함) |
 | `markShiftAbsent` | `OWNER`, `MANAGER` | 영업일과 `payroll_runs`를 확인한다. 잠긴 월은 `409 PAYROLL_LOCKED`를 반환한다. 미출근 예정자만 `shifts.is_absent = true`와 사유를 저장한다(마감 전 지각 출근 또는 비-`VOID` 보정 시 `is_absent` 자동 해제; 급여·근무일수는 `attendance_logs` 단일 기준) | *(없음)* |
 | `closeStore` | `OWNER`, `MANAGER` | 동시 퇴근 선택 시 GPS 검증 후 `close_store` 호출. 기존 `OPENED` 영업일과 정산월 잠금을 확인한다. 동시 퇴근은 서버 시각으로 같은 트랜잭션에서 먼저 기록한다. STEP 1에서 전달받은 시급제 `break_minutes` 맵(화면은 관리자가 직접 수정한 행만 전송하며, 미수정 행은 서버가 기록된 휴게 분 또는 해당 영업일 유효 조건의 `default_break_minutes`, 기본 `0분`으로 확정)을 동일 트랜잭션에서 일괄 저장하고, 사장을 제외한 미해결 출퇴근·근무 예정자, 시급제 휴게 분(`0 <= break_minutes <= 경과 시간`), 관리자 확인, 필수 매뉴얼·전달사항을 검사해 하나라도 실패하면 동시 퇴근을 포함한 전체 쓰기를 되돌린다. 통과 시 마감 확인 시각·서버 조립 체크리스트 스냅샷·전달사항·마감자·시각을 저장해 `CLOSED`로 종결하고 미처리 필요 물품 건수를 요약한다 | `STORE_CLOSED` (`#오픈-마감`) *(동시 퇴근 시 `CLOCK_OUT` 병행)* |

@@ -297,7 +297,7 @@ export function AdminPanelClient({
           [
             ["staff", "직원·초대 코드"],
             ["pay", "월말 급여 확정"],
-            ["settings", "매장 GPS 설정"],
+            ["settings", "매장 설정"],
           ] as const
         ).map(([key, label]) => (
           <button

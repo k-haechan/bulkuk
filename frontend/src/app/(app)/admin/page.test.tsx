@@ -171,6 +171,11 @@ describe("매장 관리 > 기본 근무 시간 (Issue #80)", () => {
   it("저장된 평일·주말 기본 근무 시간을 GPS 설정 아래에 보여 준다", async () => {
     await renderStoreSettingsTab();
 
+    // GPS 외 설정도 담는 탭이라 이름이 `매장 설정`이다.
+    expect(
+      screen.getByRole("tab", { name: "매장 설정" }).getAttribute("aria-selected"),
+    ).toBe("true");
+
     expect(
       within(screen.getByRole("group", { name: "평일 (월~금)" })).getByText(
         "18:00 ~ 23:00",
