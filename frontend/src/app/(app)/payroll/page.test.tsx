@@ -107,6 +107,8 @@ const ESTIMATE_RETRY_MESSAGE =
   "급여 계산에 필요한 기록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
 const DETAIL_RETRY_MESSAGE =
   "출퇴근 상세 내역을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
+const NOT_PAY_TARGET_MESSAGE =
+  "선택한 달은 근무 기간(입사일~퇴사일) 밖이라 급여 지급 대상이 아니에요. 입사일·퇴사일이 다르다면 사장님께 문의해 주세요.";
 
 function failOperationStateLookup() {
   db.adminRpc.mockResolvedValue(FAILED);
@@ -150,6 +152,7 @@ describe("내 급여: 급여 계산에 필요한 기록을 읽지 못한 달", (
     ["the attendance read", () => (db.tables.attendance_logs = FAILED)],
     ["the pay terms read", () => (db.tables.employee_pay_terms = FAILED)],
     ["the confirmed payroll read", () => (db.tables.payroll_snapshots = FAILED)],
+    ["the pay profile read", () => (db.tables.employee_pay_profiles = FAILED)],
   ])(
     "shows a retry notice instead of an amount when %s fails",
     async (_read, failRead) => {
@@ -190,5 +193,24 @@ describe("내 급여: 급여 계산에 필요한 기록을 읽지 못한 달", (
     expect(screen.queryByText(DETAIL_RETRY_MESSAGE)).not.toBeNull();
     expect(screen.queryByText("최종 확정 정산 금액 (내부 정산 기준)")).not.toBeNull();
     expect(shownAmounts()).toContain("2,800,000원");
+  });
+});
+
+describe("내 급여: 지급 대상이 아닌 달", () => {
+  it("shows a notice instead of the monthly salary for a month before the start date", async () => {
+    db.tables.employee_pay_profiles = {
+      data: { employment_started_on: "2026-12-01", employment_ended_on: null },
+      error: null,
+    };
+    db.tables.employee_pay_terms = {
+      data: [{ ...MONTHLY_TERM, effective_from: "2026-12-01" }],
+      error: null,
+    };
+    db.tables.attendance_logs = { data: [], error: null };
+
+    await renderPayrollMonth("2026-11");
+
+    expect(shownAmounts()).toEqual([]);
+    expect(screen.queryByText(NOT_PAY_TARGET_MESSAGE)).not.toBeNull();
   });
 });
