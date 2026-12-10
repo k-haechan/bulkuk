@@ -214,7 +214,7 @@
 | `confirmed_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 확정 시각 |
 
 * `(store_id, profile_id, year_month)`를 유니크로 유지한다. `confirm_payroll`만 확정 행과 스냅샷을 생성하며 두 테이블의 확정 데이터는 수정·삭제할 수 없다. 로그인 세션의 DML 권한 회수에 더해, 두 테이블에 `UPDATE`·`DELETE`·`TRUNCATE`를 거부하는 트리거(`PAYROLL_RECORD_IMMUTABLE`)를 걸어 테이블 소유자·`service_role` 경로에서도 막는다. 확정한 달을 되돌리는 절차는 없다. 귀속 월에 `payroll_runs`가 있으면 해당 월 정산 입력을 변경할 수 없다(`409 PAYROLL_LOCKED`).
-* **지급 대상:** 사장을 제외한 직원 중 입·퇴사 영업일 구간이 정산월과 겹치거나 그달에 실제 근무가 확인된 사람을 포함한다. `is_active`는 앱 접근에만 사용한다. 고정 월급은 근무 0건이어도 집계한다.
+* **지급 대상:** 사장을 제외한 직원 중 입·퇴사 영업일 구간이 정산월과 겹치거나 그달에 실제 근무가 확인된 사람을 포함한다. `is_active`는 앱 접근에만 사용한다. 고정 월급은 근무 0건이어도 집계한다. 관리자 정산과 내 급여(`/payroll`)의 확정 전 예상은 같은 판정(`isEligiblePayrollTarget`)을 쓰며, 내 급여는 대상이 아닌 달에 금액 대신 안내를 표시한다.
 * **근태 집계:** `attendance_logs.business_date`의 연월을 기준으로 연결된 `CLOSED` 영업일 또는 `no_open_resolution = 'WORKED'`에 해당하는 완료 근태를 포함한다. 시급제는 유급 초에 시급을 곱한 값을 `numeric`으로 월 합산한다. `div(SUM((worked_seconds - break_minutes * 60) * hourly_wage::numeric), 3600 * rounding_unit) * rounding_unit`으로 월 기본급을 계산한다. `worked_seconds`는 출퇴근 간 경과 초, `rounding_unit`은 해당 월의 적용 단위다. 예상과 확정에 같은 산식을 사용한다. 월급제는 정산월에 유효한 월급, 중도 입사자는 입사일에 시작된 조건을 적용하고 일할 금액은 기존 조정란으로 반영한다.
 * **확정 전 검증:** 다음 달 첫날 오전 6시(KST)부터 확정할 수 있다. 대상 월의 열린 영업일, 사장을 제외한 근태의 미연결·미퇴근, 사장 본인 근태의 미퇴근([ADR-0015](../../adr/0015-리뷰-후속-근무-담당-변경-사장-미퇴근-첫-급여-조건.md)), 시급제 실제 휴게 미확인, 지급 대상의 유효 급여 조건 누락이 있으면 `409 PAYROLL_UNRESOLVED`와 일자·대상·사유를 반환한다. `VOID`와 확인된 `WORKED`는 미연결 오류에서 제외한다. 검사를 통과하면 매장·월 확정 행과 직원별 스냅샷을 같은 트랜잭션에서 저장한다.
 
@@ -334,7 +334,7 @@
 
   초대 코드 본인 확인 미리보기도 같은 방식의 서버 전용 함수 `lookup_invite_code(p_actor_auth_user_id, p_code)`로 읽는다. 유효한 코드면 코드·만료 시각·매장명과 대상 프로필의 이름·역할·재직 여부·연결 여부만 돌려주고(`auth_user_id` 미포함), 틀린 코드는 시도 제한 카운터에 실패로 기록한다. 이 함수는 카운터를 쓰므로 `STABLE`이 아니다.
 
-  함수 호출이 실패하면 페이지는 기존 RLS 세션 조회로 대체한다. 컬럼 계약과 역할·매장 격리는 `backend/supabase/tests/m1_server_read_lookups.sql`이 검증한다.
+  위 두 함수의 호출이 실패하면 페이지는 기존 RLS 세션 조회로 대체한다. `loadStoreOperationStates`는 세션 조회까지 실패하면 빈 목록이 아니라 `{ ok: false }`를 돌려준다. 내 급여는 이때 예상 금액 대신 재시도 안내를 표시하고, 금액을 보여 주지 않는 홈·오픈·마감·근무표는 영업일 상태가 없는 것으로 표시한다. `lookup_invite_code`는 대체 조회가 없다. 함수가 없거나 호출이 실패하면 미리보기를 멈추고 재시도를 안내한다(시도 제한을 거치지 않는 직접 조회 금지). 컬럼 계약과 역할·매장 격리는 `backend/supabase/tests/m1_server_read_lookups.sql`이 검증한다.
 
 ### 2.2 테이블별 RLS 매트릭스
 
@@ -421,7 +421,7 @@
 
 | Server Action (`frontend/src/app/actions/`, 접미사 `Action` 생략 표기) | 권한 검증 | 핵심 트랜잭션 처리 (서버 `now()` 기준) | 후속 비동기 알림 (`after`) |
 | :--- | :--- | :--- | :--- |
-| `previewInviteCode` | 로그인 완료(`auth.uid()` 존재) | `service_role` 전용 `lookup_invite_code` RPC: 계정당 시도 제한 확인 → 유효한 코드면 대상 직원 이름·역할·매장명 반환, 틀린·만료·사용된 코드는 실패 1회로 기록하고 남은 횟수 반환 | *(없음)* |
+| `previewInviteCode` | 로그인 완료(`auth.uid()` 존재) | `service_role` 전용 `lookup_invite_code` RPC: 계정당 시도 제한 확인 → 유효한 코드면 대상 직원 이름·역할·매장명 반환, 틀린·만료·사용된 코드는 실패 1회로 기록하고 남은 횟수 반환. RPC가 실패하면(함수 미배포 포함) 재시도 안내만 반환 | *(없음)* |
 | `redeemInviteCode` | 로그인 완료(`auth.uid()` 존재) | `redeem_invite_code` RPC(`SECURITY DEFINER`): 계정당 시도 제한 확인(15분에 5회 실패 시 `INVITE_ATTEMPTS_EXCEEDED`) → 매장 잠금 뒤 `used_at IS NULL AND expires_at > clock_timestamp()` 검증(트랜잭션 시작 시각 `now()`가 아니라 잠금을 얻은 뒤의 시각이라, 잠금을 기다리는 동안 커밋한 재발급·퇴사 처리로 만료된 코드도 거부) → `profiles.auth_user_id = auth.uid()` + `invite_codes.used_at = now()` 원자적 갱신 (Day-0 `OWNER` 선물 코드 포함). 성공은 `{ ok: true, ... }`, 틀린·만료·사용된 코드는 `{ ok: false, remaining_attempts }`로 반환 | *(없음)* |
 | `createStaffProfile` | `OWNER` | `service_role` 전용 `create_staff_profile` RPC(`MANAGER`/`CREW` 전용): `profiles`, 입사일이 담긴 `employee_pay_profiles`, 입사일에 시작하는 `employee_pay_terms`(`default_break_minutes` 기본 `0` 포함), `invite_codes`를 함께 생성 | *(없음)* |
 | `updateStaffPayProfile` / `deactivateStaff` / `reissueInviteCode` | `OWNER` | 급여 조건 적용일 기록·확정 월 변경 차단(월중 시급 변경 시 `pay_type = 'HOURLY'`·`rounding_unit` 일치 검증, 바로 뒤에 오는 월중 조건과도 같은 조건을 다시 검증해 어긋나면 `PAY_TERM_CONFLICT_WITH_LATER_TERM`). 연락처·계좌·퇴사일은 값을 보내지 않으면(`NULL`·빈 문자열) 그대로 두고, 지울 때만 `p_clear_phone`·`p_clear_bank_account`·`p_clear_employment_ended_on`을 보낸다(퇴사 처리된 직원의 퇴사일은 지울 수 없다). 화면(`M1-B07` 수정 모달)에서 쓰는 것은 연락처·계좌 지우기뿐이며, 퇴사일을 고치거나 지우는 조작부는 없다(퇴사일은 `deactivateStaff`로만 기록). 시급제 조건을 새로 만들 때 기본 휴게 분·절사 단위를 보내지 않으면 그 시점에 유효한 시급제 조건의 값을 이어받는다 / 마지막 근무 영업일 기록 및 계정 비활성화(본인 차단·미사용 코드 만료) / 기존 미사용 코드 만료 후 재발급 | *(없음)* |
