@@ -58,7 +58,7 @@
 - [`docs/infra/README.md`](docs/infra/README.md) — 클라우드 인프라·CI/CD·외부 연동 설정 및 운영 가이드 (Cloudflare Workers, Supabase, GitHub Actions, Kakao OAuth, Discord Webhook)
 
 ### 2. 검증 · 트러블슈팅 아카이브 (`docs/archive/`)
-- [`docs/archive/qa/2026-12-07-m1-dev-qa-report.md`](docs/archive/qa/2026-12-07-m1-dev-qa-report.md) — **M1 실기기 · E2E QA 검증 보고서** (모바일 `393×852` 실배포 스크린샷 7종 · 시나리오 7종 · Discord 알림 12항목)
+- [`docs/archive/qa/2026-12-07-m1-dev-qa-report.md`](docs/archive/qa/2026-12-07-m1-dev-qa-report.md) — **M1 dev 실기기 · E2E QA 검증 보고서** (모바일 `393×852` 실배포 스크린샷 7종 · 시나리오 7종 · Discord 알림 12항목)
 - [`docs/archive/troubleshooting/2026-12-07-m1-dev-qa-and-nav-perf-rca.md`](docs/archive/troubleshooting/2026-12-07-m1-dev-qa-and-nav-perf-rca.md) — **M1 트러블슈팅 & 모바일 전환 성능 최적화 RCA** (원인 분석 · 대안 비교 · Before/After 정량 실측치)
 
 ### 3. 마일스톤별 기획 · 기술 명세 (Docs-as-Code)

@@ -43,7 +43,7 @@ describe("POST /api/cron/daily-sync", () => {
   it("returns 500 when CRON_SECRET is not configured", async () => {
     delete process.env.CRON_SECRET;
 
-    const req = new Request("https://bulkuk-prod.gocks1180.workers.dev/api/cron/daily-sync", {
+    const req = new Request("https://bulkuk-prod.example.workers.dev/api/cron/daily-sync", {
       method: "POST",
       headers: { "x-cron-secret": "anything" },
     });
@@ -57,14 +57,14 @@ describe("POST /api/cron/daily-sync", () => {
 
   it("returns 401 when X-Cron-Secret header is missing or invalid", async () => {
     const missingRes = await POST(
-      new Request("https://bulkuk-prod.gocks1180.workers.dev/api/cron/daily-sync", {
+      new Request("https://bulkuk-prod.example.workers.dev/api/cron/daily-sync", {
         method: "POST",
       }),
     );
     expect(missingRes.status).toBe(401);
 
     const invalidRes = await POST(
-      new Request("https://bulkuk-prod.gocks1180.workers.dev/api/cron/daily-sync", {
+      new Request("https://bulkuk-prod.example.workers.dev/api/cron/daily-sync", {
         method: "POST",
         headers: { "x-cron-secret": "wrong-secret" },
       }),
@@ -77,7 +77,7 @@ describe("POST /api/cron/daily-sync", () => {
     mockLimit.mockResolvedValueOnce({ data: [{ id: "store-1" }], error: null });
 
     const res = await POST(
-      new Request("https://bulkuk-prod.gocks1180.workers.dev/api/cron/daily-sync", {
+      new Request("https://bulkuk-prod.example.workers.dev/api/cron/daily-sync", {
         method: "POST",
         headers: { "x-cron-secret": "test-cron-secret-value" },
       }),
@@ -100,7 +100,7 @@ describe("POST /api/cron/daily-sync", () => {
     });
 
     const res = await POST(
-      new Request("https://bulkuk-prod.gocks1180.workers.dev/api/cron/daily-sync", {
+      new Request("https://bulkuk-prod.example.workers.dev/api/cron/daily-sync", {
         method: "POST",
         headers: { "x-cron-secret": "test-cron-secret-value" },
       }),

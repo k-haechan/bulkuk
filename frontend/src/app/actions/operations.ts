@@ -375,7 +375,7 @@ export async function adjustAttendanceAction(input: {
     return { ok: false, code: mapped.code, message: mapped.message };
   }
 
-  // 알림에 넣는 영업일·대상 이름·시각은 브라우저가 보낸 값이 아니라 RPC 가 확정해 돌려준 값을 쓴다.
+  // 알림에는 RPC 응답 값을 쓴다. 영업일·시각은 RPC 검증을 통과한 입력값을 그대로 돌려받은 것이고, 대상 이름은 RPC 가 DB 에서 읽은 값이다.
   // (#33 M-12 · #56) 휴게만 고친 경우도 보정 기록이 남으므로 같은 알림을 보낸다. (#33 M-2 · ADR-0012)
   const result = (data ?? {}) as AdjustAttendanceRpcResponse;
   const businessDate = pickRpcText(result.business_date);
