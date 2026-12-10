@@ -22,7 +22,7 @@
 [Database & BaaS Layer — Supabase (backend/supabase/, Edge Functions 0개)]
   ├─ PostgreSQL Core Tables (All RLS Enabled)
   │   ├─ M1: stores, profiles (공용 신원·PII 0%), employee_pay_profiles (급여·PII 격리),
-  │   │       employee_pay_terms, invite_codes, shifts, daily_operations, attendance_logs, payroll_runs, payroll_snapshots,
+  │   │       employee_pay_terms, invite_codes, invite_code_attempts, shifts, daily_operations, attendance_logs, payroll_runs, payroll_snapshots,
   │   │       support_inquiries, recipes, operation_manuals, supply_requests
   │   ├─ M2: inventory_items, daily_sales_logs, daily_inventory_counts
   │   ├─ M3: purchase_orders, purchase_order_items, purchase_price_history
@@ -31,7 +31,8 @@
   │   ├─ M1 쓰기: create_staff_profile, update_staff_pay_profile, deactivate_staff, reissue_invite_code, redeem_invite_code,
   │   │           record_attendance, open_store, close_store, adjust_attendance, create_shift, update_shift, delete_shift,
   │   │           mark_shift_absent, request_shift_change, review_shift, confirm_payroll
-  │   └─ M1 서버 전용 읽기(service_role, 컬럼 고정): get_staff_break_defaults, get_store_operation_states
+  │   └─ M1 서버 전용 읽기(service_role, 컬럼 고정): get_staff_break_defaults, get_store_operation_states,
+  │                lookup_invite_code (초대 코드 미리보기, 틀린 코드는 invite_code_attempts에 실패 기록)
   ├─ PostgreSQL Read Models (Lightweight CQRS, PII Excluded)
   │   ├─ M1.5 (Bot Add-on): v_bot_attendance_logs, v_bot_shifts, v_bot_daily_operations,
   │   │                     v_bot_support_inquiries, v_bot_store_diagnostics
@@ -202,6 +203,9 @@ stores (매장 기준 좌표·허용 반경)
  │    └── purchase_price_history (M3: 직전 단가 대비 변동률)
  └── fixed_cost_templates / monthly_fixed_costs / expense_receipts (M4)
 
+auth.users (Supabase Auth 로그인 계정)
+ └── invite_code_attempts (M1: 계정별 초대 코드 실패 횟수, 15분에 5회 제한, 매장에 속하지 않아 store_id 없음)
+
 [Lightweight CQRS Read Models (PII Excluded Normalized Views)]
  ├── M1.5 Bot Add-on (/api/bot-query 전용):
  │    ├── ATTENDANCE: v_bot_attendance_logs, v_bot_shifts
@@ -262,6 +266,7 @@ stores (매장 기준 좌표·허용 반경)
 * **`OWNER`:** 소속 매장(`store_id`)의 전체 데이터 및 집계 View 조회와 기능별 관리자 작업을 허용한다.
 * **핵심 쓰기.** 영업일·근태·급여 확정·근무 일정·직원 프로필·초대 코드·급여 조건 데이터는 사장을 포함한 직원 세션에 읽기 권한만 부여한다. 쓰기는 Next.js가 인증과 역할을 검증해 호출하는 서버 전용(`service_role`) RPC에서 처리한다(세션 기반 RPC는 `redeem_invite_code`, `request_shift_change`만 허용). [M1 쓰기 권한](milestones/m1/trd.md#21-rls-헬퍼-함수-및-security-definer-가드)
 * **서버 전용 읽기 조회.** RLS 세션으로는 해당 역할에 보이지 않지만 화면에 필요한 최소 값은, 반환 컬럼을 고정한 서버 전용(`service_role`) 함수로 읽는다. 금액·연락처·계좌·마감 전달사항은 이 경로에 싣지 않는다. [ADR-0011](adr/0011-m1-서버-전용-읽기-조회.md)
+* **초대 코드 시도 제한.** 한 로그인 계정이 15분 안에 틀리거나 만료·사용된 초대 코드를 5번 넣으면 미리보기와 등록을 모두 거부한다. 실패 횟수는 `invite_code_attempts` 테이블에 계정(`auth_user_id`) 단위로 둔다. 이 테이블은 RLS를 켜고 클라이언트 권한을 모두 회수해 `SECURITY DEFINER` 함수 안에서만 읽고 쓴다. 미리보기는 서버 전용(`service_role`) 함수 `lookup_invite_code`로 읽으며, 등록(`redeem_invite_code`)과 같은 카운터를 쓴다. [ADR-0013](adr/0013-초대-코드-계정당-시도-제한.md)
 
 ### 시크릿 격리 및 외부 AI 에이전트 경량 CQRS 보안 경계
 * **시크릿 단일화 관리:** `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, `DISCORD_DEVELOPER_USER_ID`, (M1.5) `BOT_QUERY_TOKEN_ATTENDANCE`, `BOT_QUERY_TOKEN_OPERATIONS`, `BOT_QUERY_TOKEN_SUPPORT`, (M3~M4) `DISCORD_WEBHOOK_ORDERS`, `DISCORD_WEBHOOK_TAX`, `BOT_QUERY_TOKEN_ORDERS`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON` 등은 Git 커밋을 금지(`.gitignore`)하고 **Cloudflare Workers/Pages 환경 변수(Secrets, `dev`/`prod` 분리)**에 일원화하여 저장한다. 공개 가능한 Plaintext 변수(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`)도 같은 곳의 Runtime·Build 변수 양쪽에 환경별로 등록한다. 카카오 `KAKAO_CLIENT_SECRET`은 앱이 읽지 않으며 Supabase Auth 대시보드(Kakao Provider)에만 입력한다. CI/CD용 `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID_DEV`/`_PROD`, `SUPABASE_DB_PASSWORD_DEV`/`_PROD`, `PROD_APP_URL`, `CRON_SECRET`은 GitHub Actions Secrets에 보관한다. 키별 상세는 [`infra/README.md` 4절](infra/README.md)을 따른다.
