@@ -154,18 +154,19 @@ export function ShiftsClient({
     [activeNonOwnerStaff, actorProfileId],
   );
 
-  // 퇴사자는 선택지에 없다. 수정 중인 일정의 담당자가 퇴사자면 그 이름을 고를 수 없는
-  // 항목으로 보여 주고(없으면 브라우저가 첫 재직 직원을 표시한다), 재직 중인 직원을
-  // 고르기 전에는 저장하지 않는다. 서버도 퇴사자 배정을 INVALID_SHIFT_PROFILE 로 거부한다.
+  // 퇴사자는 선택지에 없다. 수정 중인 일정의 담당자가 퇴사자면 그 이름을 `(퇴사)`로 함께
+  // 보여 준다(없으면 브라우저가 첫 재직 직원을 표시한다). 서버는 담당자를 그대로 둔 수정은
+  // 받고, 퇴사자에게 새로 배정하는 것은 INVALID_SHIFT_PROFILE 로 거부한다.
   const retiredAssignee =
     editorMode === "edit" &&
     editingShift &&
     !staffOptions.some((s) => s.id === editingShift.profileId && s.isActive)
       ? editingShift
       : null;
-  const canSaveAssignee = activeNonOwnerStaff.some(
-    (s) => s.id === formProfileId,
-  );
+  const keepsRetiredAssignee = retiredAssignee?.profileId === formProfileId;
+  const canSaveAssignee =
+    keepsRetiredAssignee ||
+    activeNonOwnerStaff.some((s) => s.id === formProfileId);
 
   const shiftsByDate = useMemo(() => {
     const map = new Map<string, ShiftItemData[]>();
@@ -895,7 +896,7 @@ export function ShiftsClient({
                   className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm text-ink-primary focus:border-accent-amber focus:outline-none"
                 >
                   {retiredAssignee && (
-                    <option value={retiredAssignee.profileId} disabled>
+                    <option value={retiredAssignee.profileId}>
                       {retiredAssignee.staffName} (퇴사)
                     </option>
                   )}
@@ -905,10 +906,10 @@ export function ShiftsClient({
                     </option>
                   ))}
                 </select>
-                {retiredAssignee && !canSaveAssignee && (
+                {keepsRetiredAssignee && (
                   <span className="block text-[11px] leading-relaxed text-status-gold">
-                    퇴사한 직원의 일정이에요. 재직 중인 직원으로 바꿔야 저장할 수
-                    있어요.
+                    퇴사한 직원의 일정이에요. 담당자를 그대로 두면 시간을 고쳐
+                    저장할 수 있어요.
                   </span>
                 )}
               </label>
