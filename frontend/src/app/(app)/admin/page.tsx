@@ -7,6 +7,7 @@ import type {
   AdminPayrollMonthData,
   AdminPayrollTargetRow,
 } from "@/components/admin/AdminPayrollTab";
+import type { AdminShiftDefaultsState } from "@/components/admin/AdminShiftDefaultsSection";
 import type { AdminStoreSettingsState } from "@/components/admin/AdminStoreSettingsTab";
 import {
   assembleAdminStaffList,
@@ -26,6 +27,11 @@ import {
   type PayTermInput,
   type QualifyingAttendanceInput,
 } from "@/lib/payroll/calc";
+import {
+  SHIFT_TIME_DEFAULT_COLUMNS,
+  toShiftTimeDefaults,
+  type ShiftTimeDefaultsRow,
+} from "@/lib/shifts/time-range";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import { getKstYearMonth } from "@/lib/time/format";
@@ -77,6 +83,7 @@ async function loadAdminData(
   staffResult: AdminStaffLoadResult;
   payrollData: AdminPayrollMonthData;
   storeSettings: AdminStoreSettingsState;
+  shiftDefaults: AdminShiftDefaultsState;
 }> {
   const supabase = await createSupabaseServerClient();
   const { monthStart, monthEnd } = getMonthBounds(selectedMonth);
@@ -95,6 +102,7 @@ async function loadAdminData(
     snapshotsRes,
     monthAttRes,
     closedOpsRes,
+    shiftDefaultsRes,
   ] = await Promise.all([
     supabase
       .from("stores")
@@ -155,6 +163,12 @@ async function loadAdminData(
       .eq("status", "CLOSED")
       .gte("business_date", monthStart)
       .lte("business_date", monthEnd),
+    // 기본 근무 시간은 GPS 설정과 따로 읽는다. 이 열을 못 읽어도 GPS 설정은 그대로 쓴다. (Issue #80)
+    supabase
+      .from("stores")
+      .select(SHIFT_TIME_DEFAULT_COLUMNS)
+      .eq("id", storeId)
+      .maybeSingle<ShiftTimeDefaultsRow>(),
   ]);
 
   const profiles = (profilesRes.data as AdminProfileRow[] | null) ?? [];
@@ -310,6 +324,14 @@ async function loadAdminData(
               allowedRadiusM: storeRes.data.allowed_radius_m,
             },
           },
+    // 읽지 못한 값을 코드 기본값으로 채워 보여 주면 저장할 때 실제 값을 덮어쓴다.
+    shiftDefaults:
+      shiftDefaultsRes.error || !shiftDefaultsRes.data
+        ? { status: "UNAVAILABLE" }
+        : {
+            status: "LOADED",
+            defaults: toShiftTimeDefaults(shiftDefaultsRes.data),
+          },
   };
 }
 
@@ -324,11 +346,8 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
       ? params.month
       : currentYearMonth;
 
-  const { staffResult, payrollData, storeSettings } = await loadAdminData(
-    session.profile.storeId,
-    businessDate,
-    selectedMonth,
-  );
+  const { staffResult, payrollData, storeSettings, shiftDefaults } =
+    await loadAdminData(session.profile.storeId, businessDate, selectedMonth);
 
   return (
     <AdminPanelClient
@@ -340,6 +359,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
       initialTab={initialTab}
       payrollData={payrollData}
       storeSettings={storeSettings}
+      shiftDefaults={shiftDefaults}
     />
   );
 }

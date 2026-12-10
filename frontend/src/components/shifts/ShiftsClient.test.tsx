@@ -12,6 +12,7 @@ import type {
   DayAttendanceInput,
   DayOperation,
 } from "@/lib/shifts/day-records";
+import type { ShiftTimeDefaults } from "@/lib/shifts/time-range";
 import {
   ShiftsClient,
   type ShiftItemData,
@@ -19,6 +20,8 @@ import {
 } from "./ShiftsClient";
 
 const actions = vi.hoisted(() => ({
+  createShiftAction: vi.fn(),
+  requestShiftChangeAction: vi.fn(),
   updateShiftAction: vi.fn(),
 }));
 
@@ -28,9 +31,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/app/actions/shifts", () => ({
-  createShiftAction: vi.fn(),
+  createShiftAction: actions.createShiftAction,
   deleteShiftAction: vi.fn(),
-  requestShiftChangeAction: vi.fn(),
+  requestShiftChangeAction: actions.requestShiftChangeAction,
   reviewShiftAction: vi.fn(),
   updateShiftAction: actions.updateShiftAction,
 }));
@@ -57,6 +60,12 @@ const STAFF: ShiftStaffOption[] = [
   { id: "p-kim", name: "김크루", role: "CREW", isActive: true },
   { id: "p-lee", name: "이매니저", role: "MANAGER", isActive: true },
 ];
+
+// 평일 18:00~23:00, 주말(토·일) 16:00~익일 02:00
+const DEFAULTS: ShiftTimeDefaults = {
+  weekday: { startMin: 1080, endMin: 1380 },
+  weekend: { startMin: 960, endMin: 1560 },
+};
 
 function shiftOf(profileId: string, staffName: string): ShiftItemData {
   return {
@@ -99,6 +108,7 @@ function openEditorFor(shift: ShiftItemData) {
       operationsLoaded
       weekAttendances={[]}
       attendancesLoaded
+      shiftTimeDefaults={DEFAULTS}
       staffOptions={STAFF}
       weekShifts={[shift]}
       requestShifts={[]}
@@ -135,7 +145,7 @@ describe("ShiftsClient 퇴사자 근무 일정 수정 (M1-B05, Issue #56·#64)",
 
     expect(save.disabled).toBe(false);
     fireEvent.change(within(dialog).getByLabelText("퇴근 예정 시각"), {
-      target: { value: "23:30" },
+      target: { value: "1410" }, // 23:30
     });
     fireEvent.click(save);
 
@@ -257,6 +267,7 @@ describe("ShiftsClient 주간 캘린더 출근 기록 (M1-S06, Issue #74)", () =
         operationsLoaded={operationsLoaded}
         weekAttendances={weekAttendances}
         attendancesLoaded={attendancesLoaded}
+        shiftTimeDefaults={DEFAULTS}
         staffOptions={STAFF}
         weekShifts={weekShifts}
         requestShifts={[]}
@@ -418,5 +429,206 @@ describe("ShiftsClient 주간 캘린더 출근 기록 (M1-S06, Issue #74)", () =
       screen.getByText("출퇴근 기록을 불러오지 못했습니다."),
     ).toBeTruthy();
     expect(screen.queryByText(/출근 기록 없음/)).toBeNull();
+  });
+});
+
+describe("ShiftsClient 근무 시간 슬라이더와 오픈 권한 (M1-B05·B06, Issue #80)", () => {
+  function renderShifts({
+    actorProfileId = "p-owner",
+    actorRole = "OWNER" as "OWNER" | "MANAGER" | "CREW",
+    weekShifts = [] as ShiftItemData[],
+    myEligibleShifts = [] as ShiftItemData[],
+  } = {}) {
+    render(
+      <ShiftsClient
+        storeName="벌컥"
+        actorProfileId={actorProfileId}
+        actorRole={actorRole}
+        todayBusinessDate={TODAY}
+        weekStartDate={WEEK[0]!}
+        weekDates={WEEK}
+        initialTab="schedule"
+        closedDates={[]}
+        lockedMonths={[]}
+        operations={[]}
+        operationsLoaded
+        weekAttendances={[]}
+        attendancesLoaded
+        shiftTimeDefaults={DEFAULTS}
+        staffOptions={STAFF}
+        weekShifts={weekShifts}
+        requestShifts={[]}
+        myEligibleShifts={myEligibleShifts}
+      />,
+    );
+  }
+
+  function openCreate() {
+    renderShifts();
+    fireEvent.click(screen.getByRole("button", { name: "일정 등록" }));
+    return screen.getByRole("dialog");
+  }
+
+  it("등록 시트에 시각 입력칸과 '자정 경과' 체크가 없고 슬라이더 손잡이 2개가 있다", () => {
+    const dialog = openCreate();
+
+    expect(within(dialog).queryByText(/자정 경과/)).toBeNull();
+    const start = within(dialog).getByLabelText("출근 예정 시각") as HTMLInputElement;
+    const end = within(dialog).getByLabelText("퇴근 예정 시각") as HTMLInputElement;
+    expect(start.type).toBe("range");
+    expect(end.type).toBe("range");
+  });
+
+  it("평일 영업일은 평일 기본 시간으로 열리고, 주말로 바꾸면 주말 기본 시간으로 바뀐다", () => {
+    const dialog = openCreate(); // 2026-12-14 (월)
+
+    expect(within(dialog).getByText("18:00 ~ 23:00")).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText(/영업일/), {
+      target: { value: "2026-12-19" }, // 토
+    });
+    expect(within(dialog).getByText("16:00 ~ 익일 02:00")).toBeTruthy();
+  });
+
+  it("손잡이를 한 번 움직인 뒤에는 영업일을 바꿔도 고른 시간을 덮어쓰지 않는다", () => {
+    const dialog = openCreate();
+
+    fireEvent.change(within(dialog).getByLabelText("퇴근 예정 시각"), {
+      target: { value: "1500" }, // 익일 01:00
+    });
+    fireEvent.change(within(dialog).getByLabelText(/영업일/), {
+      target: { value: "2026-12-19" },
+    });
+
+    expect(within(dialog).getByText("18:00 ~ 익일 01:00")).toBeTruthy();
+  });
+
+  it("자정을 넘기는 근무를 체크 없이 등록한다", async () => {
+    actions.createShiftAction.mockResolvedValue({ ok: true, shiftId: "new" });
+    const dialog = openCreate();
+
+    fireEvent.change(within(dialog).getByLabelText("퇴근 예정 시각"), {
+      target: { value: "1500" }, // 익일 01:00
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "근무 일정 등록" }));
+
+    await waitFor(() =>
+      expect(actions.createShiftAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          businessDate: TODAY,
+          scheduledStartAt: "2026-12-14T09:00:00.000Z", // 18:00 KST
+          scheduledEndAt: "2026-12-14T16:00:00.000Z", // 익일 01:00 KST
+        }),
+      ),
+    );
+  });
+
+  it("30분 단위가 아닌 기존 일정은 손대지 않고 저장하면 시각이 그대로다", async () => {
+    actions.updateShiftAction.mockResolvedValue({ ok: true });
+    const { dialog, save } = openEditorFor({
+      ...shiftOf("p-kim", "김크루"),
+      scheduledStartAt: "2026-12-14T07:00:00.000Z", // 16:00 KST
+      scheduledEndAt: "2026-12-14T16:10:00.000Z", // 익일 01:10 KST
+    });
+
+    expect(within(dialog).getByText("16:00 ~ 익일 01:10")).toBeTruthy();
+    fireEvent.click(save);
+
+    await waitFor(() =>
+      expect(actions.updateShiftAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scheduledStartAt: "2026-12-14T07:00:00.000Z",
+          scheduledEndAt: "2026-12-14T16:10:00.000Z",
+        }),
+      ),
+    );
+  });
+
+  it("크루를 고르면 '오픈 권한 지정' 체크가 보이고 매니저를 고르면 사라진다", () => {
+    const dialog = openCreate();
+    const select = within(dialog).getByLabelText(/대상 직원/);
+
+    fireEvent.change(select, { target: { value: "p-kim" } });
+    expect(within(dialog).getByLabelText(/오픈 권한 지정/)).toBeTruthy();
+    expect(within(dialog).queryByText(/오픈 담당/)).toBeNull();
+
+    fireEvent.change(select, { target: { value: "p-lee" } });
+    expect(within(dialog).queryByLabelText(/오픈 권한 지정/)).toBeNull();
+  });
+
+  it("크루에게 오픈 권한을 주면 그 값으로 저장한다", async () => {
+    actions.createShiftAction.mockResolvedValue({ ok: true, shiftId: "new" });
+    const dialog = openCreate();
+
+    fireEvent.change(within(dialog).getByLabelText(/대상 직원/), {
+      target: { value: "p-kim" },
+    });
+    fireEvent.click(within(dialog).getByLabelText(/오픈 권한 지정/));
+    fireEvent.click(within(dialog).getByRole("button", { name: "근무 일정 등록" }));
+
+    await waitFor(() =>
+      expect(actions.createShiftAction).toHaveBeenCalledWith(
+        expect.objectContaining({ profileId: "p-kim", isOpenShift: true }),
+      ),
+    );
+  });
+
+  it("매니저 일정은 예전에 오픈 권한이 켜져 있었어도 끈 채로 저장한다", async () => {
+    actions.updateShiftAction.mockResolvedValue({ ok: true });
+    const { save } = openEditorFor({
+      ...shiftOf("p-lee", "이매니저"),
+      isOpenShift: true,
+    });
+
+    fireEvent.click(save);
+
+    await waitFor(() =>
+      expect(actions.updateShiftAction).toHaveBeenCalledWith(
+        expect.objectContaining({ profileId: "p-lee", isOpenShift: false }),
+      ),
+    );
+  });
+
+  it("일정 배지는 '오픈 담당'이 아니라 '오픈 권한'이라고 적는다", () => {
+    renderShifts({
+      weekShifts: [{ ...shiftOf("p-kim", "김크루"), isOpenShift: true }],
+    });
+
+    expect(screen.getByText("오픈 권한")).toBeTruthy();
+    expect(screen.queryByText("오픈 담당")).toBeNull();
+  });
+
+  it("대타·근무 변경 요청의 희망 시각도 슬라이더로 고르고 '자정 경과' 체크가 없다", async () => {
+    actions.requestShiftChangeAction.mockResolvedValue({ ok: true });
+    const mine = shiftOf("p-kim", "김크루");
+    renderShifts({
+      actorProfileId: "p-kim",
+      actorRole: "CREW",
+      weekShifts: [mine],
+      myEligibleShifts: [mine],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "대타·변경 요청" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByLabelText(/근무 시간 변경 함께 요청/));
+
+    expect(within(dialog).queryByText(/자정 경과/)).toBeNull();
+    // 고른 일정의 시각(17:00~23:00)에서 시작한다.
+    expect(within(dialog).getByText("17:00 ~ 23:00")).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText("희망 퇴근 시각"), {
+      target: { value: "1470" }, // 익일 00:30
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: /요청/ }));
+
+    await waitFor(() =>
+      expect(actions.requestShiftChangeAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          shiftId: mine.id,
+          requestedStartAt: "2026-12-14T08:00:00.000Z", // 17:00 KST
+          requestedEndAt: "2026-12-14T15:30:00.000Z", // 익일 00:30 KST
+        }),
+      ),
+    );
   });
 });

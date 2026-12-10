@@ -108,7 +108,7 @@ function mapOperationsRpcError(raw: string): { code: string; message: string } {
   if (upper.includes("OPEN_SHIFT_ASSIGNMENT_REQUIRED")) {
     return {
       code: "OPEN_SHIFT_ASSIGNMENT_REQUIRED",
-      message: "당일 오픈 담당으로 배정된 근무자만 오픈할 수 있습니다.",
+      message: "오늘 오픈 권한을 받은 근무자만 매장을 오픈할 수 있습니다.",
     };
   }
   if (upper.includes("REQUIRED_OPEN_MANUAL_UNCHECKED")) {

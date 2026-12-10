@@ -274,6 +274,9 @@ psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_staff_name_edit.sql"
 echo "==> 4e4. Running M1 decision follow-up test suite (Issue #64: session UPDATE column guards, retired assignee shift edit)..."
 psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_decision_followup.sql"
 
+echo "==> 4e5. Running M1 store default shift hours test suite (Issue #80: weekday/weekend default hours, OWNER-only update)..."
+psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_store_default_shift_hours.sql"
+
 echo "==> 4f. Running 2-session concurrency pairs (open/clock-in, close/clock-in, adjust/confirm)..."
 # 각 쌍을 양쪽 순서로 한 번씩 돌린다. 쓰기 RPC 는 모두 매장 행 잠금을 먼저 잡으므로 실제로는
 # 한 줄로 실행되며, 어느 쪽이 먼저 끝나도 지켜져야 하는 불변식을 확인한다.

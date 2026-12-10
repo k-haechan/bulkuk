@@ -56,6 +56,13 @@ function openCreateForm() {
         status: "LOADED",
         settings: { latitude: 37.5, longitude: 127.1, allowedRadiusM: 40 },
       }}
+      shiftDefaults={{
+        status: "LOADED",
+        defaults: {
+          weekday: { startMin: 1020, endMin: 1380 },
+          weekend: { startMin: 1020, endMin: 1500 },
+        },
+      }}
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: /직원 등록/ }));

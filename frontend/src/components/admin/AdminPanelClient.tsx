@@ -24,6 +24,10 @@ import {
   AdminPayrollTab,
   type AdminPayrollMonthData,
 } from "@/components/admin/AdminPayrollTab";
+import {
+  AdminShiftDefaultsSection,
+  type AdminShiftDefaultsState,
+} from "@/components/admin/AdminShiftDefaultsSection";
 import { AdminStaffEditModal } from "@/components/admin/AdminStaffEditModal";
 import {
   AdminStoreSettingsTab,
@@ -53,6 +57,7 @@ interface AdminPanelClientProps {
   initialTab: AdminTabKey;
   payrollData: AdminPayrollMonthData;
   storeSettings: AdminStoreSettingsState;
+  shiftDefaults: AdminShiftDefaultsState;
 }
 
 function formatWon(amount: number | null): string {
@@ -103,6 +108,7 @@ export function AdminPanelClient({
   initialTab,
   payrollData,
   storeSettings,
+  shiftDefaults,
 }: AdminPanelClientProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<AdminTabKey>(initialTab);
@@ -571,9 +577,12 @@ export function AdminPanelClient({
         </div>
       )}
 
-      {/* Tab 3: Store GPS Settings */}
+      {/* Tab 3: Store Settings (GPS + default shift hours) */}
       {activeTab === "settings" && (
-        <AdminStoreSettingsTab state={storeSettings} onToast={showToast} />
+        <div className="space-y-5">
+          <AdminStoreSettingsTab state={storeSettings} onToast={showToast} />
+          <AdminShiftDefaultsSection state={shiftDefaults} onToast={showToast} />
+        </div>
       )}
 
       {/* M1-B07: Staff Edit / Deactivate Modal */}
