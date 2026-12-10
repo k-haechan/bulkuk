@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { AlertTriangle, UserCog, UserX, X } from "lucide-react";
 import {
   deactivateStaffAction,
+  updateStaffNameAction,
   updateStaffPayProfileAction,
 } from "@/app/actions/staff";
 import { runAction } from "@/lib/actions/run-action";
@@ -25,8 +26,10 @@ import {
 import type { AdminStaffItem } from "@/lib/admin/staff-list";
 import { isMidMonthResignationOnMonthlyPay } from "@/lib/payroll/calc";
 import { ROLE_LABELS } from "@/lib/auth/guards";
+import { STAFF_NAME_MAX_LENGTH, parseStaffName } from "@/lib/auth/staff";
 import type { PayType } from "@/types/auth";
 
+const NAME_ERROR_ID = "staff-edit-name-error";
 const PAY_AMOUNT_ERROR_ID = "staff-edit-pay-amount-error";
 
 interface AdminStaffEditModalProps {
@@ -67,6 +70,8 @@ function AdminStaffEditModalInner({
   onSuccess: (message: string) => void;
 }) {
   const router = useRouter();
+  const [name, setName] = useState(member.name);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [updatePayTerm, setUpdatePayTerm] = useState(false);
   const [effectiveFrom, setEffectiveFrom] = useState(todayBusinessDate);
   const [payType, setPayType] = useState<PayType>(
@@ -102,6 +107,8 @@ function AdminStaffEditModalInner({
     e.preventDefault();
     if (isPending) return;
 
+    const parsedName = parseStaffName(name);
+    setNameError(parsedName.ok ? null : parsedName.message);
     const missingAmount = updatePayTerm
       ? missingPayAmountMessage(
           payType,
@@ -109,7 +116,8 @@ function AdminStaffEditModalInner({
         )
       : null;
     setPayAmountError(missingAmount);
-    if (missingAmount) return;
+    if (!parsedName.ok || missingAmount) return;
+    const newName = parsedName.name;
 
     const phoneSubmit = resolveContactFieldSubmit(phoneDraft);
     const bankAccountSubmit = resolveContactFieldSubmit(bankAccountDraft);
@@ -160,7 +168,19 @@ function AdminStaffEditModalInner({
         return;
       }
 
-      onSuccess(buildStaffUpdateSuccessMessage(member.name, cleared));
+      // 이름은 급여·재직 정보가 저장된 뒤에 바꾼다. 급여 쪽이 거부되면 아무것도 바뀌지 않는다.
+      if (newName !== member.name) {
+        const renamed = await runAction(() =>
+          updateStaffNameAction({ targetProfileId: member.id, name: newName }),
+        );
+        if (!renamed.ok) {
+          setErrorMsg(`이름은 바꾸지 못했어요. ${renamed.message}`);
+          router.refresh();
+          return;
+        }
+      }
+
+      onSuccess(buildStaffUpdateSuccessMessage(newName, cleared));
       onClose();
       router.refresh();
     });
@@ -250,6 +270,37 @@ function AdminStaffEditModalInner({
           )}
 
           <form onSubmit={handleSaveUpdate} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="block space-y-1.5">
+                <span className="block text-xs font-semibold text-ink-primary">
+                  이름
+                </span>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setNameError(null);
+                  }}
+                  maxLength={STAFF_NAME_MAX_LENGTH}
+                  autoComplete="off"
+                  aria-required="true"
+                  aria-invalid={nameError ? true : undefined}
+                  aria-describedby={nameError ? NAME_ERROR_ID : undefined}
+                  className="min-h-[42px] w-full rounded-[8px] border border-[#4a4f45] bg-[#1a1d19] px-3 text-sm text-ink-primary"
+                />
+              </label>
+              {nameError && (
+                <p
+                  id={NAME_ERROR_ID}
+                  role="alert"
+                  className="text-xs font-semibold text-status-rose"
+                >
+                  {nameError}
+                </p>
+              )}
+            </div>
+
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold text-ink-primary">
                 입사일
