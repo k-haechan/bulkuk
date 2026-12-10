@@ -1,11 +1,13 @@
 -- ============================================================================
--- Bulkuk (벌컥) M1 매장 기본 근무 시간 회귀 테스트 (PostgreSQL 17)
+-- Bulkuk (벌컥) M1 매장 기본 근무 시간·슬라이더 시각 회귀 테스트 (PostgreSQL 17)
 -- 대상 마이그레이션: 20261216000100_m1_store_default_shift_hours.sql (GitHub Issue #80)
 -- 빈 DB 에 전체 마이그레이션을 적용한 뒤 실행한다. 전체를 ROLLBACK 으로 감싼다.
 --
 --   A. 새 매장과 기존 매장 모두 평일 17:00~23:00, 주말 17:00~익일 01:00 으로 시작한다
 --   B. 값은 영업일 0시 기준 분이며 30분 단위, 06:00~익일 06:00 안, 출근 < 퇴근만 받는다
 --   C. 같은 매장 재직자는 모두 읽고, 사장만 고친다(매니저·크루·다른 매장 사장은 0행)
+--   D. 슬라이더는 출근 시각도 자정 뒤(익일 06:00 전)로 보낼 수 있다. 그런 일정과 변경 요청은
+--      화면이 고른 영업일에 그대로 저장되고, 그 시각은 06:00 KST 경계로도 같은 영업일이다
 --
 -- Supabase 는 public 테이블에 authenticated 기본 권한을 주지만 이 CI 부트스트랩은 주지 않는다.
 -- 그래서 이 파일 안에서 stores 의 조회·수정 권한만 준다(ROLLBACK 으로 되돌아간다).
@@ -32,6 +34,10 @@ DECLARE
   v_rows integer;
   v_seen text;
   v_case record;
+  v_crew_id uuid;
+  v_shift_id uuid;
+  v_day date := public.kst_business_date(now()) + 3;
+  v_shift public.shifts%ROWTYPE;
 BEGIN
   -- --------------------------------------------------------------------------
   -- Fixture
@@ -58,7 +64,8 @@ BEGIN
   v_res := public.create_staff_profile(
     v_owner_auth, '기본시간크루', 'CREW', 'HOURLY', 10000, NULL, v_started
   );
-  UPDATE public.profiles SET auth_user_id = v_crew_auth WHERE id = (v_res ->> 'profile_id')::uuid;
+  v_crew_id := (v_res ->> 'profile_id')::uuid;
+  UPDATE public.profiles SET auth_user_id = v_crew_auth WHERE id = v_crew_id;
 
   -- ==========================================================================
   -- A. 시작 값: 평일 17:00~23:00, 주말 17:00~익일 01:00
@@ -175,6 +182,42 @@ BEGIN
                  weekend_shift_start_min || '|' || weekend_shift_end_min
           FROM public.stores WHERE id = v_other_store_id) = '1020|1380|1020|1500',
     'C3 failed: another store must keep its own hours';
+
+  -- ==========================================================================
+  -- D. 출근이 자정 뒤인 일정 (슬라이더 값 1440 이상)
+  -- ==========================================================================
+  -- D1. 영업일 D 의 익일 01:00 ~ 익일 02:00 일정은 영업일 D 로 저장된다.
+  v_res := public.create_shift(
+    v_owner_auth, v_crew_id, v_day,
+    (v_day::timestamp + interval '25 hours') AT TIME ZONE 'Asia/Seoul',
+    (v_day::timestamp + interval '26 hours') AT TIME ZONE 'Asia/Seoul',
+    true
+  );
+  v_shift_id := (v_res ->> 'shift_id')::uuid;
+  SELECT * INTO v_shift FROM public.shifts WHERE id = v_shift_id;
+  ASSERT v_shift.business_date = v_day,
+    format('D1 failed: the shift must stay on the chosen business date, got %s', v_shift.business_date);
+  ASSERT public.kst_business_date(v_shift.scheduled_start_at) = v_day,
+    'D1 failed: a start before 06:00 next day must fall on the same business date by the 06:00 KST rule';
+  ASSERT v_shift.is_open_shift,
+    'D1 failed: the open permission must be stored as sent';
+
+  -- D2. 희망 시각이 자정 뒤에서 시작하는 변경 요청도 받고, 승인하면 같은 영업일에 반영된다.
+  PERFORM set_config('request.jwt.claim.sub', v_crew_auth::text, true);
+  PERFORM public.request_shift_change(
+    v_shift_id, NULL,
+    (v_day::timestamp + interval '24 hours 30 minutes') AT TIME ZONE 'Asia/Seoul',
+    (v_day::timestamp + interval '27 hours') AT TIME ZONE 'Asia/Seoul',
+    '늦게 시작'
+  );
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  PERFORM public.review_shift(v_owner_auth, v_shift_id, 'APPROVED');
+  SELECT * INTO v_shift FROM public.shifts WHERE id = v_shift_id;
+  ASSERT v_shift.business_date = v_day
+     AND v_shift.scheduled_start_at = (v_day::timestamp + interval '24 hours 30 minutes') AT TIME ZONE 'Asia/Seoul'
+     AND v_shift.scheduled_end_at = (v_day::timestamp + interval '27 hours') AT TIME ZONE 'Asia/Seoul',
+    format('D2 failed: the approved times must be applied on the same business date, got %s %s~%s',
+           v_shift.business_date, v_shift.scheduled_start_at, v_shift.scheduled_end_at);
 
   RAISE NOTICE 'ALL STORE DEFAULT SHIFT HOURS TESTS PASSED!';
 END;

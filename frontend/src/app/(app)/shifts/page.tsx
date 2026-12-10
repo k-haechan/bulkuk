@@ -12,6 +12,7 @@ import {
   type DayOperation,
   type WeekAttendanceRow,
 } from "@/lib/shifts/day-records";
+import { hasGrantedOpenPermission } from "@/lib/shifts/open-permission";
 import {
   SHIFT_TIME_DEFAULT_COLUMNS,
   toShiftTimeDefaults,
@@ -237,7 +238,10 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       businessDate: row.business_date,
       scheduledStartAt: row.scheduled_start_at,
       scheduledEndAt: row.scheduled_end_at,
-      isOpenShift: row.is_open_shift,
+      isOpenShift: hasGrantedOpenPermission(
+        row.is_open_shift,
+        profileMap.get(row.profile_id)?.role,
+      ),
       isAbsent: row.is_absent,
       absentNote: row.absent_note,
       requestStatus: row.request_status,

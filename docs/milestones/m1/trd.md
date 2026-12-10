@@ -120,7 +120,7 @@
 | `business_date` | `date` | NOT NULL | 근무 예정 영업일 |
 | `scheduled_start_at` | `timestamptz` | NOT NULL | 예정 출근 시각 |
 | `scheduled_end_at` | `timestamptz` | NOT NULL | 예정 퇴근 시각 (자정 경과 허용) |
-| `is_open_shift` | `boolean` | NOT NULL, DEFAULT `false` | 크루에게 그 영업일 오픈 권한을 줬는지 여부. 매니저는 출근 체크 후 항상 오픈할 수 있어 화면이 매니저 일정을 `false`로 저장한다(DB 제약은 아니며 예전 행은 `true`일 수 있음) |
+| `is_open_shift` | `boolean` | NOT NULL, DEFAULT `false` | 크루에게 그 영업일 오픈 권한을 줬는지 여부. 매니저는 출근 체크 후 항상 오픈할 수 있어 화면이 매니저 일정을 `false`로 저장한다(DB 제약은 아니며 예전 행은 `true`일 수 있음. 화면은 매니저·사장 일정의 이 값을 `오픈 권한`으로 표시하지 않음) |
 | `is_absent` | `boolean` | NOT NULL, DEFAULT `false` | 일일 마감 시 미근무(결근/취소) 확정 여부 |
 | `absent_note` | `text` | NULLABLE | 미근무 처리 사유 |
 | `request_status` | `shift_request_status` | NOT NULL, DEFAULT `'NONE'` | 변경/대타 결재 상태 |

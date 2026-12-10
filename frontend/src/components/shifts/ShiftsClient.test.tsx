@@ -503,6 +503,31 @@ describe("ShiftsClient 근무 시간 슬라이더와 오픈 권한 (M1-B05·B06,
     expect(within(dialog).getByText("18:00 ~ 익일 01:00")).toBeTruthy();
   });
 
+  it("출근이 자정 뒤인 근무도 고른 영업일 그대로 등록한다", async () => {
+    actions.createShiftAction.mockResolvedValue({ ok: true, shiftId: "new" });
+    const dialog = openCreate(); // 2026-12-14 (월), 18:00 ~ 23:00
+
+    fireEvent.change(within(dialog).getByLabelText("퇴근 예정 시각"), {
+      target: { value: "1560" }, // 익일 02:00
+    });
+    fireEvent.change(within(dialog).getByLabelText("출근 예정 시각"), {
+      target: { value: "1500" }, // 익일 01:00
+    });
+    expect(within(dialog).getByText("익일 01:00 ~ 익일 02:00")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "근무 일정 등록" }));
+
+    // 익일 01:00 KST 는 06:00 경계 전이라 같은 영업일(12-14)에 속한다.
+    await waitFor(() =>
+      expect(actions.createShiftAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          businessDate: TODAY,
+          scheduledStartAt: "2026-12-14T16:00:00.000Z", // 12-15 01:00 KST
+          scheduledEndAt: "2026-12-14T17:00:00.000Z", // 12-15 02:00 KST
+        }),
+      ),
+    );
+  });
+
   it("자정을 넘기는 근무를 체크 없이 등록한다", async () => {
     actions.createShiftAction.mockResolvedValue({ ok: true, shiftId: "new" });
     const dialog = openCreate();
