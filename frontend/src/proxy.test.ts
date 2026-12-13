@@ -323,13 +323,16 @@ describe("proxy session cookie & cache-prevention headers", () => {
     ["unset", undefined],
     ["blank", "   "],
     ["shorter than 32 characters", "short-secret"],
-    ["a copy of the service role key", "service-role-key"],
+    // 길이는 충분하지만 service role 키와 같은 값
+    ["a copy of the service role key", "service-role-key-0123456789-abcdefghij"],
   ])("turns forwarding off but keeps routing and header stripping when SESSION_FORWARD_SECRET is %s", async (_label, value) => {
     if (value === undefined) {
       delete process.env.SESSION_FORWARD_SECRET;
     } else {
       process.env.SESSION_FORWARD_SECRET = value;
     }
+    process.env.SUPABASE_SERVICE_ROLE_KEY =
+      "service-role-key-0123456789-abcdefghij";
     mockOwnerPageRead();
 
     const res = await proxy(
