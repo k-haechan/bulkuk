@@ -16,6 +16,7 @@ import type { UserRole } from "@/types/auth";
 import { hasTodayOpenShift, requireActiveSession } from "@/lib/auth/session";
 import { resolveEffectiveBreakDefault } from "@/lib/operations/break-minutes";
 import {
+  loadConfirmedPayrollMonths,
   loadStaffBreakDefaults,
   loadStoreOperationStates,
 } from "@/lib/operations/server-lookups";
@@ -123,7 +124,7 @@ export default async function OperationsPage({
     todayAttRes,
     myOpenAttRes,
     unlinkedAttRes,
-    payrollRunsRes,
+    confirmedMonthsRes,
     shiftDefaultsRes,
   ] = await Promise.all([
     supabase
@@ -213,13 +214,15 @@ export default async function OperationsPage({
           .lt("business_date", todayBusinessDate)
           .order("business_date", { ascending: false })
           .limit(30)
-      : Promise.resolve({ data: [] as AttendanceRow[] }),
-    isAdmin
-      ? supabase
-          .from("payroll_runs")
-          .select("year_month")
-          .eq("store_id", profile.storeId)
-      : Promise.resolve({ data: [] as { year_month: string }[], error: null }),
+      : Promise.resolve({ data: [] as AttendanceRow[], error: null }),
+    // payroll_runs 의 RLS 는 사장 전용이라 매니저 세션으로는 읽을 수 없다. 서버 전용 조회로
+    // 확정한 달만 읽고, 화면에는 행마다 잠금 여부만 넘긴다. (#64 · ADR-0027)
+    loadConfirmedPayrollMonths({
+      sessionClient: supabase,
+      actorAuthUserId: session.authUserId,
+      storeId: profile.storeId,
+      role: profile.role,
+    }),
     // 기본 근무 시간은 GPS 설정과 따로 읽는다. 읽지 못해도 화면은 그대로 뜨고
     // 근태 보정 창만 코드 기본값으로 시작한다. (#47 · #80)
     isAdmin
@@ -323,13 +326,19 @@ export default async function OperationsPage({
   });
 
   // Resolve unlinked past attendances (non-OWNER only) with effective pay_type
-  const rawUnlinked = ((unlinkedAttRes.data ?? []) as AttendanceRow[]).filter(
-    (a) => profileMap.get(a.profile_id)?.role !== "OWNER",
-  );
+  // 프로필이나 급여 확정 월을 읽지 못했으면 사장 제외와 급여 확정 잠금 표시를 보장할 수 없다.
+  // 그때는 확인·복구 목록을 보정할 수 있는 상태로 그리지 않고 다시 불러오게 안내한다.
+  const adminListDependenciesLoaded =
+    !profilesRes.error && confirmedMonthsRes.ok;
+  const unlinkedListFailed =
+    isAdmin && (!adminListDependenciesLoaded || Boolean(unlinkedAttRes.error));
+  const rawUnlinked = unlinkedListFailed
+    ? []
+    : ((unlinkedAttRes.data ?? []) as AttendanceRow[]).filter(
+        (a) => profileMap.get(a.profile_id)?.role !== "OWNER",
+      );
   const lockedMonths = new Set(
-    ((payrollRunsRes.data ?? []) as { year_month: string }[]).map(
-      (r) => r.year_month,
-    ),
+    confirmedMonthsRes.ok ? confirmedMonthsRes.months : [],
   );
 
   // 오픈 없는 날 미근무(VOID)로 확인한 기록. 잘못 확인했을 때 실제 근무로 되돌린다. (#64)
@@ -342,8 +351,7 @@ export default async function OperationsPage({
     excludedProfileIds: [...profileMap.values()]
       .filter((p) => p.role === "OWNER")
       .map((p) => p.id),
-    // 프로필이나 급여 확정 월을 읽지 못했으면 사장 제외와 급여 확정 잠금 표시를 보장할 수 없다.
-    dependenciesLoaded: !profilesRes.error && !payrollRunsRes.error,
+    dependenciesLoaded: adminListDependenciesLoaded,
     page: parseVoidedPage(params.voidPage),
   });
   const rawVoided = voidedPage.ok ? voidedPage.rows : [];
@@ -422,6 +430,7 @@ export default async function OperationsPage({
       myAttendance={myAttendance}
       hasClockedInToday={hasClockedInToday}
       unlinkedNoOpenAttendances={unlinkedNoOpenAttendances}
+      unlinkedListFailed={unlinkedListFailed}
       voidedNoOpenAttendances={voidedNoOpenAttendances}
       voidedList={
         voidedPage.ok

@@ -8,7 +8,10 @@ import type { OperationManualItem } from "@/components/operations/OperationsClie
 import type { UserRole } from "@/types/auth";
 import { requireRole } from "@/lib/auth/session";
 import { resolveEffectiveBreakDefault } from "@/lib/operations/break-minutes";
-import { loadStaffBreakDefaults } from "@/lib/operations/server-lookups";
+import {
+  loadConfirmedPayrollMonths,
+  loadStaffBreakDefaults,
+} from "@/lib/operations/server-lookups";
 import {
   SHIFT_TIME_DEFAULT_COLUMNS,
   toShiftTimeDefaults,
@@ -108,7 +111,7 @@ export default async function OperationsClosePage() {
     breakDefaults,
     manualsRes,
     suppliesRes,
-    payrollRunRes,
+    confirmedMonthsRes,
     shiftDefaultsRes,
   ] = await Promise.all([
     supabase
@@ -153,12 +156,15 @@ export default async function OperationsClosePage() {
       .select("id, urgency")
       .eq("store_id", profile.storeId)
       .eq("status", "NEEDED"),
-    supabase
-      .from("payroll_runs")
-      .select("year_month")
-      .eq("store_id", profile.storeId)
-      .eq("year_month", targetMonth)
-      .maybeSingle<{ year_month: string }>(),
+    // payroll_runs 의 RLS 는 사장 전용이라 매니저 세션으로는 읽을 수 없다. 서버 전용 조회로
+    // 확정한 달을 읽는다. 읽지 못하면 잠금 표시 없이 진행하고 저장은 RPC 가
+    // PAYROLL_LOCKED 로 거부한다. (#64 · ADR-0027)
+    loadConfirmedPayrollMonths({
+      sessionClient: supabase,
+      actorAuthUserId: session.authUserId,
+      storeId: profile.storeId,
+      role: profile.role,
+    }),
     // 기본 근무 시간은 GPS 설정과 따로 읽는다. 읽지 못해도 마감은 그대로 진행되고
     // 근태 보정 창만 코드 기본값으로 시작한다. (#47 · #80)
     supabase
@@ -260,7 +266,9 @@ export default async function OperationsClosePage() {
       businessDate={openOp.business_date}
       openedAt={openOp.opened_at}
       openedByName={profileMap.get(openOp.opened_by)?.name ?? "담당자"}
-      isPayrollLocked={Boolean(payrollRunRes.data)}
+      isPayrollLocked={
+        confirmedMonthsRes.ok && confirmedMonthsRes.months.includes(targetMonth)
+      }
       shiftTimeDefaults={toShiftTimeDefaults(shiftDefaultsRes.data)}
       workerRows={workerRows}
       closeManuals={closeManuals}

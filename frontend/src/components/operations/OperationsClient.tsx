@@ -134,6 +134,11 @@ interface OperationsClientProps {
   myAttendance: ActiveAttendanceSummary | null;
   hasClockedInToday: boolean;
   unlinkedNoOpenAttendances: UnlinkedAttendanceItem[];
+  /**
+   * 미연결 출근 기록 목록을 믿고 그릴 수 없다(목록 조회 실패, 또는 사장 제외·급여 확정 잠금에
+   * 쓰는 조회 실패). 이때는 보정 버튼이 있는 목록 대신 다시 불러오기 안내를 보여 준다.
+   */
+  unlinkedListFailed: boolean;
   voidedNoOpenAttendances: VoidedAttendanceItem[];
   voidedList: VoidedListState;
   /** 근태 보정 창에 채워 둘 매장 기본 근무 시간(#47). */
@@ -153,6 +158,7 @@ export function OperationsClient({
   myAttendance,
   hasClockedInToday,
   unlinkedNoOpenAttendances,
+  unlinkedListFailed,
   voidedNoOpenAttendances,
   voidedList,
   shiftTimeDefaults,
@@ -818,7 +824,7 @@ export function OperationsClient({
       )}
 
       {/* ADMIN SECTION: Past unlinked no-open attendances */}
-      {isAdmin && unlinkedNoOpenAttendances.length > 0 && (
+      {isAdmin && !unlinkedListFailed && unlinkedNoOpenAttendances.length > 0 && (
         <section className="rounded-[15px] border border-[#6b5732] bg-[#242018] p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -891,14 +897,18 @@ export function OperationsClient({
       )}
 
       {/* ADMIN SECTION: no-open attendances confirmed as VOID, recoverable as WORKED (#64) */}
-      {isAdmin && voidedList.status === "failed" && (
+      {isAdmin && (unlinkedListFailed || voidedList.status === "failed") && (
         <section
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-[15px] border border-[#6b433b] bg-[#2e201d] p-5"
         >
           <div className="min-w-0">
             <h2 className="text-sm font-extrabold text-[#f0b49f]">
-              미근무로 확인한 출근 기록을 불러오지 못했어요
+              {unlinkedListFailed && voidedList.status === "failed"
+                ? "확인이 필요한 출근 기록과 미근무로 확인한 출근 기록을 불러오지 못했어요"
+                : unlinkedListFailed
+                  ? "확인이 필요한 출근 기록을 불러오지 못했어요"
+                  : "미근무로 확인한 출근 기록을 불러오지 못했어요"}
             </h2>
             <p className="mt-1 text-xs text-ink-muted">
               기록이 없는 것이 아니라 조회에 실패했습니다. 잠시 후 다시 시도해

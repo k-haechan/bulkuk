@@ -32,6 +32,7 @@
   │   │           record_attendance, open_store, close_store, adjust_attendance, create_shift, update_shift, delete_shift,
   │   │           mark_shift_absent, request_shift_change, review_shift, confirm_payroll
   │   └─ M1 서버 전용 읽기(service_role, 컬럼 고정): get_staff_break_defaults, get_store_operation_states,
+  │                get_confirmed_payroll_months (사장·매니저의 급여 확정 월 잠금 표시),
   │                lookup_invite_code (초대 코드 미리보기, 틀린 코드는 invite_code_attempts에 실패 기록)
   ├─ PostgreSQL Read Models (Lightweight CQRS, PII Excluded)
   │   ├─ M1.5 (Bot Add-on): v_bot_attendance_logs, v_bot_shifts, v_bot_daily_operations,
