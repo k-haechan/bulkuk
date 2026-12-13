@@ -294,9 +294,9 @@ BEGIN
     'CREW_OPEN_TODAY', '{"stores":1,"profiles":7,"employee_pay_profiles":1,"employee_pay_terms":2,"invite_codes":0,
       "shifts":1,"daily_operations":2,"attendance_logs":2,"payroll_runs":0,"payroll_snapshots":1,
       "support_inquiries":1,"recipes":2,"operation_manuals":2,"supply_requests":3}'::jsonb,
-    -- 크루(어제 오픈 담당): 어제의 직전 마감 행(그제) 1건만. 섹션 C 참고
+    -- 크루(어제 오픈 담당, 어제는 마감됨): 영업일 행 0. 지난 배정은 인정하지 않는다. 섹션 C 참고
     'CREW_OPEN_YESTERDAY', '{"stores":1,"profiles":7,"employee_pay_profiles":1,"employee_pay_terms":1,"invite_codes":0,
-      "shifts":2,"daily_operations":1,"attendance_logs":1,"payroll_runs":0,"payroll_snapshots":1,
+      "shifts":2,"daily_operations":0,"attendance_logs":1,"payroll_runs":0,"payroll_snapshots":1,
       "support_inquiries":0,"recipes":2,"operation_manuals":2,"supply_requests":3}'::jsonb,
     -- 크루(오픈 담당이지만 미근무 처리): 영업일 행 0
     'CREW_OPEN_ABSENT', '{"stores":1,"profiles":7,"employee_pay_profiles":1,"employee_pay_terms":1,"invite_codes":0,
@@ -436,8 +436,9 @@ BEGIN
 
   -- --------------------------------------------------------------------------
   -- C. daily_operations: 크루에게 보이는 행이 정확히 어느 영업일인지
-  --    정책은 "오픈 담당으로 배정된 영업일"마다 그 영업일의 영업 중(OPENED) 행과
-  --    그 영업일 직전의 마감(CLOSED) 행을 열어 준다. 미근무 처리된 배정은 제외한다.
+  --    정책은 오늘 영업일 또는 지금 열려 있는(OPENED) 영업일의 오픈 권한 배정만 인정한다.
+  --    인정된 배정은 그 영업일의 영업 중(OPENED) 행과 그 영업일 직전의 마감(CLOSED) 행을 열어 준다.
+  --    미근무 처리된 배정은 제외한다. 지난·앞날 배정과 미마감 06:00 경과는 m1_crew_operation_read_scope.sql.
   -- --------------------------------------------------------------------------
   PERFORM set_config('request.jwt.claim.sub', v_c1_auth::text, true);
   SET LOCAL ROLE authenticated;
@@ -450,13 +451,12 @@ BEGIN
   ASSERT v_n = 0, 'C3 failed: open-duty crew sees another store''s operations';
   RESET ROLE;
 
-  -- 현재 동작 고정: 지난 영업일의 오픈 담당 배정도 "그 영업일의 직전 마감 행"을 계속 열어 준다.
-  -- (배정 당일에 읽었던 전달사항이다. 금액·연락처는 없다. 정책을 "오늘 배정"으로 좁히면 이 단언을 함께 바꾼다.)
+  -- 이미 마감된 지난 영업일의 오픈 권한 배정은 인정하지 않는다(ADR-0023). 영업일 행이 하나도 안 보인다.
   PERFORM set_config('request.jwt.claim.sub', v_c2_auth::text, true);
   SET LOCAL ROLE authenticated;
   SELECT array_agg(business_date ORDER BY business_date) INTO v_dates FROM public.daily_operations;
-  ASSERT v_dates = ARRAY[v_d2],
-    format('C4 failed: crew with open duty yesterday must see only the day before (CLOSED), got %s', v_dates);
+  ASSERT v_dates IS NULL,
+    format('C4 failed: crew whose open duty was on a closed past business date must see 0 operations, got %s', v_dates);
   RESET ROLE;
 
   PERFORM set_config('request.jwt.claim.sub', v_c3_auth::text, true);

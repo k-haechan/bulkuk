@@ -356,7 +356,7 @@
 | `invite_codes` | 소속 매장 SELECT (발급·재발급·만료는 서버 경유) | 접근 불가 | 코드 검증·바인딩은 `redeem_invite_code` RPC 경유 |
 | `invite_code_attempts` | 접근 불가 | 접근 불가 | 접근 불가 (시도 제한 함수 내부에서만 사용) |
 | `shifts` | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 본인 행 SELECT (변경 신청은 `request_shift_change` RPC 경유) |
-| `daily_operations` | 소속 매장 SELECT | 소속 매장 SELECT | 해당 영업일 오픈 권한이 있는 경우 직전 마감 전달사항과 해당 영업일 `OPENED` 상태 SELECT 허용 (영업일 상태·오픈/마감 시각은 서버 전용 `get_store_operation_states` 경유, 전달사항·체크리스트 제외) |
+| `daily_operations` | 소속 매장 SELECT | 소속 매장 SELECT | 오픈 권한(`is_open_shift`, 미근무 처리 제외) 배정이 **오늘 영업일**이거나 **지금 열려 있는(`OPENED`) 영업일**일 때만, 그 영업일의 `OPENED` 행과 그 직전 마감(`CLOSED`) 행 SELECT 허용. 지난(마감된) 배정과 앞날 배정은 인정하지 않음([ADR-0023](../../adr/0023-크루-영업일-조회를-오늘-또는-열린-영업일-배정으로-한정.md)). 영업일 상태·오픈/마감 시각은 서버 전용 `get_store_operation_states` 경유(전달사항·체크리스트 제외) |
 | `attendance_logs` | 소속 매장 SELECT | 소속 매장 SELECT | 본인 행 SELECT |
 | `payroll_runs` | 소속 매장 SELECT | 접근 불가 | 접근 불가 |
 | `payroll_snapshots` | 소속 매장 SELECT | 본인 행 SELECT | 본인 행 SELECT |
