@@ -45,6 +45,7 @@ function openCreateForm() {
       defaultStartedOn="2026-12-14"
       initialTab="staff"
       payrollData={{
+        status: "LOADED",
         selectedMonth: "2026-11",
         availableMonths: ["2026-11"],
         isConfirmable: false,

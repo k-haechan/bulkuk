@@ -22,7 +22,7 @@ import {
 import { runAction } from "@/lib/actions/run-action";
 import {
   AdminPayrollTab,
-  type AdminPayrollMonthData,
+  type AdminPayrollState,
 } from "@/components/admin/AdminPayrollTab";
 import {
   AdminShiftDefaultsSection,
@@ -55,7 +55,7 @@ interface AdminPanelClientProps {
   loadError?: string | null;
   defaultStartedOn: string;
   initialTab: AdminTabKey;
-  payrollData: AdminPayrollMonthData;
+  payrollData: AdminPayrollState;
   storeSettings: AdminStoreSettingsState;
   shiftDefaults: AdminShiftDefaultsState;
 }
@@ -571,7 +571,7 @@ export function AdminPanelClient({
           <AdminPayrollTab
             key={payrollData.selectedMonth}
             actorProfileId={actorProfileId}
-            data={payrollData}
+            state={payrollData}
             onToast={showToast}
           />
         </div>

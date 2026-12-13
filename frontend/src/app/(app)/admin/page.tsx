@@ -4,7 +4,7 @@ import {
   type AdminTabKey,
 } from "@/components/admin/AdminPanelClient";
 import type {
-  AdminPayrollMonthData,
+  AdminPayrollState,
   AdminPayrollTargetRow,
 } from "@/components/admin/AdminPayrollTab";
 import type { AdminShiftDefaultsState } from "@/components/admin/AdminShiftDefaultsSection";
@@ -81,7 +81,7 @@ async function loadAdminData(
   selectedMonth: string,
 ): Promise<{
   staffResult: AdminStaffLoadResult;
-  payrollData: AdminPayrollMonthData;
+  payrollData: AdminPayrollState;
   storeSettings: AdminStoreSettingsState;
   shiftDefaults: AdminShiftDefaultsState;
 }> {
@@ -230,6 +230,19 @@ async function loadAdminData(
     attByProfile.set(a.profile_id, list);
   }
 
+  // 하나라도 읽지 못하면 그 값을 빈 목록으로 읽지 않는다. 마감한 영업일을 못 읽으면 시급제가 0원,
+  // 확정 기록을 못 읽으면 확정한 달이 미확정으로 보이고, 지급 대상이 비면 조정 초안이 빠진 채
+  // 확정할 수 있게 된다. (Issue #64)
+  const payrollReadFailed = Boolean(
+    profilesRes.error ||
+      payProfilesRes.error ||
+      payTermsRes.error ||
+      payrollRunRes.error ||
+      snapshotsRes.error ||
+      monthAttRes.error ||
+      closedOpsRes.error,
+  );
+
   const payrollRun = payrollRunRes.data;
   const snapshots = (snapshotsRes.data ?? []) as SnapshotRow[];
   const snapshotByProfile = new Map<string, SnapshotRow>();
@@ -251,6 +264,7 @@ async function loadAdminData(
         name: p.name,
         role: p.role,
         isActive: p.is_active,
+        employmentStartedOn: pp?.employment_started_on ?? null,
         employmentEndedOn: pp?.employment_ended_on ?? null,
         payType: snap.pay_type_snapshot,
         totalWorkMinutes: snap.total_work_minutes,
@@ -286,6 +300,7 @@ async function loadAdminData(
       name: p.name,
       role: p.role,
       isActive: p.is_active,
+      employmentStartedOn: pp?.employment_started_on ?? null,
       employmentEndedOn: pp?.employment_ended_on ?? null,
       payType: est.payType,
       totalWorkMinutes: est.totalWorkMinutes,
@@ -303,14 +318,17 @@ async function loadAdminData(
 
   return {
     staffResult,
-    payrollData: {
-      selectedMonth,
-      availableMonths,
-      isConfirmable: isPayrollMonthConfirmable(selectedMonth),
-      isConfirmed: Boolean(payrollRun),
-      confirmedAt: payrollRun?.confirmed_at ?? null,
-      rows: payrollRows,
-    },
+    payrollData: payrollReadFailed
+      ? { status: "UNAVAILABLE", selectedMonth, availableMonths }
+      : {
+          status: "LOADED",
+          selectedMonth,
+          availableMonths,
+          isConfirmable: isPayrollMonthConfirmable(selectedMonth),
+          isConfirmed: Boolean(payrollRun),
+          confirmedAt: payrollRun?.confirmed_at ?? null,
+          rows: payrollRows,
+        },
     // 매장을 읽지 못하면 좌표를 지어 채우지 않는다. 그 값을 저장하면 매장 위치가 바뀌어
     // 모든 GPS 출퇴근 체크가 실패한다. (#63 결정 14)
     storeSettings:
