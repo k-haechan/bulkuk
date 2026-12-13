@@ -7,6 +7,30 @@ const SIGNATURE_DOMAIN = "bulkuk-forwarded-session-v1:";
 export const FORWARDED_SESSION_TTL_MS = 10_000;
 const MAX_FUTURE_SKEW_MS = 2_000;
 
+export const SESSION_FORWARD_SECRET_MIN_LENGTH = 32;
+
+/**
+ * 세션 포워딩 서명 키(`SESSION_FORWARD_SECRET`)를 읽는다. 이 키는 서명에만 쓴다.
+ *
+ * 쓸 수 없는 값이면 `undefined` 를 돌려주고, 그러면 프록시는 헤더를 붙이지 않고 페이지는
+ * 붙어 온 헤더를 믿지 않는다. 페이지가 세션을 직접 확인하므로 느려질 뿐 동작은 같다.
+ * `SUPABASE_SERVICE_ROLE_KEY` 로 대신 서명하지 않는다.
+ *
+ * 쓸 수 없는 값: 미설정·공백, 32자 미만, `SUPABASE_SERVICE_ROLE_KEY` 와 같은 값.
+ */
+export function resolveSessionForwardSecret(
+  env: Record<string, string | undefined> = process.env,
+): string | undefined {
+  const secret = env.SESSION_FORWARD_SECRET?.trim();
+  if (!secret || secret.length < SESSION_FORWARD_SECRET_MIN_LENGTH) {
+    return undefined;
+  }
+  if (secret === env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    return undefined;
+  }
+  return secret;
+}
+
 interface ForwardedSessionEnvelope {
   v: 1;
   issuedAt: number;

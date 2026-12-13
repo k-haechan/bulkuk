@@ -84,7 +84,7 @@ flowchart LR
 
 ## 4. 통합 환경 변수 및 Secrets 매트릭스
 
-### 4.1 Cloudflare Workers 런타임 변수 · Secrets (M1 기준 9종)
+### 4.1 Cloudflare Workers 런타임 변수 · Secrets (M1 기준 10종)
 
 기준 템플릿은 [`frontend/.env.example`](../../frontend/.env.example)입니다. `bulkuk-dev`와 `bulkuk-prod`에 **반드시 환경별 값을 분리 등록**합니다.
 
@@ -94,6 +94,7 @@ flowchart LR
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Plaintext (클라이언트 공개) | 환경별 Anon Key | RLS 적용 일반 세션 요청 키 |
 | `NEXT_PUBLIC_APP_URL` | Plaintext (클라이언트 공개 가능) | 환경별 앱 베이스 URL (`bulkuk-dev` / `bulkuk-prod` Worker 도메인, 로컬은 `http://localhost:3000`) | 앱 밖으로 나가는 절대 링크의 유일한 기준(`INQUIRY_CREATED` 디스코드 상세 링크). `http(s)` origin만 허용하며, 요청 헤더(`Host`/`X-Forwarded-Host`) 폴백은 없음. 미설정·오류 시 문의 저장은 정상 완료되고 링크만 상대 경로(`/support/<id>`)로 내려감 |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Secret (서버 전용)** | 환경별 Service Role Key | `createSupabaseAdminClient()`, 서버 전용 원자적 RPC·Keep-Alive |
+| `SESSION_FORWARD_SECRET` | **Secret (서버 전용)** | 환경별 랜덤 문자열 (32자 이상, 예: `openssl rand -base64 48`. `SUPABASE_SERVICE_ROLE_KEY`와 다른 값) | `proxy.ts`가 확인한 세션을 페이지로 넘길 때 쓰는 HMAC 서명 키([ADR-0022](../adr/0022-세션-포워딩-전용-서명-키.md)). 서명에만 씀. **미설정·32자 미만·service role 키와 같은 값이면 포워딩이 꺼지고** 페이지가 세션을 직접 확인함(화면 이동이 느려질 뿐 로그인·권한 동작은 같음) |
 | `CRON_SECRET` | **Secret (서버 전용)** | 환경별 랜덤 문자열 (`prod`는 GH Secret 일치) | `POST /api/cron/daily-sync`의 `X-Cron-Secret` 상수 시간 검증 |
 | `DISCORD_WEBHOOK_ATTENDANCE` | **Secret (서버 전용)** | `dev` 테스트 / `prod` `#출퇴근-근무표` | 출퇴근 체크·보정·대타 요청/결재 알림 |
 | `DISCORD_WEBHOOK_OPERATIONS` | **Secret (서버 전용)** | `dev` 테스트 / `prod` `#오픈-마감` | 매장 오픈·마감·긴급 필요 물품 알림 |
