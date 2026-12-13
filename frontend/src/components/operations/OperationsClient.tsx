@@ -105,6 +105,22 @@ export interface VoidedAttendanceItem extends UnlinkedAttendanceItem {
   voidedByName: string | null;
 }
 
+/** 미근무로 확인한 출근 기록 목록의 조회 상태. 조회 실패는 빈 목록과 구분한다. */
+export type VoidedListState =
+  | {
+      status: "loaded";
+      /** 전체 건수(모든 페이지). */
+      total: number;
+      page: number;
+      pageCount: number;
+      initiallyOpen: boolean;
+    }
+  | { status: "failed" };
+
+function voidedPageHref(page: number): string {
+  return `/operations?voidPage=${page}`;
+}
+
 interface OperationsClientProps {
   role: UserRole;
   storeName: string;
@@ -119,6 +135,7 @@ interface OperationsClientProps {
   hasClockedInToday: boolean;
   unlinkedNoOpenAttendances: UnlinkedAttendanceItem[];
   voidedNoOpenAttendances: VoidedAttendanceItem[];
+  voidedList: VoidedListState;
   /** 근태 보정 창에 채워 둘 매장 기본 근무 시간(#47). */
   shiftTimeDefaults: ShiftTimeDefaults;
 }
@@ -137,6 +154,7 @@ export function OperationsClient({
   hasClockedInToday,
   unlinkedNoOpenAttendances,
   voidedNoOpenAttendances,
+  voidedList,
   shiftTimeDefaults,
 }: OperationsClientProps) {
   const router = useRouter();
@@ -873,8 +891,35 @@ export function OperationsClient({
       )}
 
       {/* ADMIN SECTION: no-open attendances confirmed as VOID, recoverable as WORKED (#64) */}
-      {isAdmin && voidedNoOpenAttendances.length > 0 && (
-        <details className="group rounded-[15px] border border-border-line bg-bg-surface p-5">
+      {isAdmin && voidedList.status === "failed" && (
+        <section
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[15px] border border-[#6b433b] bg-[#2e201d] p-5"
+        >
+          <div className="min-w-0">
+            <h2 className="text-sm font-extrabold text-[#f0b49f]">
+              미근무로 확인한 출근 기록을 불러오지 못했어요
+            </h2>
+            <p className="mt-1 text-xs text-ink-muted">
+              기록이 없는 것이 아니라 조회에 실패했습니다. 잠시 후 다시 시도해
+              주세요.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.refresh()}
+            className="min-h-[38px] rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-bold text-accent-amber hover:bg-[#34392f]"
+          >
+            다시 불러오기
+          </button>
+        </section>
+      )}
+
+      {isAdmin && voidedList.status === "loaded" && voidedList.total > 0 && (
+        <details
+          open={voidedList.initiallyOpen}
+          className="group rounded-[15px] border border-border-line bg-bg-surface p-5"
+        >
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
             <span className="flex items-center gap-2">
               <UserCheck className="h-4 w-4 text-ink-muted" />
@@ -882,7 +927,7 @@ export function OperationsClient({
                 미근무로 확인한 출근 기록
               </span>
               <span className="rounded-md bg-[#33362f] px-2 py-0.5 text-xs font-bold tabular-nums text-ink-muted">
-                {voidedNoOpenAttendances.length}건
+                {voidedList.total}건
               </span>
             </span>
             <ChevronDown className="h-4 w-4 text-ink-muted transition-transform group-open:rotate-180" />
@@ -953,6 +998,39 @@ export function OperationsClient({
               </li>
             ))}
           </ul>
+
+          {voidedList.pageCount > 1 && (
+            <nav
+              aria-label="미근무로 확인한 출근 기록 페이지"
+              className="mt-4 flex items-center justify-between gap-3"
+            >
+              {voidedList.page > 1 ? (
+                <Link
+                  href={voidedPageHref(voidedList.page - 1)}
+                  scroll={false}
+                  className="inline-flex min-h-[38px] items-center rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-bold text-ink-primary hover:bg-[#34392f]"
+                >
+                  더 최근 기록
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span className="text-xs tabular-nums text-ink-muted">
+                {voidedList.page} / {voidedList.pageCount} 페이지
+              </span>
+              {voidedList.page < voidedList.pageCount ? (
+                <Link
+                  href={voidedPageHref(voidedList.page + 1)}
+                  scroll={false}
+                  className="inline-flex min-h-[38px] items-center rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-bold text-ink-primary hover:bg-[#34392f]"
+                >
+                  더 오래된 기록
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
         </details>
       )}
 
