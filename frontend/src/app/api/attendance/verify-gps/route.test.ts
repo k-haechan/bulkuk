@@ -247,6 +247,68 @@ describe("POST /api/attendance/verify-gps", () => {
     );
   });
 
+  it("returns a next-day CLOCK_OUT before Discord times out, keeping the opening business date", async () => {
+    arrangeActiveCrew();
+    mockStoreMaybeSingle.mockResolvedValueOnce({
+      data: { latitude: 37.5085, longitude: 127.1095, allowed_radius_m: 40 },
+      error: null,
+    });
+    const record = {
+      attendance_id: "att-1",
+      business_date: "2026-12-07",
+      operation_id: "op-1",
+      action: "CLOCK_OUT",
+      recorded_at: "2026-12-07T16:10:00Z", // 12/8 01:10 KST
+    };
+    mockAdminRpc.mockResolvedValueOnce({ data: record, error: null });
+    mockAfter.mockImplementationOnce(() => {});
+    const { notifyDiscord } = await vi.importActual<typeof import("@/lib/discord/notify")>(
+      "@/lib/discord/notify",
+    );
+    mockNotifyDiscord.mockImplementationOnce(notifyDiscord);
+    const send = vi.fn((_url: string, init: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+    );
+    vi.stubEnv("DISCORD_WEBHOOK_ATTENDANCE", "https://example.invalid/webhook");
+    vi.stubGlobal("fetch", send);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await POST(
+        makeRequest({ action: "CLOCK_OUT", latitude: 37.5086, longitude: 127.1095 }),
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ok: true, ...record });
+      expect(mockAdminRpc).toHaveBeenCalledWith(
+        "record_attendance", expect.objectContaining({ p_action: "CLOCK_OUT" }),
+      );
+      expect(mockAfter).toHaveBeenCalledTimes(1);
+      expect(send).not.toHaveBeenCalled();
+
+      vi.useFakeTimers();
+      const delivery = mockAfter.mock.calls[0]?.[0]();
+      expect(send).toHaveBeenCalledTimes(1);
+      const init = send.mock.calls[0]?.[1];
+      expect.assert(init);
+      const embed = JSON.parse(String(init.body)).embeds[0];
+      expect(embed.footer.text).toBe("EVENT: CLOCK_OUT");
+      expect(embed.fields).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: "영업일", value: record.business_date }),
+        expect.objectContaining({ name: "시각", value: "01:10" }),
+      ]));
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(init.signal?.aborted).toBe(true);
+      await expect(delivery).resolves.toBeUndefined();
+      expect(mockAdminRpc).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      log.mockRestore();
+    }
+  });
+
   function arrangeActiveCrew() {
     mockGetUser.mockResolvedValueOnce({
       data: { user: { id: "auth-crew" } },
