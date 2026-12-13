@@ -409,6 +409,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 
 **운영 환경 확인**
 
+- [ ] `20261217000220` 적용 전에는 [#87](https://github.com/k-haechan/bulkuk/pull/87)의 앱 변경을 먼저 배포합니다. 기존 앱이 보내는 퇴사일 인자 2개를 새 DB 함수가 받지 않아 직원 수정이 일시적으로 실패할 수 있습니다. `main`에 아직 앱 변경이 없다면 해당 앱 변경만 먼저 반영하고 `bulkuk-prod` 배포 성공을 확인한 뒤 DB 변경을 포함한 릴리스를 진행합니다([ADR-0026](../adr/0026-퇴사일은-퇴사-처리에서만-기록.md)).
 - [ ] **`bulkuk-prod`에 `NEXT_PUBLIC_APP_URL` 등록.** Cloudflare Dashboard → `bulkuk-prod` → Settings의 **Runtime Variables와 Build variables 양쪽**에 `prod` 앱 주소를 넣습니다. `NEXT_PUBLIC_*`는 빌드할 때 번들에 고정되므로 머지 **전에** 등록합니다. 머지 뒤에 등록했다면 `bulkuk-prod`를 다시 빌드·배포해야 반영됩니다([`cloudflare.md` 2.3절](cloudflare.md#23-런타임-환경-변수-및-secrets-등록)).
 - [ ] `bulkuk-prod`의 나머지 8종이 `prod` 값으로 들어 있는지 확인합니다([`README.md` 4.1절](README.md#41-cloudflare-workers-런타임-변수--secrets-m1-기준-9종)). `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_ANON_KEY`도 Build variables에 있어야 합니다.
 - [ ] `DISCORD_WEBHOOK_ATTENDANCE`·`OPERATIONS`·`SUPPORT`가 `DEV 테스트` 채널이 아니라 운영 채널(`#출퇴근-근무표`·`#오픈-마감`·`#개발자-문의`)의 웹훅인지 확인합니다. Secret은 등록 뒤 값을 다시 볼 수 없으므로, 확신이 없으면 운영 채널에서 웹훅을 새로 발급해 덮어씁니다([`integrations.md` 3.2절](integrations.md#32-webhook-발급-및-개발자-멘션-id-확인)).
