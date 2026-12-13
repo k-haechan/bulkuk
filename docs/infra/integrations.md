@@ -18,10 +18,10 @@
 > **앱 배포와의 역할 분리:** Next.js 프론트엔드/서버 앱 배포는 GitHub Actions가 아니라 **Cloudflare Workers GitHub 연동**이 담당하며([`cloudflare.md`](cloudflare.md#2-cloudflare-대시보드--github-자동-배포-설정)), GitHub Actions는 **코드·DB 회귀 검증(`ci.yml`) · DB 마이그레이션(`deploy-*.yml`) · 일일 Keep-Alive/동기화(`daily-maintenance-sync.yml`)**에 집중합니다.
 
 ### 1.2 저장소 Secrets 및 운영 수칙
-- 필수 Secrets 7종 목록은 [`README.md` 4.2절](README.md#42-github-actions-저장소-secrets-7종)을 참조합니다.
+- 필수 Secrets 7종(저장소 5종 + `prod` Environment 2종) 목록은 [`README.md` 4.2절](README.md#42-github-actions-secrets-7종)을 참조합니다.
 - **수동 검증 (`workflow_dispatch`):**
   - DB 마이그레이션 워크플로우나 Keep-Alive Cron을 즉시 검증해야 할 때는 GitHub → **Actions** 탭에서 대상 워크플로우를 선택해 `Run workflow`로 수동 실행합니다.
-  - `deploy-prod.yml`은 잡 조건 `if: github.ref == 'refs/heads/main'`이 있어 `main`을 골랐을 때만 prod DB에 반영하고, 다른 브랜치를 고르면 잡을 건너뜁니다(skipped). 수동 실행은 고른 브랜치에 있는 워크플로우 파일을 쓰므로, 이 조건만으로는 조건이 없는 예전 브랜치나 이 파일을 고친 브랜치를 막지 못합니다. 그래서 잡은 `main`만 허용하는 `prod` Environment로 실행되고, prod 시크릿 2종(`SUPABASE_PROJECT_ID_PROD`, `SUPABASE_DB_PASSWORD_PROD`)은 그 Environment에만 둡니다. 소유자가 Environment를 만들고 시크릿을 옮기기 전까지는 저장소 시크릿으로 동작합니다. 설정 절차는 [`README.md` 4.2절](README.md#prod-environment-prod-db-배포-보호)을 따릅니다. `deploy-dev.yml`에는 브랜치 조건이 없어 고른 브랜치의 마이그레이션이 dev DB에 반영됩니다.
+  - `deploy-prod.yml`은 잡 조건 `if: github.ref == 'refs/heads/main'`이 있어 `main`을 골랐을 때만 prod DB에 반영하고, 다른 브랜치를 고르면 잡을 건너뜁니다(skipped). 수동 실행은 고른 브랜치에 있는 워크플로우 파일을 쓰므로, 이 조건만으로는 조건이 없는 예전 브랜치나 이 파일을 고친 브랜치를 막지 못합니다. 그래서 잡은 `main`만 허용하는 `prod` Environment로 실행되고, prod 시크릿 2종(`SUPABASE_PROJECT_ID_PROD`, `SUPABASE_DB_PASSWORD_PROD`)은 그 Environment에만 둡니다. 2026-12-10에 이관을 마쳐 저장소 시크릿에는 이 2종이 없습니다(GitHub Issue #64). Environment를 다시 만들 때의 절차는 [`README.md` 4.2절](README.md#prod-environment-prod-db-배포-보호)을 따릅니다. `deploy-dev.yml`에는 브랜치 조건이 없어 고른 브랜치의 마이그레이션이 dev DB에 반영됩니다.
   - `daily-maintenance-sync.yml` 실행 후 로그에 `Keep-Alive response: {"ok":true,"mode":"keep_alive"}`가 출력되면 정상입니다.
 - **장애 감지:** `daily-maintenance-sync.yml`이 실패하면 GitHub 계정 이메일로 알림이 발송됩니다. 연속 실패 시 `PROD_APP_URL` 응답 상태와 `CRON_SECRET` 일치 여부(GitHub Actions Secret ↔ Cloudflare `bulkuk-prod` Secret)를 우선 확인합니다.
 

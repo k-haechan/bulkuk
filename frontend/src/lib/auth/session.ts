@@ -3,7 +3,10 @@ import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { readVerifiedForwardedSession } from "@/lib/auth/forwarded-session";
+import {
+  readVerifiedForwardedSession,
+  resolveSessionForwardSecret,
+} from "@/lib/auth/forwarded-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
@@ -82,9 +85,10 @@ export const getAuthSessionState = cache(
   async (): Promise<AuthSessionState> => {
     try {
       const requestHeaders = await headers();
+      // 서명 키가 없으면 null 이 돌아와 아래의 직접 확인 경로로 간다.
       const forwarded = await readVerifiedForwardedSession(
         requestHeaders,
-        process.env.SUPABASE_SERVICE_ROLE_KEY,
+        resolveSessionForwardSecret(),
       );
       if (forwarded) {
         return forwarded;

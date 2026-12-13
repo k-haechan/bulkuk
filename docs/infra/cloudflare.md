@@ -85,10 +85,10 @@ Cloudflare Dashboard → **Workers & Pages**에서 `bulkuk-prod`, `bulkuk-dev` 2
 
 ### 2.3 런타임 환경 변수 및 Secrets 등록
 
-각 Worker → **Settings → Variables and Secrets**에서 [`README.md` 4.1절](README.md#41-cloudflare-workers-런타임-변수--secrets-m1-기준-9종)의 9종을 환경별로 등록합니다.
+각 Worker → **Settings → Variables and Secrets**에서 [`README.md` 4.1절](README.md#41-cloudflare-workers-런타임-변수--secrets-m1-기준-10종)의 10종을 환경별로 등록합니다.
 
 - **Plaintext 변수:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`, `DISCORD_DEVELOPER_USER_ID`
-- **Encrypted Secrets:** `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`
+- **Encrypted Secrets:** `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_FORWARD_SECRET`, `CRON_SECRET`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`
 
 CLI로 시크릿을 갱신해야 할 경우 **`frontend/` 디렉터리에서 실행**하거나 저장소 루트에서 **`--config frontend/wrangler.jsonc`**를 명시해야 Wrangler가 `bulkuk-prod` / `bulkuk-dev`(`env.dev`) 설정을 정상 인식합니다.
 
@@ -102,6 +102,18 @@ npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY             # -> bulkuk-prod
 npx --prefix frontend wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config frontend/wrangler.jsonc --env dev
 npx --prefix frontend wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config frontend/wrangler.jsonc
 ```
+
+`SESSION_FORWARD_SECRET`은 환경마다 새로 만든 값을 넣습니다. 값은 한 번 등록하면 다시 볼 일이 없으므로 따로 보관하지 않습니다.
+
+```bash
+cd frontend
+openssl rand -base64 48 | npx wrangler secret put SESSION_FORWARD_SECRET --env dev   # -> bulkuk-dev
+openssl rand -base64 48 | npx wrangler secret put SESSION_FORWARD_SECRET             # -> bulkuk-prod
+```
+
+- 등록하지 않아도 앱은 동작합니다. 그동안은 세션 포워딩이 꺼져 페이지마다 Supabase Auth 확인과 프로필 조회를 한 번씩 더 합니다.
+- 값을 바꾸면(교체) 그 순간 처리 중이던 요청만 직접 확인 경로로 넘어갑니다. 서명의 유효 시간이 10초라 로그아웃이나 재로그인은 필요 없습니다.
+- `SUPABASE_SERVICE_ROLE_KEY`를 교체해도 이 값은 그대로 둡니다. 두 키는 서로 독립입니다.
 
 > **주의 (`NEXT_PUBLIC_*` 빌드 시점 인라인):** Next.js의 `NEXT_PUBLIC_*` 변수는 클라이언트 번들에 빌드 타임에 인라인됩니다. Cloudflare Workers **Build variables**에도 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`를 동일하게 설정해 두어야 클라이언트 번들이 올바른 환경의 Supabase URL/Anon Key를 참조합니다. `NEXT_PUBLIC_APP_URL`도 같은 규칙으로 **Runtime Variables와 Build variables 양쪽에 해당 환경의 Worker 도메인**(`dev`는 `bulkuk-dev`, `prod`는 `bulkuk-prod`)을 등록합니다. 빌드 시점에 값이 있으면 서버 번들에도 그 값이 고정되므로, `dev` 주소가 `prod` 빌드에 섞이지 않게 합니다.
 

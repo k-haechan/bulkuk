@@ -5,11 +5,12 @@ import {
   FORWARDED_SESSION_SIG_HEADER,
   FORWARDED_SESSION_TTL_MS,
   readVerifiedForwardedSession,
+  resolveSessionForwardSecret,
   stripForwardedSessionHeaders,
 } from "./forwarded-session";
 import type { AuthSessionState } from "@/types/auth";
 
-const SECRET = "test-service-role-secret-key";
+const SECRET = "test-session-forward-secret-0123456789";
 
 const ACTIVE_OWNER: AuthSessionState = {
   status: "active",
@@ -88,5 +89,60 @@ describe("forwarded-session HMAC signing and verification", () => {
     expect(headers.get(FORWARDED_SESSION_HEADER)).toBeNull();
     expect(headers.get(FORWARDED_SESSION_SIG_HEADER)).toBeNull();
     expect(headers.get("x-other")).toBe("keep");
+  });
+});
+
+// GitHub Issue #47: 서명 키는 전용 시크릿만 쓰고, 쓸 수 없으면 포워딩을 끈다.
+describe("resolveSessionForwardSecret", () => {
+  const SERVICE_ROLE_KEY = "service-role-key-that-bypasses-rls-0123456789";
+  const FORWARD_SECRET = "dedicated-forward-secret-0123456789abcdef";
+
+  it("returns the dedicated secret, trimmed", () => {
+    expect(
+      resolveSessionForwardSecret({
+        SESSION_FORWARD_SECRET: `  ${FORWARD_SECRET}\n`,
+        SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY,
+      }),
+    ).toBe(FORWARD_SECRET);
+  });
+
+  it.each([
+    ["unset", undefined],
+    ["empty", ""],
+    ["blank", "   "],
+    ["shorter than 32 characters", "short-secret"],
+  ])("turns forwarding off when the secret is %s", (_label, value) => {
+    expect(
+      resolveSessionForwardSecret({
+        SESSION_FORWARD_SECRET: value,
+        SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("never falls back to the service role key", () => {
+    expect(
+      resolveSessionForwardSecret({ SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY }),
+    ).toBeUndefined();
+  });
+
+  it("refuses a secret that is a copy of the service role key", () => {
+    expect(
+      resolveSessionForwardSecret({
+        SESSION_FORWARD_SECRET: SERVICE_ROLE_KEY,
+        SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("makes signing and verification no-ops when the secret is unusable", async () => {
+    const secret = resolveSessionForwardSecret({ SESSION_FORWARD_SECRET: "" });
+    expect(await createForwardedSessionHeaders(ACTIVE_OWNER, secret)).toBeNull();
+
+    const signed = await createForwardedSessionHeaders(ACTIVE_OWNER, FORWARD_SECRET);
+    const headers = new Headers();
+    headers.set(FORWARDED_SESSION_HEADER, signed!.payload);
+    headers.set(FORWARDED_SESSION_SIG_HEADER, signed!.signature);
+    expect(await readVerifiedForwardedSession(headers, secret)).toBeNull();
   });
 });

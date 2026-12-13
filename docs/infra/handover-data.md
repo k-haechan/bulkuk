@@ -409,14 +409,16 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 
 **운영 환경 확인**
 
+- [ ] `20261217000220` 적용 전에는 [#87](https://github.com/k-haechan/bulkuk/pull/87)의 앱 변경을 먼저 배포합니다. 기존 앱이 보내는 퇴사일 인자 2개를 새 DB 함수가 받지 않아 직원 수정이 일시적으로 실패할 수 있습니다. `main`에 아직 앱 변경이 없다면 해당 앱 변경만 먼저 반영하고 `bulkuk-prod` 배포 성공을 확인한 뒤 DB 변경을 포함한 릴리스를 진행합니다([ADR-0026](../adr/0026-퇴사일은-퇴사-처리에서만-기록.md)).
 - [ ] **`bulkuk-prod`에 `NEXT_PUBLIC_APP_URL` 등록.** Cloudflare Dashboard → `bulkuk-prod` → Settings의 **Runtime Variables와 Build variables 양쪽**에 `prod` 앱 주소를 넣습니다. `NEXT_PUBLIC_*`는 빌드할 때 번들에 고정되므로 머지 **전에** 등록합니다. 머지 뒤에 등록했다면 `bulkuk-prod`를 다시 빌드·배포해야 반영됩니다([`cloudflare.md` 2.3절](cloudflare.md#23-런타임-환경-변수-및-secrets-등록)).
-- [ ] `bulkuk-prod`의 나머지 8종이 `prod` 값으로 들어 있는지 확인합니다([`README.md` 4.1절](README.md#41-cloudflare-workers-런타임-변수--secrets-m1-기준-9종)). `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_ANON_KEY`도 Build variables에 있어야 합니다.
+- [ ] `bulkuk-prod`의 나머지 9종이 `prod` 값으로 들어 있는지 확인합니다([`README.md` 4.1절](README.md#41-cloudflare-workers-런타임-변수--secrets-m1-기준-10종)). `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_ANON_KEY`도 Build variables에 있어야 합니다.
+- [ ] 그중 `SESSION_FORWARD_SECRET`은 `bulkuk-dev`와 다른 새 값으로 등록합니다([`cloudflare.md` 2.3절](cloudflare.md#23-런타임-환경-변수-및-secrets-등록)). 등록하지 않아도 앱은 동작하지만 화면 이동이 느려집니다(페이지마다 세션을 직접 확인).
 - [ ] `DISCORD_WEBHOOK_ATTENDANCE`·`OPERATIONS`·`SUPPORT`가 `DEV 테스트` 채널이 아니라 운영 채널(`#출퇴근-근무표`·`#오픈-마감`·`#개발자-문의`)의 웹훅인지 확인합니다. Secret은 등록 뒤 값을 다시 볼 수 없으므로, 확신이 없으면 운영 채널에서 웹훅을 새로 발급해 덮어씁니다([`integrations.md` 3.2절](integrations.md#32-webhook-발급-및-개발자-멘션-id-확인)).
 - [ ] `DISCORD_DEVELOPER_USER_ID`가 긴급 문의 때 멘션받을 사람의 ID인지 확인합니다.
 - [ ] 카카오 디벨로퍼스 콘솔에서 동의 화면에 보이는 **앱 이름·앱 아이콘**을 확인합니다. 친구와 직원이 첫 로그인 때 보는 화면입니다. `prod` Supabase의 Callback URL이 Redirect URI에 등록돼 있는지도 함께 봅니다([`integrations.md` 2절](integrations.md#2-kakao-developers-oauth-인증)).
 - [ ] `prod` Supabase → Authentication의 Site URL과 Redirect URLs가 `prod` 앱 주소인지 확인합니다([`supabase.md` 4.1절](supabase.md#41-url-configuration)).
-- [ ] GitHub 저장소 Secrets 7종이 등록돼 있는지 확인합니다([`README.md` 4.2절](README.md#42-github-actions-저장소-secrets-7종)).
-- [ ] GitHub `prod` Environment를 `main`만 허용하도록 만들고 `SUPABASE_PROJECT_ID_PROD`·`SUPABASE_DB_PASSWORD_PROD`를 그곳으로 옮깁니다([`README.md` 4.2절의 6단계](README.md#prod-environment-prod-db-배포-보호)). 아직 옮기지 않았어도 배포는 저장소 시크릿으로 동작합니다.
+- [ ] GitHub Secrets 7종이 등록돼 있는지 확인합니다. 저장소 시크릿 5종과 `prod` Environment 시크릿 2종입니다([`README.md` 4.2절](README.md#42-github-actions-secrets-7종)).
+- [x] GitHub `prod` Environment를 `main`만 허용하도록 만들고 `SUPABASE_PROJECT_ID_PROD`·`SUPABASE_DB_PASSWORD_PROD`를 그곳으로 옮겼습니다(2026-12-10 완료, GitHub Issue #64). 저장소 시크릿의 같은 이름 2개는 지웠고, 지운 뒤 `main`에서 수동 실행한 prod DB 배포가 성공했습니다(실행 48474941189). 머지 전에는 **Settings → Environments → prod**에 두 시크릿이 있고 저장소 시크릿에는 없는지만 봅니다([`README.md` 4.2절](README.md#prod-environment-prod-db-배포-보호)).
 - [ ] `main`에 없는 마이그레이션 목록을 확인합니다: `git diff --stat origin/main origin/dev -- backend/supabase/migrations`.
 - [ ] `[확인 2]`의 15·16 중 하나라도 1 이상이면 초기화를 중단하고 [4.5절](#45-급여-스냅샷-불변성-트리거)을 확인합니다.
 - [ ] `dev`에서 같은 코드가 `bulkuk-dev`에 배포돼 손으로 확인된 상태인지 봅니다.

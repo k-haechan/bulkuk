@@ -45,6 +45,12 @@ major_version = 17
 | `20261215000100_m1_session_update_column_guards.sql` | 로그인 세션 직접 수정의 열·값 제한(Issue #64, [ADR-0016](../adr/0016-로그인-세션-직접-수정-열-제한-트리거.md)): `supply_requests`는 물품명·수량 메모·긴급 여부·상태만 바꾸고 구매자·구매 시각은 DB가 채움(`_guard_purchased_supply_request` 확장), `support_inquiries`는 상태·답변 메모만 바꾸고 해결 시각은 DB가 채움(트리거 `trg_support_inquiries_guard_session_update` 추가) |
 | `20261215000200_m1_shift_retired_assignee_edit.sql` | 퇴사자에게 배정된 근무 일정의 시간 정정 허용(Issue #64): `update_shift`가 담당자를 바꾸지 않는 수정에서는 재직 여부를 보지 않고, 퇴사자에게 새로 배정하는 것만 `INVALID_SHIFT_PROFILE`로 거부 |
 | `20261216000100_m1_store_default_shift_hours.sql` | 매장 기본 근무 시간(Issue #80, [ADR-0017](../adr/0017-근무-시간-슬라이더와-오픈-권한-용어.md)): `stores`에 평일·주말 기본 출근·퇴근 예정 시각 열 4개(영업일 00:00 KST부터 센 분, 기본 평일 `1020`~`1380` · 주말 `1020`~`1500`)와 CHECK(30분 단위, `360 <= 출근 < 퇴근 <= 1800`) 추가. 권한은 기존 `stores` RLS(같은 매장 재직자 조회, 사장만 수정)를 그대로 씀 |
+| `20261217000100_m1_void_attendance_recovery.sql` | 미근무(`VOID`) 확인 근태의 실제 근무 복구 보강(Issue #64, [ADR-0021](../adr/0021-미근무-확인-근태-복구와-근태-보정-기본-시각.md)): `adjust_attendance`의 `WORKED` 확인이 휴게 범위를 `INVALID_BREAK_MINUTES`로 검사하고, 반환값에 이전 확인 결과 `previous_resolution`을 추가. 스키마·인자·실행 권한은 그대로 |
+| `20261217000110_m1_confirmed_payroll_months_lookup.sql` | 급여 확정 월 서버 전용 읽기 함수 `get_confirmed_payroll_months`(Issue #64, [ADR-0027](../adr/0027-매니저-급여-확정-월-잠금-표시-서버-전용-조회.md)): 재직 중인 `OWNER`·`MANAGER`의 소속 매장 `year_month`만 반환. `service_role`에만 `EXECUTE`. `payroll_runs` RLS(사장 전용)는 그대로 |
+| `20261217000200_m1_crew_operation_read_scope.sql` | 크루의 영업일 조회 범위 한정(Issue #47, [ADR-0023](../adr/0023-크루-영업일-조회를-오늘-또는-열린-영업일-배정으로-한정.md)): `can_crew_read_operation`이 오늘 영업일 또는 지금 열려 있는(`OPENED`) 영업일의 오픈 권한 배정만 인정. 지난(마감된) 배정과 앞날 배정으로는 직전 마감 전달사항을 읽지 못함 |
+| `20261217000220_m1_staff_pay_profile_drop_end_date_args.sql` | 급여 프로필 수정의 퇴사일 인자 제거(Issue #47, [ADR-0026](../adr/0026-퇴사일은-퇴사-처리에서만-기록.md)): `update_staff_pay_profile`의 15-인자 함수를 지우고 `p_employment_ended_on`·`p_clear_employment_ended_on`을 뺀 13-인자 함수로 다시 만듦. 퇴사일은 `deactivate_staff`만 기록. 저장된 퇴사일은 그대로 |
+| `20261217000230_m1_revoke_unused_session_table_privileges.sql` | 로그인 세션의 쓰지 않는 테이블 권한 회수(Issue #47): Supabase 기본 권한으로 `authenticated`에 남아 있던 `TRUNCATE`(세션이 직접 쓰는 5개 테이블. RLS를 거치지 않음)와 전 테이블의 `REFERENCES`·`TRIGGER`를 회수. `SELECT`·`INSERT`·`UPDATE`·`DELETE`와 RLS 정책은 그대로 |
+| `20261217000400_m1_shift_unique_per_business_date.sql` | 같은 직원·같은 영업일 근무 일정 유니크 인덱스(Issue #47, [ADR-0024](../adr/0024-근무-일정-유니크-인덱스와-중복-시-중단.md)): `shifts (store_id, business_date, profile_id)`에 `uq_shifts_store_date_profile`. 중복 묶음이 있으면 아무 행도 바꾸지 않고 `SHIFT_DUPLICATES_EXIST`로 중단. **[2.4절](#24-근무-일정-유니크-인덱스-적용-전-중복-확인-devprod-읽기-전용)의 사전 확인에서 두 환경 모두 `0`일 때만 반영** |
 
 ### 2.2 스키마 변경 표준 워크플로우
 
@@ -63,7 +69,7 @@ supabase --workdir backend db push --remote --yes
 ```
 
 - **자동 배포 연계:** `dev` 브랜치 푸시 시 [`deploy-dev.yml`](../../.github/workflows/deploy-dev.yml), `main` 브랜치 머지 시 [`deploy-prod.yml`](../../.github/workflows/deploy-prod.yml)이 `backend/supabase/migrations/**` 변경을 감지해 각 환경에 `db push --remote --yes`를 자동 실행합니다.
-- **회귀 검증 (`backend/supabase/tests/`):** 스키마·RLS·RPC를 바꾸면 SQL 회귀 테스트를 함께 추가하고 아래 스크립트로 확인합니다. 빈 PostgreSQL 17 데이터베이스에 Supabase 호환 부트스트랩(`ci_bootstrap.sql`) → 전체 마이그레이션 → `m1_rpc_regression.sql` → `m1_server_read_lookups.sql` → `m1_payroll_parity.sql`(예상·확정 급여 골든 대조) → 2세션 동시성 테스트(퇴사 처리↔출근 체크, 초대 코드 재발급↔등록 잠금 순서, 등록 트랜잭션 중 커밋한 재발급의 옛 코드 거부) → `m1_rpc_input_integrity.sql` → `m1_rls_select_matrix.sql`(역할별 조회 범위) → `m1_operation_boundaries.sql`(06:00 KST 경계, 마감 휴게 맵) → `m1_review_followup.sql`(사장 미퇴근 확정 보류, 첫 급여 조건 정정, 근무 담당 변경 보호) → `m1_staff_name_edit.sql`(사장의 직원 이름 수정 권한·길이, 확정 급여 스냅샷 불변) → `m1_decision_followup.sql`(Supabase 기본 테이블 권한을 준 세션의 필요 물품·문의 직접 수정 열 제한, 퇴사자 일정 시간 정정) → `m1_store_default_shift_hours.sql`(매장 기본 근무 시간의 시작 값·CHECK, 사장만 수정) → 2세션 동시성 쌍(오픈↔출근 체크, 마감↔출근 체크, 근태 보정↔급여 확정) → 직접 쓰기·서버 전용 RPC 호출 차단 검증 순으로 실행합니다. 2세션 단계는 데이터를 커밋하고 급여 확정 기록은 지울 수 없으므로, 실행할 때마다 버리는 빈 데이터베이스에서만 돌립니다. PR에서는 [`ci.yml`](../../.github/workflows/ci.yml)의 `db-verify` 잡이 같은 스크립트를 실행합니다.
+- **회귀 검증 (`backend/supabase/tests/`):** 스키마·RLS·RPC를 바꾸면 SQL 회귀 테스트를 함께 추가하고 아래 스크립트로 확인합니다. 빈 PostgreSQL 17 데이터베이스에 Supabase 호환 부트스트랩(`ci_bootstrap.sql`. 역할·`auth`·`storage` 대용과 함께 Supabase와 같은 `public` 기본 권한을 걸어 둠) → 전체 마이그레이션 → `m1_rpc_regression.sql` → `m1_server_read_lookups.sql` → `m1_payroll_parity.sql`(예상·확정 급여 골든 대조) → 2세션 동시성 테스트(퇴사 처리↔출근 체크, 초대 코드 재발급↔등록 잠금 순서, 등록 트랜잭션 중 커밋한 재발급의 옛 코드 거부) → `m1_rpc_input_integrity.sql` → `m1_rls_select_matrix.sql`(역할별 조회 범위) → `m1_operation_boundaries.sql`(06:00 KST 경계, 마감 휴게 맵) → `m1_review_followup.sql`(사장 미퇴근 확정 보류, 첫 급여 조건 정정, 근무 담당 변경 보호) → `m1_staff_name_edit.sql`(사장의 직원 이름 수정 권한·길이, 확정 급여 스냅샷 불변) → `m1_decision_followup.sql`(로그인 세션의 필요 물품·문의 직접 수정 열 제한, 퇴사자 일정 시간 정정) → `m1_store_default_shift_hours.sql`(매장 기본 근무 시간의 시작 값·CHECK, 사장만 수정) → `m1_default_privileges.sql`(기본 권한 점검: `anon`은 전 테이블 권한 없음, 로그인 세션의 `TRUNCATE`·서버 전용 테이블 쓰기·서버 전용 함수 실행 권한 없음) → `m1_crew_operation_read_scope.sql`(크루의 영업일 조회 범위: 오늘 또는 열려 있는 영업일의 오픈 권한 배정만, 미마감 06:00 경과) → `m1_void_recovery.sql`(미근무 복구 권한·보정 기록·급여 확정 잠금) → `m1_confirmed_payroll_months.sql`(급여 확정 월 조회 권한·매장 격리) → `m1_shift_unique_per_business_date.sql`(중복 시 변경 없이 중단, 정리 뒤 성공) → 2세션 동시성 쌍(오픈↔출근 체크, 마감↔출근 체크, 근태 보정↔급여 확정) → 직접 쓰기·서버 전용 RPC 호출 차단 검증 순으로 실행합니다. 2세션 단계는 데이터를 커밋하고 급여 확정 기록은 지울 수 없으므로, 실행할 때마다 버리는 빈 데이터베이스에서만 돌립니다. PR에서는 [`ci.yml`](../../.github/workflows/ci.yml)의 `db-verify` 잡이 같은 스크립트를 실행합니다. 부트스트랩이 기본 권한을 걸어 두므로, 새 테이블이나 `SECURITY DEFINER` 함수를 추가하면서 권한 회수(`REVOKE`)를 빠뜨리면 `m1_default_privileges.sql`이 실패합니다. 테스트 파일 안에서 `GRANT`로 권한을 따로 주지 않습니다.
 
 ```bash
 # 대상 DB는 PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE 또는 DATABASE_URL로 지정 (dev·prod DB에 실행 금지)
@@ -80,6 +86,35 @@ bash backend/supabase/tests/run_db_tests.sh
   - 선물 전달 전 매장 1행(`stores`, 매장명 + 임시 좌표) + 친구용 `OWNER` 프로필(`auth_user_id = NULL`) + 1회용 선물 초대 코드(`invite_codes.created_by = NULL`)만 별도 시딩하여, 선물 당일 친구 폰에서 카카오 로그인 후 직접 바인딩합니다([ADR-0002](../adr/0002-2단계-클라우드-환경-및-소유권-이관-경계.md)).
   - `stores.latitude`·`longitude`는 `NOT NULL`이라 부트스트랩 때 임시 값을 넣고, 실제 좌표는 인계 당일 매장에서 관리자 화면(`/admin?tab=settings`)으로 측정해 저장합니다. `seed.sql`의 좌표는 `prod`에 쓰지 않습니다.
   - SQL 템플릿, 선물 코드 재발급, `prod` 현황 확인과 테스트 기록 초기화 절차는 [`handover-data.md`](handover-data.md)를 따릅니다.
+
+### 2.4 근무 일정 유니크 인덱스 적용 전 중복 확인 (`dev`·`prod`, 읽기 전용)
+
+같은 직원·같은 영업일의 근무 일정은 1건이어야 합니다([ADR-0014](../adr/0014-같은-직원-같은-영업일-근무-일정-1건.md)). 2026-12-09부터 RPC가 새 중복을 거부하지만, 2026-12-13 사전 확인에서 `dev`·`prod`의 중복 묶음 수는 각각 0건이었습니다. `shifts`에 유니크 인덱스를 거는 마이그레이션(`20261217000400_m1_shift_unique_per_business_date.sql`)은 중복이 한 묶음이라도 있으면 아무 행도 바꾸지 않고 `SHIFT_DUPLICATES_EXIST`로 중단하며, **이 확인이 끝난 뒤에 따로 반영합니다**(Issue #47, [ADR-0024](../adr/0024-근무-일정-유니크-인덱스와-중복-시-중단.md)).
+
+> [!CAUTION]
+> 아래 SQL은 저장소 소유자가 **Supabase Dashboard → SQL Editor**에서 직접 실행합니다. 실행 전에 화면 상단의 프로젝트 이름을 확인합니다. AI 코딩 에이전트는 원격 `dev`·`prod`에 접속하거나 실행하지 않습니다.
+
+```sql
+-- [근무 일정 중복 확인] 같은 매장·영업일·직원의 일정이 2건 이상인 묶음 수
+-- 데이터를 바꾸지 않는다. 숫자 하나만 나오며 이름·날짜·ID 는 출력하지 않는다.
+SELECT count(*) AS duplicate_groups
+FROM (
+  SELECT 1
+  FROM public.shifts
+  GROUP BY store_id, business_date, profile_id
+  HAVING count(*) > 1
+) AS dup;
+```
+
+실행 순서는 다음과 같습니다.
+
+1. `bulkuk-dev` 프로젝트에서 실행하고 `duplicate_groups`를 적어 둡니다.
+2. `bulkuk-prod` 프로젝트에서 실행하고 `duplicate_groups`를 적어 둡니다.
+3. **두 환경 모두 `0`이면** 유니크 인덱스 커밋을 `dev`에 반영합니다. `deploy-dev.yml`이 성공하는지 확인한 뒤 `dev` → `main` 릴리스에 포함합니다.
+4. **어느 한쪽이라도 `0`이 아니면** 유니크 인덱스 커밋을 반영하지 않습니다. 정리 방법은 소유자가 정합니다. 중복 행은 근무표 화면에서 사장·매니저가 보이는 대로 지울 수 있습니다(ADR-0014 결정 3). 정리한 뒤 1번부터 다시 합니다.
+5. 확인과 반영 사이에 새 중복은 RPC가 막습니다. 그래도 마이그레이션은 적용 시점에 한 번 더 검사하고, 중복이 있으면 중단합니다.
+
+확인 없이 반영했다가 중복이 있으면 그 환경의 DB 배포 워크플로우가 실패하고, 그 뒤 순서의 마이그레이션도 적용되지 않습니다. 데이터는 바뀌지 않습니다. 결과 숫자는 이슈에 적어도 됩니다(개인정보가 없습니다).
 
 ---
 
