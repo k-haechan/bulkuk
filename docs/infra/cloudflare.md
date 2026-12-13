@@ -89,6 +89,7 @@ Cloudflare Dashboard → **Workers & Pages**에서 `bulkuk-prod`, `bulkuk-dev` 2
 
 - **Plaintext 변수:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`, `DISCORD_DEVELOPER_USER_ID`
 - **Encrypted Secrets:** `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_FORWARD_SECRET`, `CRON_SECRET`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`
+- **M1.5 Bot Add-on (봇 연결 시에만):** Secret `BOT_QUERY_TOKEN_ATTENDANCE`, `BOT_QUERY_TOKEN_OPERATIONS`, `BOT_QUERY_TOKEN_SUPPORT`(각각 다른 32자 이상 값)와 조회 매장 `BOT_QUERY_STORE_ID`(`stores.id`)를 같은 방식으로 등록합니다. 값은 `wrangler secret put <KEY>` 입력창에만 넣고 명령줄 인자·셸 기록·문서에 남기지 않습니다.
 
 CLI로 시크릿을 갱신해야 할 경우 **`frontend/` 디렉터리에서 실행**하거나 저장소 루트에서 **`--config frontend/wrangler.jsonc`**를 명시해야 Wrangler가 `bulkuk-prod` / `bulkuk-dev`(`env.dev`) 설정을 정상 인식합니다.
 

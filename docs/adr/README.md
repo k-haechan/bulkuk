@@ -37,6 +37,7 @@
 | [ADR-0021](0021-미근무-확인-근태-복구와-근태-보정-기본-시각.md) | 미근무 확인 근태의 복구 경로, 근태 보정 창의 기본 시각, 마감 휴게 맵 검증 | Accepted | 2026-12-13 | [M1 PRD](../milestones/m1/prd.md) · [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) · [`infra/supabase.md`](../infra/supabase.md) |
 | [ADR-0022](0022-세션-포워딩-전용-서명-키.md) | 세션 포워딩 서명 키를 전용 시크릿으로 분리하고, 없으면 포워딩을 끈다 | Accepted | 2026-12-13 | [`context.md`](../context.md) · [`infra/README.md`](../infra/README.md) · [`infra/cloudflare.md`](../infra/cloudflare.md) |
 | [ADR-0023](0023-크루-영업일-조회를-오늘-또는-열린-영업일-배정으로-한정.md) | 크루의 영업일 조회를 오늘 또는 열려 있는 영업일의 오픈 권한 배정으로 한정 | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`context.md`](../context.md) · [`infra/supabase.md`](../infra/supabase.md) |
+| [ADR-0025](0025-봇-조회-api-매장-고정과-자유-문구-가림.md) | 봇 조회 API: 액션별 읽기 함수, 서버 설정 매장 고정, 자유 문구 가림 | Accepted | 2026-12-13 | [`bots/README.md`](../bots/README.md) · [`context.md`](../context.md) · [ADR-0005](0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md) |
 | [ADR-0026](0026-퇴사일은-퇴사-처리에서만-기록.md) | 퇴사일은 퇴사 처리에서만 기록 (급여 프로필 수정의 퇴사일 인자 제거) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |
 
 ---

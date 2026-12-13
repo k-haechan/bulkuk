@@ -16,7 +16,7 @@
 | 마일스톤 | 목표 | 핵심 포함 범위 | 제외 / 보류 범위 | 명세 문서 | GitHub 트래킹 | 상태 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **M1** | 1차 선물 버전 (근태·오픈/마감·급여·매장 가이드) | 카카오 로그인 + 6자리 초대 코드(Day-0 `OWNER` 선물 부트스트랩 포함), GPS(30~50m) 출퇴근 체크, 일일 오픈·마감(출퇴근 필수 확인·보정·미근무 처리 + 매뉴얼 체크 + 인수인계), `business_date` 통합, 근무표·대타 결재·급여(시급제/월급제) 스냅샷, **매장 허브(`M1-F8` 레시피북 · `M1-F9` 오픈/마감 매뉴얼 · `M1-F10` 필요 물품)**, **디스코드 관리자 관제실 Layer 1 알림(`#출퇴근-근무표`, `#오픈-마감`, `#개발자-문의`)**, **앱 내 개발자 문의하기(`support_inquiries`)**, 다크 PWA, 7일 휴면 방지 Cron | 동적 QR 보조 출근(보류), 퇴근 미체크 웹 푸시(제외 — 디스코드 알림으로 대체), Layer 2 상주 AI 봇 조회 인프라(M1.5 분리) | [BRD](milestones/m1/brd.md) · [PRD](milestones/m1/prd.md) · [TRD](milestones/m1/trd.md) · [화면 정의서](milestones/m1/screen-spec.md) | [Milestone #1](https://github.com/k-haechan/bulkuk/milestone/1) | 🟡 진행 중 |
-| **M1.5** | Bot Add-on *(선택 확장)* | Orca Bot / OpenClaw 등 Layer 2 상주 AI 봇 연동용 경량 CQRS 읽기 API(`POST /api/bot-query`), 정규화 `v_bot_*` Read Views 5종, 봇별 `X-Bot-Query-Token` 격리 | 운영 DB 직접 접근·쓰기(Command) 0%, 세무 봇(M4 Google Sheets MCP) | [Bot Guide & Spec](bots/README.md) | [Milestone #2](https://github.com/k-haechan/bulkuk/milestone/2) | ⚪ 대기 |
+| **M1.5** | Bot Add-on *(선택 확장)* | Orca Bot / OpenClaw 등 Layer 2 상주 AI 봇 연동용 경량 CQRS 읽기 API(`POST /api/bot-query`), 정규화 `v_bot_*` Read Views 5종, 봇별 `X-Bot-Query-Token` 격리 | 운영 DB 직접 접근·쓰기(Command) 0%, 세무 봇(M4 Google Sheets MCP) | [Bot Guide & Spec](bots/README.md) | [Milestone #2](https://github.com/k-haechan/bulkuk/milestone/2) | 🟡 앱 서버 구현·로컬 통합 검증 완료 · 실제 봇 연결(토큰 등록·봇 호스트) 대기 |
 | **M2** | 일일 마감 고도화 (매출·재고 실사) | M1 마감 흐름에 일일 매출 입력 및 생맥주 케그·안주·부자재 재고 실사 통합, `#오픈-마감` 마감 알림 및 `v_bot_daily_operations` 요약 확장 | 병·캔맥주 재고(미판매), 케그 자동 게이지(제외), 로스·서비스 별도 기록(제외) | [BRD](milestones/m2/brd.md) · [PRD](milestones/m2/prd.md) · [TRD](milestones/m2/trd.md) | [Milestone #3](https://github.com/k-haechan/bulkuk/milestone/3) | ⚪ 대기 |
 | **M3** | 발주·매입 관리 | 안전재고 미달 반자동 발주 초안→사장 확정, 직전 매입가 대비 단가 변동 알림 배지, `#발주-매입` 발주봇 연동 | 카톡/문자 발주서 복사·거래처 전송 연동(선물 후 도매처 방식 확인 뒤 결정) | [BRD](milestones/m3/brd.md) · [PRD](milestones/m3/prd.md) · [TRD](milestones/m3/trd.md) | [Milestone #4](https://github.com/k-haechan/bulkuk/milestone/4) | ⚪ 대기 |
 | **M4** | 경영 대시보드·세무 자동화 | 월간 고정비 템플릿, 영수증 촬영 + Gemini AI 인식(수동 폴백), 앱 내 경영 손익/부가세 대시보드, DB View → 구글 시트 단방향 동기화, `#경영-세무` 세무봇(사장 전용 비공개) + 선택형 상주 AI 에이전트 연계 | PDF/ZIP 하드코딩 추출(제외), 홈택스 자동 신고 대행(제외) | [BRD](milestones/m4/brd.md) · [PRD](milestones/m4/prd.md) · [TRD](milestones/m4/trd.md) | [Milestone #5](https://github.com/k-haechan/bulkuk/milestone/5) | ⚪ 대기 |
@@ -43,7 +43,7 @@
 
 | 마일스톤 | 착수 이슈 | 비고 |
 | :--- | :--- | :--- |
-| **M1.5 — Bot Add-on** | [#17](https://github.com/k-haechan/bulkuk/issues/17) | 선택 확장 (Layer 2 상주 AI 봇 연결 시 착수) |
+| **M1.5 — Bot Add-on** | [#17](https://github.com/k-haechan/bulkuk/issues/17) | 선택 확장. View 5종·읽기 함수 6종·`POST /api/bot-query`·3봇 연결 구성 구현 완료([ADR-0025](adr/0025-봇-조회-api-매장-고정과-자유-문구-가림.md)). 실제 연결은 [`bots/README.md` 4절](bots/README.md#4-orca-bot--openclaw-세팅-체크리스트-m15) 체크리스트로 진행 |
 | **M2 — 일일 마감 고도화** | [#18](https://github.com/k-haechan/bulkuk/issues/18) | M1 현장 운영 피드백 수렴 후 착수 |
 | **M3 — 발주·매입 관리** | [#19](https://github.com/k-haechan/bulkuk/issues/19) | 실제 거래처 발주 방식 확인 후 상세화 |
 | **M4 — 경영 대시보드·세무 자동화** | [#20](https://github.com/k-haechan/bulkuk/issues/20) | Google Sheets 물리 분리 Read Store 전제 |

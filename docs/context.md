@@ -15,7 +15,7 @@
       └─ Route Handlers (/api/*)
           ├─ POST /api/attendance/verify-gps   (M1: Server Haversine 30~50m Check & Stamp)
           ├─ POST /api/cron/daily-sync         (M1: Keep-Alive -> M4: Google Sheets Sync via X-Cron-Secret)
-          ├─ POST /api/bot-query               (M1.5 Bot Add-on: Scoped Read-Only Allowlist API -> v_bot_* Views)
+          ├─ POST /api/bot-query               (M1.5 Bot Add-on: Scoped Read-Only Allowlist API -> bot_* Read Functions -> v_bot_* Views)
           ├─ POST /api/discord/interactions    (Future M3~M4: Serverless HTTP Interactions for Buttons)
           └─ POST /api/receipts/parse          (M4: Gemini OCR -> Structured JSON, Manual Fallback)
 
@@ -31,8 +31,10 @@
   │   ├─ M1 쓰기: create_staff_profile, update_staff_pay_profile, deactivate_staff, reissue_invite_code, redeem_invite_code,
   │   │           record_attendance, open_store, close_store, adjust_attendance, create_shift, update_shift, delete_shift,
   │   │           mark_shift_absent, request_shift_change, review_shift, confirm_payroll
-  │   └─ M1 서버 전용 읽기(service_role, 컬럼 고정): get_staff_break_defaults, get_store_operation_states,
-  │                lookup_invite_code (초대 코드 미리보기, 틀린 코드는 invite_code_attempts에 실패 기록)
+  │   ├─ M1 서버 전용 읽기(service_role, 컬럼 고정): get_staff_break_defaults, get_store_operation_states,
+  │   │            lookup_invite_code (초대 코드 미리보기, 틀린 코드는 invite_code_attempts에 실패 기록)
+  │   └─ M1.5 봇 조회 읽기(service_role, STABLE, statement_timeout 3s, 매장 필수): bot_attendance_list_logs, bot_attendance_list_shifts,
+  │                bot_operations_list_daily, bot_operations_search_handovers, bot_support_list_inquiries, bot_support_get_diagnostics
   ├─ PostgreSQL Read Models (Lightweight CQRS, PII Excluded)
   │   ├─ M1.5 (Bot Add-on): v_bot_attendance_logs, v_bot_shifts, v_bot_daily_operations,
   │   │                     v_bot_support_inquiries, v_bot_store_diagnostics
@@ -270,10 +272,10 @@ auth.users (Supabase Auth 로그인 계정)
 * **초대 코드 시도 제한.** 한 로그인 계정이 15분 안에 틀리거나 만료·사용된 초대 코드를 5번 넣으면 미리보기와 등록을 모두 거부한다. 실패 횟수는 `invite_code_attempts` 테이블에 계정(`auth_user_id`) 단위로 둔다. 이 테이블은 RLS를 켜고 클라이언트 권한을 모두 회수해 `SECURITY DEFINER` 함수 안에서만 읽고 쓴다. 미리보기는 서버 전용(`service_role`) 함수 `lookup_invite_code`로 읽으며, 등록(`redeem_invite_code`)과 같은 카운터를 쓴다. 이 함수가 없거나 호출이 실패하면 미리보기는 테이블을 직접 읽지 않고 재시도 안내만 돌려준다(시도 제한을 거치지 않는 조회 경로 없음). [ADR-0013](adr/0013-초대-코드-계정당-시도-제한.md)
 
 ### 시크릿 격리 및 외부 AI 에이전트 경량 CQRS 보안 경계
-* **시크릿 단일화 관리:** `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_FORWARD_SECRET`, `CRON_SECRET`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, `DISCORD_DEVELOPER_USER_ID`, (M1.5) `BOT_QUERY_TOKEN_ATTENDANCE`, `BOT_QUERY_TOKEN_OPERATIONS`, `BOT_QUERY_TOKEN_SUPPORT`, (M3~M4) `DISCORD_WEBHOOK_ORDERS`, `DISCORD_WEBHOOK_TAX`, `BOT_QUERY_TOKEN_ORDERS`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON` 등은 Git 커밋을 금지(`.gitignore`)하고 **Cloudflare Workers/Pages 환경 변수(Secrets, `dev`/`prod` 분리)**에 일원화하여 저장한다. 공개 가능한 Plaintext 변수(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`)도 같은 곳의 Runtime·Build 변수 양쪽에 환경별로 등록한다. 카카오 `KAKAO_CLIENT_SECRET`은 앱이 읽지 않으며 Supabase Auth 대시보드(Kakao Provider)에만 입력한다. CI/CD용 `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID_DEV`/`_PROD`, `SUPABASE_DB_PASSWORD_DEV`/`_PROD`, `PROD_APP_URL`, `CRON_SECRET`은 GitHub Actions Secrets에 보관한다. 키별 상세는 [`infra/README.md` 4절](infra/README.md)을 따른다.
+* **시크릿 단일화 관리:** `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_FORWARD_SECRET`, `CRON_SECRET`, `DISCORD_WEBHOOK_ATTENDANCE`, `DISCORD_WEBHOOK_OPERATIONS`, `DISCORD_WEBHOOK_SUPPORT`, `DISCORD_DEVELOPER_USER_ID`, (M1.5) `BOT_QUERY_TOKEN_ATTENDANCE`, `BOT_QUERY_TOKEN_OPERATIONS`, `BOT_QUERY_TOKEN_SUPPORT`, `BOT_QUERY_STORE_ID`(조회 매장 식별자, 비밀값은 아니지만 서버 전용), (M3~M4) `DISCORD_WEBHOOK_ORDERS`, `DISCORD_WEBHOOK_TAX`, `BOT_QUERY_TOKEN_ORDERS`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON` 등은 Git 커밋을 금지(`.gitignore`)하고 **Cloudflare Workers/Pages 환경 변수(Secrets, `dev`/`prod` 분리)**에 일원화하여 저장한다. 공개 가능한 Plaintext 변수(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`)도 같은 곳의 Runtime·Build 변수 양쪽에 환경별로 등록한다. 카카오 `KAKAO_CLIENT_SECRET`은 앱이 읽지 않으며 Supabase Auth 대시보드(Kakao Provider)에만 입력한다. CI/CD용 `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID_DEV`/`_PROD`, `SUPABASE_DB_PASSWORD_DEV`/`_PROD`, `PROD_APP_URL`, `CRON_SECRET`은 GitHub Actions Secrets에 보관한다. 키별 상세는 [`infra/README.md` 4절](infra/README.md)을 따른다.
 * **디스코드 PII 및 환경 격리:** 직원의 시급·월급여액·계좌번호·연락처·JWT 토큰 등 민감정보(PII)는 디스코드 어떤 채널에도 전송하지 않는다(`support_inquiries.device_context` 포함). `dev` 환경에는 테스트 전용 채널(또는 테스트 서버) Webhook URL만 연결해 실운영 채널 오염을 방지한다.
 * **외부 AI 에이전트 경량 CQRS 격리:** 어떤 AI 에이전트 봇(Orca Bot / OpenClaw 등)에도 운영 DB 비밀번호, `SUPABASE_SERVICE_ROLE_KEY`, Supabase 공식 MCP, 코어 테이블 직접 접근·쓰기(Command) 권한을 절대 부여하지 않는다.
-  * **실시간 운영·서포트 봇 (M1.5, `근태봇`/`운영봇`/`서포트봇`/`발주봇`):** Next.js Read-Only API(`POST /api/bot-query`, `X-Bot-Query-Token` 헤더 검증 + 허용된 Allowlist 읽기 액션만 실행, 임의 SQL 금지)를 통해 PII가 제외된 본인 스코프의 정규화 `v_bot_*` View만 조회한다.
+  * **실시간 운영·서포트 봇 (M1.5, `근태봇`/`운영봇`/`서포트봇`/`발주봇`):** Next.js Read-Only API(`POST /api/bot-query`, `X-Bot-Query-Token` 헤더 검증 + 허용된 Allowlist 읽기 액션만 실행, 임의 SQL 금지)를 통해 PII가 제외된 본인 스코프의 정규화 `v_bot_*` View만 조회한다. 조회 매장은 요청이 아니라 서버 설정(`BOT_QUERY_STORE_ID`)이 정하고, 이름·사유·메모·문의 같은 자유 문구는 연락처·계좌·급여·토큰 패턴을 가린 뒤 내보낸다. [ADR-0025](adr/0025-봇-조회-api-매장-고정과-자유-문구-가림.md)
   * **세무 봇 (M4, `세무봇`):** 운영 DB 접근 경로 자체가 0이며, PII가 제거된 Google Sheets 물리 분리 Read Store(Google Sheets MCP)에만 접근한다.
 
 ---

@@ -286,6 +286,9 @@ psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_crew_operation_read_scope.sql"
 echo "==> 4e8. Running M1 VOID attendance recovery test suite (Issue #64: VOID -> WORKED recovery audit, roles, payroll lock)..."
 psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_void_recovery.sql"
 
+echo "==> 4e9. Running M1.5 bot query read model test suite (Issue #17: locked v_bot_* views, store isolation, free-text redaction)..."
+psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m15_bot_query.sql"
+
 echo "==> 4f. Running 2-session concurrency pairs (open/clock-in, close/clock-in, adjust/confirm)..."
 # 각 쌍을 양쪽 순서로 한 번씩 돌린다. 쓰기 RPC 는 모두 매장 행 잠금을 먼저 잡으므로 실제로는
 # 한 줄로 실행되며, 어느 쪽이 먼저 끝나도 지켜져야 하는 불변식을 확인한다.
