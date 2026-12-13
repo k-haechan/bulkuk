@@ -283,6 +283,9 @@ psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_default_privileges.sql"
 echo "==> 4e7. Running M1 crew operation read scope test suite (Issue #47: today's or still-open business date only)..."
 psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_crew_operation_read_scope.sql"
 
+echo "==> 4e8. Running M1 shift uniqueness test suite (Issue #47: unique index, abort without changes on duplicates)..."
+psql "${PSQL_ARGS[@]}" -f "${SCRIPT_DIR}/m1_shift_unique_per_business_date.sql"
+
 echo "==> 4f. Running 2-session concurrency pairs (open/clock-in, close/clock-in, adjust/confirm)..."
 # 각 쌍을 양쪽 순서로 한 번씩 돌린다. 쓰기 RPC 는 모두 매장 행 잠금을 먼저 잡으므로 실제로는
 # 한 줄로 실행되며, 어느 쪽이 먼저 끝나도 지켜져야 하는 불변식을 확인한다.
