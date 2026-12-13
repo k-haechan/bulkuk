@@ -34,4 +34,4 @@
 | [ADR-0016](0016-로그인-세션-직접-수정-열-제한-트리거.md) | 로그인 세션 직접 수정의 열·값 제한 (BEFORE UPDATE 트리거) | Accepted | 2026-12-10 | [M1 TRD](../milestones/m1/trd.md) · [`infra/supabase.md`](../infra/supabase.md) |
 | [ADR-0017](0017-근무-시간-슬라이더와-오픈-권한-용어.md) | 근무 시간 슬라이더, 매장 기본 근무 시간, `오픈 권한`·`오픈 담당` 용어 구분 | Accepted | 2026-12-10 | [M1 PRD](../milestones/m1/prd.md) · [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) · [`DESIGN.md`](../../DESIGN.md) |
 | [ADR-0023](0023-크루-영업일-조회를-오늘-또는-열린-영업일-배정으로-한정.md) | 크루의 영업일 조회를 오늘 또는 열려 있는 영업일의 오픈 권한 배정으로 한정 | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`context.md`](../context.md) · [`infra/supabase.md`](../infra/supabase.md) |
-| [ADR-0025](0025-퇴사일은-퇴사-처리에서만-기록.md) | 퇴사일은 퇴사 처리에서만 기록 (급여 프로필 수정의 퇴사일 인자 제거) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |
+| [ADR-0026](0026-퇴사일은-퇴사-처리에서만-기록.md) | 퇴사일은 퇴사 처리에서만 기록 (급여 프로필 수정의 퇴사일 인자 제거) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |

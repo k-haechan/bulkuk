@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Bulkuk (벌컥) M1 직원 급여 프로필 수정에서 퇴사일 인자 제거 (PostgreSQL 17)
--- GitHub Issue #47 · ADR-0025
+-- GitHub Issue #47 · ADR-0026
 --
 -- update_staff_pay_profile 은 p_employment_ended_on · p_clear_employment_ended_on 을 받았다.
 -- 화면은 이 두 인자를 쓰지 않는다. 그런데 함수는 재직 중인 직원에게도 퇴사일을 받아서,

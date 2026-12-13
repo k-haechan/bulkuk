@@ -400,7 +400,7 @@ BEGIN
   ASSERT v_err = 'CONFLICTING_CLEAR_AND_VALUE',
     format('B3 failed: expected CONFLICTING_CLEAR_AND_VALUE, got %s', COALESCE(v_err, 'NO_ERROR'));
 
-  -- B4. 퇴사일은 이 함수로 넣거나 지울 수 없다(Issue #47, ADR-0025). 두 인자가 없어졌으므로
+  -- B4. 퇴사일은 이 함수로 넣거나 지울 수 없다(Issue #47, ADR-0026). 두 인자가 없어졌으므로
   --     이름 인자로 부르면 함수를 찾지 못한다(42883). 퇴사일을 기록하는 곳은 deactivate_staff 뿐이다.
   v_err := NULL;
   BEGIN
