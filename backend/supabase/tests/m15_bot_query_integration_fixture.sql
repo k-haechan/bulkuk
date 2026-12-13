@@ -125,6 +125,12 @@ BEGIN
       'RESOLVED', '해결. 임시 비밀번호: itg-hunter2 안내', now() - interval '1 hour', now() - interval '3 hours'
     ),
     (
+      v_store_a, v_mgr_a, 'HOWTO', '근무표 보는 법', '12,340원으로 시급 인상한 내용은 어디서 보나요 (010)9696-7878', NULL,
+      -- 글자 종류만 보면 통과할 것 같은 자유 입력
+      '{"routePath":"/support/tel-010-9797-8989/park-jisu","viewport":"390x844","platform":"park 9861 won","appMode":"browser"}'::jsonb,
+      'OPEN', NULL, NULL, now() - interval '5 hours'
+    ),
+    (
       v_store_b, v_crew_b, 'HOWTO', 'B점 전용 문의', 'B점 전용 문의 본문', NULL, '{}'::jsonb,
       'OPEN', NULL, NULL, now() - interval '2 hours'
     );

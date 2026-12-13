@@ -63,11 +63,17 @@ const SEEDED_SENSITIVE_VALUES = [
   "itg-hunter2",
   "sb_secret_",
   "integration-shot",
+  "12,340",
+  "9696-7878",
+  "9797-8989",
+  "park-jisu",
+  "9861",
   "가스 밸브 확인",
   "정산함 잠금",
-  "a3a3a3a3",
-  STORE_A,
 ];
+
+/** Fixed fixture ids (profiles, store). Checked on the raw responses. */
+const INTERNAL_IDS = ["a3a3a3a3", STORE_A];
 
 function signJwt(role: string): string {
   const encode = (value: object) =>
@@ -261,6 +267,25 @@ describe.skipIf(!enabled)("POST /api/bot-query — route → PostgREST → Postg
       reporter_role: "CREW",
     });
 
+    // 글자 종류만 맞춘 자유 입력(경로 구간, 플랫폼)도 남지 않는다.
+    const howto = await call("SUPPORT", "support.list_inquiries", {
+      category: "HOWTO",
+    });
+    expect(howto.json.count).toBe(1);
+    expect(howto.json.rows?.[0]).toMatchObject({
+      description: "[가림:금액]으로 시급 인상한 내용은 어디서 보나요 [가림:연락처]",
+      device_context: {
+        routePath: "/support/:id/:id",
+        viewport: "390x844",
+        appMode: "browser",
+      },
+    });
+    const howtoContext = howto.json.rows?.[0]?.device_context as
+      | Record<string, unknown>
+      | undefined;
+    expect(howtoContext).toBeDefined();
+    expect(howtoContext?.platform).toBeUndefined();
+
     const diagnostics = await call("SUPPORT", "support.get_diagnostics");
     expect(diagnostics.json.count).toBe(1);
     expect(diagnostics.json.rows?.[0]).toMatchObject({
@@ -284,10 +309,13 @@ describe.skipIf(!enabled)("POST /api/bot-query — route → PostgREST → Postg
       call("SUPPORT", "support.list_inquiries", { category: "BUG" }),
       call("SUPPORT", "support.get_diagnostics"),
     ]);
-    // 시각 값의 마이크로초가 우연히 같은 숫자를 만들 수 있어 시각은 빼고 본다.
-    const dump = responses
-      .map((res) => res.text)
-      .join("\n")
+    const raw = responses.map((res) => res.text).join("\n");
+    for (const id of INTERNAL_IDS) {
+      expect(raw.includes(id), id).toBe(false);
+    }
+    // 문의 번호(무작위 UUID)와 시각의 마이크로초가 우연히 같은 숫자를 만들 수 있어 빼고 본다.
+    const dump = raw
+      .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>")
       .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-][\d:]+)/g, "<ts>");
     expect(responses.every((res) => res.status === 200)).toBe(true);
     expect(dump).toContain("[가림:");
