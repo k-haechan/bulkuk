@@ -320,6 +320,52 @@ describe("내 급여: 역할별 화면 (Issue #63)", () => {
     ).not.toBeNull();
   });
 
+  it("매니저(월급제) 확정 후: 지금 조건으로 다시 계산한 금액이 아니라 본인 확정 스냅샷을 본다", async () => {
+    db.role = "MANAGER";
+    // 확정 뒤 월급이 올랐고(예상액 3,000,000원), 실시간 근태는 4시간·보정 0건이다.
+    db.tables.employee_pay_terms = {
+      data: [{ ...MONTHLY_TERM, monthly_salary: 3000000 }],
+      error: null,
+    };
+    db.tables.payroll_snapshots = {
+      data: {
+        year_month: "2026-11",
+        pay_type_snapshot: "MONTHLY",
+        total_work_minutes: 480,
+        rounding_unit_snapshot: null,
+        monthly_salary_snapshot: 2800000,
+        base_pay: 2800000,
+        allowances_json: {},
+        adjustment_amount: -100000,
+        adjustment_note: "가불 차감",
+        total_pay: 2700000,
+        adjusted_count: 2,
+        confirmed_at: "2026-12-01T01:00:00+00:00",
+      },
+      error: null,
+    };
+
+    await renderPayrollMonth("2026-11");
+
+    expect(screen.queryByText("김크루 (매니저) · 본인 정산 내역 전용")).not.toBeNull();
+    expect(screen.queryByText("고정 월급제 · MONTHLY")).not.toBeNull();
+    expect(screen.queryByText("확정 완료 · 불변 스냅샷")).not.toBeNull();
+    expect(screen.queryByText("확정 전 집계")).toBeNull();
+    expect(screen.queryByText("최종 확정 정산 금액 (내부 정산 기준)")).not.toBeNull();
+    expect(screen.queryByText(/^확정 일시:/)).not.toBeNull();
+
+    // 최종 금액, 월 기본급, 월말 조정 순서. 예상액 3,000,000원은 어디에도 없다.
+    expect(shownAmounts()).toEqual(["2,700,000원", "2,800,000원", "-100,000원"]);
+    expect(screen.queryByText("확정 시 반영")).toBeNull();
+    expect(screen.queryByText("가불 차감")).not.toBeNull();
+    // 근무시간·보정 건수도 스냅샷 값이다(실시간 근태는 4시간·0건).
+    expect(screen.queryByText("8시간")).not.toBeNull();
+    expect(screen.queryByText("2건")).not.toBeNull();
+    expect(screen.queryByText("0건")).toBeNull();
+    expect(screen.queryByText("확정 정산 산출 근거")).not.toBeNull();
+    expect(screen.queryByText(/단위 1회 절사/)).toBeNull();
+  });
+
   it("크루(시급제) 확정 전: 마감된 근무까지의 합계와 근무일별 시급을 본다", async () => {
     await renderPayrollMonth("2026-11");
 
