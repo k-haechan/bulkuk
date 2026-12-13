@@ -66,13 +66,14 @@ bash backend/supabase/tests/run_db_tests.sh                # 빈 PostgreSQL 17 D
 - 역할(`OWNER` / `MANAGER` / `CREW`)에 따라 노출 가능한 화면과 액션을 엄격히 분기하며, UI 분기 외에 DB RLS로 2차 강제합니다.
 - **도메인 표준 용어(Ubiquitous Language):** UI 문구·문서·디스코드 채널·봇 프롬프트에서는 한국 매장 현장에 자연스러운 표준 표현을 일관되게 사용합니다.
   - 근태: **`출퇴근 체크`** (`출근 체크` / `퇴근 체크` / `퇴근 미체크`, `타각` 금지)
-  - 근무 일정: **`근무표`** / **`근무 일정`** / **`오픈 담당`** / **`근무 예정자`** / **`대타·근무 변경`** (`시프트` 표현 금지, DB·코드 영문 식별자 `shifts`/`is_open_shift`만 허용)
+  - 근무 일정: **`근무표`** / **`근무 일정`** / **`근무 예정자`** / **`대타·근무 변경`** (`시프트` 표현 금지, DB·코드 영문 식별자 `shifts`/`is_open_shift`만 허용)
+  - 오픈: **`오픈 권한`**은 크루가 그 영업일에 매장을 오픈할 수 있게 사장·매니저가 근무 일정에서 주는 권한(`is_open_shift`)이고, **`오픈 담당`**은 그 영업일에 실제로 매장을 오픈한 사람(`opened_by`)입니다. 두 용어를 섞어 쓰지 않습니다. 매니저는 출근 체크 후 항상 오픈할 수 있어 `오픈 권한`을 따로 주지 않습니다.
 
 ---
 
 ## 4. 절대 금지 사항 (No-Go Rules)
 
-1. **시크릿 커밋 금지:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `CRON_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_*`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `BOT_QUERY_TOKEN_*` 등 민감 키는 절대 Git에 커밋하지 않습니다.
+1. **시크릿 커밋 금지:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `CRON_SECRET`, `SESSION_FORWARD_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_*`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `BOT_QUERY_TOKEN_*` 등 민감 키는 절대 Git에 커밋하지 않습니다.
 2. **스키마 수동 변경 금지:** Supabase 대시보드에서 테이블/RLS/View를 직접 수정하고 끝내지 않습니다. 모든 DB 변경은 반드시 `backend/supabase/migrations/*.sql` 파일로 커밋합니다.
 3. **RLS 미적용 테이블 생성 금지:** 모든 도메인 테이블은 `ENABLE ROW LEVEL SECURITY` 및 역할·`store_id` 기반 정책을 함께 작성합니다.
 4. **제로 코스트 원칙 위반 금지:** 유료 플랜을 강제하거나 상업 매장 운영이 약관상 제한되는 무료 플랜(예: Vercel Hobby 비상업 전용, Firebase Spark 외 유료 전환 필요 서비스, 별도 유료 OCR 서버, 상시 유료 WebSocket 봇 호스팅)을 앱 본체 필수 의존성으로 도입하지 않습니다.

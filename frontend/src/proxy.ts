@@ -5,6 +5,7 @@ import {
   createForwardedSessionHeaders,
   FORWARDED_SESSION_HEADER,
   FORWARDED_SESSION_SIG_HEADER,
+  resolveSessionForwardSecret,
   stripForwardedSessionHeaders,
 } from "@/lib/auth/forwarded-session";
 import { resolveRouteRedirect } from "@/lib/auth/guards";
@@ -280,9 +281,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     !request.headers.has("next-action");
 
   if (isReadNavigation && resolved.forwardedState) {
+    // 서명 키는 전용 시크릿만 쓴다. 없으면 헤더를 붙이지 않고 페이지가 세션을 직접 확인한다.
     const signed = await createForwardedSessionHeaders(
       resolved.forwardedState,
-      serviceRoleKey,
+      resolveSessionForwardSecret(),
     );
     if (signed) {
       requestHeaders.set(FORWARDED_SESSION_HEADER, signed.payload);

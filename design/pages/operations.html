@@ -66,7 +66,7 @@ BKShell.mount({
     return heading("오픈·마감", ctx.dateLabel(ctx.st.day) + " 영업일", btn("매뉴얼 보기", "nav:/store/manuals", "btn secondary small", "store")) +
       '<div class="opsgrid"><div class="stack">' + block + '</div><div class="stack">' +
       (r ? noteCard(ctx.st) : "") +
-      panel("당일 오픈 담당", staffList(ctx.st, ctx.dayRows().filter(x => x.open))) +
+      panel("당일 근무 예정자", staffList(ctx.st, ctx.dayRows())) +
       '</div></div>';
   },
   onAction(act, _id, _extra, ctx) {

@@ -7,6 +7,7 @@ import type { ActiveAttendanceSummary } from "@/components/attendance/Attendance
 import type { HandoverMemoData } from "@/components/operations/HandoverPaperCard";
 import { requireActiveSession } from "@/lib/auth/session";
 import { loadStoreOperationStates } from "@/lib/operations/server-lookups";
+import { hasGrantedOpenPermission } from "@/lib/shifts/open-permission";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import type { UserRole } from "@/types/auth";
@@ -214,7 +215,7 @@ export default async function HomePage() {
       profileId: s.profile_id,
       name: p.name,
       role: p.role,
-      isOpenShift: s.is_open_shift,
+      isOpenShift: hasGrantedOpenPermission(s.is_open_shift, p.role),
       isAbsent: s.is_absent,
       scheduledStartAt: s.scheduled_start_at,
       scheduledEndAt: s.scheduled_end_at,

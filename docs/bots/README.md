@@ -29,7 +29,7 @@ M1은 Next.js 내부 `notifyDiscord` 모듈 + 채널별 Webhook(`username` 페�
 | 스코프 (봇) | 정규화 View 이름 | 그레인 (1행 단위) | 노출 컬럼 (시급·급여·계좌·연락처·초대코드 제외) |
 | :--- | :--- | :--- | :--- |
 | `ATTENDANCE` (`근태봇`) | **`v_bot_attendance_logs`** | 출퇴근 기록 1건 | `business_date`, 직원명·역할, `clock_in_at`, `clock_out_at`, `status`(`NORMAL`/`ADJUSTED`), 보정 관리자명, `adjustment_reason` |
-| `ATTENDANCE` (`근태봇`) | **`v_bot_shifts`** | 근무 일정 1건 | `business_date`, 직원명·역할, `scheduled_start_at`, `scheduled_end_at`, `is_open_shift`(오픈 담당), `is_absent`(미근무 여부), `request_status`, 요청 대타명, `request_note`, 결재자명 |
+| `ATTENDANCE` (`근태봇`) | **`v_bot_shifts`** | 근무 일정 1건 | `business_date`, 직원명·역할, `scheduled_start_at`, `scheduled_end_at`, `is_open_shift`(크루 오픈 권한), `is_absent`(미근무 여부), `request_status`, 요청 대타명, `request_note`, 결재자명 |
 | `OPERATIONS` (`운영봇`) | **`v_bot_daily_operations`** | 영업일 1건 | `business_date`, `status`, 오픈/마감 시각·담당자명, `prev_handover_confirmed_at`, 오픈·마감 매뉴얼 체크 요약(`open_checklist_completed`, `close_checklist_completed`), `closing_handover_memo`, `no_handover_issue`, 당일 보정 건수 *(M2: `daily_sales_total`, `low_stock_count` 확장; 필요 물품 보드는 앱 내 실시간 관리 전용)* |
 | `SUPPORT` (`서포트봇`) | **`v_bot_support_inquiries`** | 문의 1건 (1:N) | `id`, `category`, `title`, `description`, `status`, `resolution_note`, 비식별 `device_context`, 작성자명·역할, `created_at`, `resolved_at` |
 | `SUPPORT` (`서포트봇`) | **`v_bot_store_diagnostics`** | 매장 1건 (1:1) | 현재 영업일 `business_date`·`status`(`OPENED`/`CLOSED`), 전일 마감 완료 여부, `allowed_radius_m`, 최근 7일 비식별 GPS 거리 통계(기록 건수·평균·최대 측정 거리·관리자 보정 건수) |
@@ -74,7 +74,7 @@ M1은 Next.js 내부 `notifyDiscord` 모듈 + 채널별 Webhook(`username` 페�
 
 1. **코어 테이블 직접 접근 · 쓰기(Command) 절대 금지 (경량 CQRS):** 어떤 봇에게도 운영 DB 비밀번호(`DB_PASSWORD`), `SUPABASE_SERVICE_ROLE_KEY`, Supabase 공식 MCP, 코어 테이블 직접 조회·쓰기 권한을 부여하지 않습니다. 운영·서포트 봇은 **본인 전용 `X-Bot-Query-Token`으로 `POST /api/bot-query`(허용된 정규화 `v_bot_*` View)**만 조회하고, 세무 봇은 **Google Sheets MCP**만 사용합니다.
 2. **민감정보(PII) 및 급여 노출 금지:** 직원의 시급, 월급여액, 계좌번호, 연락처, JWT 토큰, 환경변수 시크릿은 어떤 채널에서도 추론·출력하지 않습니다.
-3. **도메인 표준 용어 준수:** 근태·근무 일정 응답에서는 항상 `출퇴근 체크`(`출근 체크` / `퇴근 체크` / `퇴근 미체크`)와 `근무표` / `근무 일정` / `오픈 담당` / `근무 예정자` 표현을 사용합니다(`타각`, `시프트` 사용 금지).
+3. **도메인 표준 용어 준수:** 근태·근무 일정 응답에서는 항상 `출퇴근 체크`(`출근 체크` / `퇴근 체크` / `퇴근 미체크`)와 `근무표` / `근무 일정` / `근무 예정자` 표현을 사용하고, `오픈 권한`(크루에게 그 영업일 오픈을 허용하는 권한)과 `오픈 담당`(실제로 오픈한 사람)을 구분합니다(`타각`, `시프트` 사용 금지).
 4. **모바일 간결성 (실무·간결형 해요체 · 1,500자 제한):** 바쁜 송리단길 타치노미 매장 환경을 고려해 친근하지만 군더더기 없는 **실무·간결형 해요체**를 사용합니다. 핵심 요약 3~5줄 불릿을 우선하고, Discord 2,000자 제한 오류를 막기 위해 **단일 메시지는 1,500자 이내**로 유지합니다(상세 분석·체크리스트는 스레드 후속 답글 또는 GitHub Issue 본문으로 분리).
 5. **추측 금지 및 출처 명시:** 허용된 Read Model(`v_bot_*` / 구글 시트 집계 탭)·채널 히스토리·레포지토리 문서에 없는 숫자는 임의로 만들어내지 않으며, 확인 불가 항목은 "기록이 확인되지 않아요"라고 명확히 알립니다.
 6. **Human-in-the-Loop (승인 경계):** 코드 `main` 머지, 외부 거래처 발주 전송, 세무 최종 확정·신고는 절대 자율 실행하지 않고 반드시 담당자(개발자 또는 사장님) 최종 승인을 거칩니다.

@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ShiftTimeDefaults } from "@/lib/shifts/time-range";
 import { CloseWizardClient, type CloseWorkerRow } from "./CloseWizardClient";
 
 const actions = vi.hoisted(() => ({
@@ -92,7 +93,15 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
-function renderCloseWizard() {
+/** 사장이 고친 매장 설정: 평일 16:30~22:30. 영업일 12월 1일은 화요일이다. */
+const STORE_DEFAULTS: ShiftTimeDefaults = {
+  weekday: { startMin: 16 * 60 + 30, endMin: 22 * 60 + 30 },
+  weekend: { startMin: 15 * 60, endMin: 26 * 60 },
+};
+
+function renderCloseWizard(
+  workerRows: CloseWorkerRow[] = [GPS_COMPLETED_ROW, NO_ATTENDANCE_ROW],
+) {
   render(
     <CloseWizardClient
       actorProfileId="p-owner"
@@ -104,7 +113,8 @@ function renderCloseWizard() {
       openedAt="2026-12-01T07:30:00.000Z"
       openedByName="사장"
       isPayrollLocked={false}
-      workerRows={[GPS_COMPLETED_ROW, NO_ATTENDANCE_ROW]}
+      shiftTimeDefaults={STORE_DEFAULTS}
+      workerRows={workerRows}
       closeManuals={[]}
       pendingSuppliesCount={0}
       urgentSuppliesCount={0}
@@ -176,5 +186,36 @@ describe("마감 STEP 1 근태 보정 시트: 휴게만 고친 보정 (Issue #64
       reason: "현장 확인 후 보정",
       noOpenResolution: null,
     });
+  });
+});
+
+describe("마감 STEP 1 근태 보정 시트: 채워 두는 기본 시각 (Issue #47)", () => {
+  it("퇴근 미체크 근무자는 출근 기록을 그대로 두고 퇴근 칸에 매장 기본 퇴근 시각을 채운다", async () => {
+    // 17:02 출근 후 퇴근 체크가 없는 직원. 평일 기본 퇴근은 22:30이다.
+    renderCloseWizard([
+      {
+        ...GPS_COMPLETED_ROW,
+        clockInAt: "2026-12-01T08:02:00.000Z",
+        clockOutAt: null,
+      },
+    ]);
+
+    const sent = await saveCorrection("퇴근 시간 직접 기입", (sheet) => {
+      expect(within(sheet).getByDisplayValue("22:30")).toBeTruthy();
+    });
+    expect(sent).toMatchObject({
+      clockInAt: "2026-12-01T08:02:00.000Z",
+      clockOutAt: "2026-12-01T13:30:00.000Z",
+    });
+  });
+
+  it("근무 예정 시각이 있으면 매장 기본값이 아니라 예정 시각을 채운다", () => {
+    renderCloseWizard();
+
+    fireEvent.click(screen.getByText("출·퇴근 직접 기입"));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByDisplayValue("17:00")).toBeTruthy();
+    expect(within(sheet).getByDisplayValue("23:00")).toBeTruthy();
+    expect(within(sheet).queryByDisplayValue("16:30")).toBeNull();
   });
 });

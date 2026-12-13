@@ -9,6 +9,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import {
+  loadConfirmedPayrollMonths,
   loadStaffBreakDefaults,
   loadStoreOperationStates,
   type SessionSupabaseClient,
@@ -88,6 +89,7 @@ describe("loadStoreOperationStates", () => {
     });
     expect(result).toEqual({
       ok: true,
+      source: "lookup",
       states: [
         {
           id: "op-1",
@@ -133,6 +135,7 @@ describe("loadStoreOperationStates", () => {
     );
     expect(result).toEqual({
       ok: true,
+      source: "session",
       states: [
         {
           id: "op-2",
@@ -156,7 +159,7 @@ describe("loadStoreOperationStates", () => {
       ...params,
     });
 
-    expect(result).toEqual({ ok: true, states: [] });
+    expect(result).toEqual({ ok: true, source: "session", states: [] });
     expect(session.from).toHaveBeenCalledWith("daily_operations");
   });
 
@@ -243,5 +246,147 @@ describe("loadStaffBreakDefaults", () => {
         defaultBreakMinutes: 0,
       },
     ]);
+  });
+});
+
+describe("loadConfirmedPayrollMonths", () => {
+  const base = { actorAuthUserId: ACTOR, storeId: STORE };
+
+  it.each(["OWNER", "MANAGER"] as const)(
+    "returns the confirmed months from the server-only lookup for %s without touching the RLS session",
+    async (role) => {
+      mockRpc.mockResolvedValue({
+        data: [{ year_month: "2026-09" }, { year_month: "2026-10" }],
+        error: null,
+      });
+      const session = createFakeSessionClient({ data: [], error: null });
+
+      const result = await loadConfirmedPayrollMonths({
+        sessionClient: session.client,
+        role,
+        ...base,
+      });
+
+      expect(mockRpc).toHaveBeenCalledWith("get_confirmed_payroll_months", {
+        p_actor_auth_user_id: ACTOR,
+      });
+      expect(result).toEqual({ ok: true, months: ["2026-09", "2026-10"] });
+      expect(session.from).not.toHaveBeenCalled();
+    },
+  );
+
+  it("treats an empty lookup result as no confirmed month, not as a failure", async () => {
+    mockRpc.mockResolvedValue({ data: [], error: null });
+    const session = createFakeSessionClient({ data: [], error: null });
+
+    const result = await loadConfirmedPayrollMonths({
+      sessionClient: session.client,
+      role: "MANAGER",
+      ...base,
+    });
+
+    expect(result).toEqual({ ok: true, months: [] });
+  });
+
+  it("does not fall back to the RLS session for a MANAGER, because RLS would answer with 0 rows", async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { message: "Could not find the function" },
+    });
+    // 세션 조회는 오류 없이 0행을 돌려준다(payroll_runs 는 사장만 읽는다).
+    const session = createFakeSessionClient({ data: [], error: null });
+
+    const result = await loadConfirmedPayrollMonths({
+      sessionClient: session.client,
+      role: "MANAGER",
+      ...base,
+    });
+
+    expect(result).toEqual({ ok: false });
+    expect(session.from).not.toHaveBeenCalled();
+  });
+
+  it("reports a failure for a MANAGER when the admin client cannot be created", async () => {
+    mockCreateAdmin.mockImplementation(() => {
+      throw new Error("missing service role key");
+    });
+    const session = createFakeSessionClient({ data: [], error: null });
+
+    const result = await loadConfirmedPayrollMonths({
+      sessionClient: session.client,
+      role: "MANAGER",
+      ...base,
+    });
+
+    expect(result).toEqual({ ok: false });
+    expect(session.from).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the RLS session query for an OWNER, selecting only year_month", async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { message: "Could not find the function" },
+    });
+    const session = createFakeSessionClient({
+      data: [{ year_month: "2026-10" }],
+      error: null,
+    });
+
+    const result = await loadConfirmedPayrollMonths({
+      sessionClient: session.client,
+      role: "OWNER",
+      ...base,
+    });
+
+    expect(session.from).toHaveBeenCalledWith("payroll_runs");
+    expect(session.select).toHaveBeenCalledWith("year_month");
+    expect(result).toEqual({ ok: true, months: ["2026-10"] });
+  });
+
+  it("reports a failure for an OWNER when both the lookup and the fallback fail", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+    const session = createFakeSessionClient({
+      data: null,
+      error: { message: "boom" },
+    });
+
+    const result = await loadConfirmedPayrollMonths({
+      sessionClient: session.client,
+      role: "OWNER",
+      ...base,
+    });
+
+    expect(result).toEqual({ ok: false });
+  });
+
+  it("reports a failure when a lookup row is not a year_month string", async () => {
+    mockRpc.mockResolvedValue({
+      data: [{ year_month: "2026-10" }, { year_month: null }],
+      error: null,
+    });
+    const session = createFakeSessionClient({ data: [], error: null });
+
+    const result = await loadConfirmedPayrollMonths({
+      sessionClient: session.client,
+      role: "MANAGER",
+      ...base,
+    });
+
+    expect(result).toEqual({ ok: false });
+  });
+
+  it("does not look anything up for a CREW session", async () => {
+    const session = createFakeSessionClient({ data: [], error: null });
+
+    const result = await loadConfirmedPayrollMonths({
+      sessionClient: session.client,
+      role: "CREW",
+      ...base,
+    });
+
+    expect(result).toEqual({ ok: true, months: [] });
+    expect(mockCreateAdmin).not.toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(session.from).not.toHaveBeenCalled();
   });
 });

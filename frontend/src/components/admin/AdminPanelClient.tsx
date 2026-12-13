@@ -22,8 +22,12 @@ import {
 import { runAction } from "@/lib/actions/run-action";
 import {
   AdminPayrollTab,
-  type AdminPayrollMonthData,
+  type AdminPayrollState,
 } from "@/components/admin/AdminPayrollTab";
+import {
+  AdminShiftDefaultsSection,
+  type AdminShiftDefaultsState,
+} from "@/components/admin/AdminShiftDefaultsSection";
 import { AdminStaffEditModal } from "@/components/admin/AdminStaffEditModal";
 import {
   AdminStoreSettingsTab,
@@ -51,8 +55,9 @@ interface AdminPanelClientProps {
   loadError?: string | null;
   defaultStartedOn: string;
   initialTab: AdminTabKey;
-  payrollData: AdminPayrollMonthData;
+  payrollData: AdminPayrollState;
   storeSettings: AdminStoreSettingsState;
+  shiftDefaults: AdminShiftDefaultsState;
 }
 
 function formatWon(amount: number | null): string {
@@ -103,6 +108,7 @@ export function AdminPanelClient({
   initialTab,
   payrollData,
   storeSettings,
+  shiftDefaults,
 }: AdminPanelClientProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<AdminTabKey>(initialTab);
@@ -291,7 +297,7 @@ export function AdminPanelClient({
           [
             ["staff", "직원·초대 코드"],
             ["pay", "월말 급여 확정"],
-            ["settings", "매장 GPS 설정"],
+            ["settings", "매장 설정"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -565,15 +571,18 @@ export function AdminPanelClient({
           <AdminPayrollTab
             key={payrollData.selectedMonth}
             actorProfileId={actorProfileId}
-            data={payrollData}
+            state={payrollData}
             onToast={showToast}
           />
         </div>
       )}
 
-      {/* Tab 3: Store GPS Settings */}
+      {/* Tab 3: Store Settings (GPS + default shift hours) */}
       {activeTab === "settings" && (
-        <AdminStoreSettingsTab state={storeSettings} onToast={showToast} />
+        <div className="space-y-5">
+          <AdminStoreSettingsTab state={storeSettings} onToast={showToast} />
+          <AdminShiftDefaultsSection state={shiftDefaults} onToast={showToast} />
+        </div>
       )}
 
       {/* M1-B07: Staff Edit / Deactivate Modal */}

@@ -30,6 +30,7 @@ import {
   HandoverPaperCard,
   type HandoverMemoData,
 } from "@/components/operations/HandoverPaperCard";
+import type { ShiftTimeDefaults } from "@/lib/shifts/time-range";
 import type { UserRole } from "@/types/auth";
 import {
   HIGH_ACCURACY_GPS_THRESHOLD_M,
@@ -96,6 +97,30 @@ export interface UnlinkedAttendanceItem {
   isPayrollLocked: boolean;
 }
 
+/** 오픈 없는 날 미근무(VOID)로 확인한 근태. 실제 근무로 되돌릴 수 있다 (#64). */
+export interface VoidedAttendanceItem extends UnlinkedAttendanceItem {
+  breakMinutes: number | null;
+  /** 미근무로 확인할 때 남긴 사유와 확인한 사람. */
+  voidReason: string | null;
+  voidedByName: string | null;
+}
+
+/** 미근무로 확인한 출근 기록 목록의 조회 상태. 조회 실패는 빈 목록과 구분한다. */
+export type VoidedListState =
+  | {
+      status: "loaded";
+      /** 전체 건수(모든 페이지). */
+      total: number;
+      page: number;
+      pageCount: number;
+      initiallyOpen: boolean;
+    }
+  | { status: "failed" };
+
+function voidedPageHref(page: number): string {
+  return `/operations?voidPage=${page}`;
+}
+
 interface OperationsClientProps {
   role: UserRole;
   storeName: string;
@@ -109,6 +134,15 @@ interface OperationsClientProps {
   myAttendance: ActiveAttendanceSummary | null;
   hasClockedInToday: boolean;
   unlinkedNoOpenAttendances: UnlinkedAttendanceItem[];
+  /**
+   * 미연결 출근 기록 목록을 믿고 그릴 수 없다(목록 조회 실패, 또는 사장 제외·급여 확정 잠금에
+   * 쓰는 조회 실패). 이때는 보정 버튼이 있는 목록 대신 다시 불러오기 안내를 보여 준다.
+   */
+  unlinkedListFailed: boolean;
+  voidedNoOpenAttendances: VoidedAttendanceItem[];
+  voidedList: VoidedListState;
+  /** 근태 보정 창에 채워 둘 매장 기본 근무 시간(#47). */
+  shiftTimeDefaults: ShiftTimeDefaults;
 }
 
 export function OperationsClient({
@@ -124,6 +158,10 @@ export function OperationsClient({
   myAttendance,
   hasClockedInToday,
   unlinkedNoOpenAttendances,
+  unlinkedListFailed,
+  voidedNoOpenAttendances,
+  voidedList,
+  shiftTimeDefaults,
 }: OperationsClientProps) {
   const router = useRouter();
   const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>({});
@@ -480,8 +518,8 @@ export function OperationsClient({
                       출근 체크 먼저 하기
                     </button>
                     <p className="text-center text-xs text-ink-muted">
-                      매니저 및 오픈 담당 직원은 당일 출근 체크를 완료한 뒤 매장을
-                      오픈할 수 있습니다.
+                      매니저와 오픈 권한을 받은 크루는 당일 출근 체크를 완료한 뒤
+                      매장을 오픈할 수 있습니다.
                     </p>
                   </>
                 ) : (
@@ -523,7 +561,7 @@ export function OperationsClient({
             <section className="rounded-[15px] border border-border-line bg-bg-surface p-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-extrabold text-ink-primary">
-                  당일 오픈 담당 · 근무 예정자
+                  당일 근무 예정자
                 </h2>
                 <span className="text-xs font-semibold text-ink-muted tabular-nums">
                   {todayShifts.length}명
@@ -548,7 +586,7 @@ export function OperationsClient({
                           </span>
                           {shift.isOpenShift ? (
                             <span className="rounded bg-[#473b25] px-1.5 py-0.5 text-[10px] font-bold text-status-gold">
-                              오픈 담당
+                              오픈 권한
                             </span>
                           ) : (
                             <span className="rounded bg-[#33362f] px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted">
@@ -786,7 +824,7 @@ export function OperationsClient({
       )}
 
       {/* ADMIN SECTION: Past unlinked no-open attendances */}
-      {isAdmin && unlinkedNoOpenAttendances.length > 0 && (
+      {isAdmin && !unlinkedListFailed && unlinkedNoOpenAttendances.length > 0 && (
         <section className="rounded-[15px] border border-[#6b5732] bg-[#242018] p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -858,6 +896,154 @@ export function OperationsClient({
         </section>
       )}
 
+      {/* ADMIN SECTION: no-open attendances confirmed as VOID, recoverable as WORKED (#64) */}
+      {isAdmin && (unlinkedListFailed || voidedList.status === "failed") && (
+        <section
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[15px] border border-[#6b433b] bg-[#2e201d] p-5"
+        >
+          <div className="min-w-0">
+            <h2 className="text-sm font-extrabold text-[#f0b49f]">
+              {unlinkedListFailed && voidedList.status === "failed"
+                ? "확인이 필요한 출근 기록과 미근무로 확인한 출근 기록을 불러오지 못했어요"
+                : unlinkedListFailed
+                  ? "확인이 필요한 출근 기록을 불러오지 못했어요"
+                  : "미근무로 확인한 출근 기록을 불러오지 못했어요"}
+            </h2>
+            <p className="mt-1 text-xs text-ink-muted">
+              기록이 없는 것이 아니라 조회에 실패했습니다. 잠시 후 다시 시도해
+              주세요.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.refresh()}
+            className="min-h-[38px] rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-bold text-accent-amber hover:bg-[#34392f]"
+          >
+            다시 불러오기
+          </button>
+        </section>
+      )}
+
+      {isAdmin && voidedList.status === "loaded" && voidedList.total > 0 && (
+        <details
+          open={voidedList.initiallyOpen}
+          className="group rounded-[15px] border border-border-line bg-bg-surface p-5"
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+            <span className="flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-ink-muted" />
+              <span className="text-sm font-extrabold text-ink-primary">
+                미근무로 확인한 출근 기록
+              </span>
+              <span className="rounded-md bg-[#33362f] px-2 py-0.5 text-xs font-bold tabular-nums text-ink-muted">
+                {voidedList.total}건
+              </span>
+            </span>
+            <ChevronDown className="h-4 w-4 text-ink-muted transition-transform group-open:rotate-180" />
+          </summary>
+          <p className="mt-2 text-xs text-ink-muted">
+            오픈 없이 지난 영업일에 미근무(무효)로 확인해 급여에서 뺀 기록입니다.
+            실제로 근무한 날이었다면 급여 확정 전에 실제 근무로 복구해 주세요.
+          </p>
+
+          <ul className="mt-4 space-y-2.5">
+            {voidedNoOpenAttendances.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-border-line bg-bg-elevated px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-ink-primary">
+                      {item.staffName}
+                    </span>
+                    <span className="text-xs font-semibold tabular-nums text-accent-amber">
+                      {formatBusinessDateKr(item.businessDate)}
+                    </span>
+                    <span className="rounded bg-[#46332f] px-1.5 py-0.5 text-[10px] font-bold text-status-rose">
+                      미근무
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs tabular-nums text-ink-muted">
+                    출근 {item.clockInAt ? formatKstTime(item.clockInAt) : "미기입"}{" "}
+                    · 퇴근{" "}
+                    {item.clockOutAt ? formatKstTime(item.clockOutAt) : "미체크"}
+                  </p>
+                  {(item.voidReason || item.voidedByName) && (
+                    <p className="mt-0.5 break-words text-[11px] text-ink-muted">
+                      {item.voidedByName ? `${item.voidedByName} 확인` : "확인"}
+                      {item.voidReason ? ` · 사유: ${item.voidReason}` : ""}
+                    </p>
+                  )}
+                </div>
+
+                {item.isPayrollLocked ? (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[#33362f] px-2.5 py-1.5 text-xs font-semibold text-ink-muted">
+                    <Lock className="h-3.5 w-3.5" />
+                    급여 확정 잠금
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAdjustTarget({
+                        targetProfileId: item.profileId,
+                        targetName: item.staffName,
+                        businessDate: item.businessDate,
+                        payType: item.payType,
+                        defaultBreakMinutes: item.defaultBreakMinutes,
+                        existingClockInAt: item.clockInAt,
+                        existingClockOutAt: item.clockOutAt,
+                        existingBreakMinutes: item.breakMinutes,
+                        mode: "VOID_RECOVERY",
+                        voidReason: item.voidReason,
+                      })
+                    }
+                    className="min-h-[38px] rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-bold text-accent-amber hover:bg-[#34392f]"
+                  >
+                    실제 근무로 복구
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          {voidedList.pageCount > 1 && (
+            <nav
+              aria-label="미근무로 확인한 출근 기록 페이지"
+              className="mt-4 flex items-center justify-between gap-3"
+            >
+              {voidedList.page > 1 ? (
+                <Link
+                  href={voidedPageHref(voidedList.page - 1)}
+                  scroll={false}
+                  className="inline-flex min-h-[38px] items-center rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-bold text-ink-primary hover:bg-[#34392f]"
+                >
+                  더 최근 기록
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span className="text-xs tabular-nums text-ink-muted">
+                {voidedList.page} / {voidedList.pageCount} 페이지
+              </span>
+              {voidedList.page < voidedList.pageCount ? (
+                <Link
+                  href={voidedPageHref(voidedList.page + 1)}
+                  scroll={false}
+                  className="inline-flex min-h-[38px] items-center rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-bold text-ink-primary hover:bg-[#34392f]"
+                >
+                  더 오래된 기록
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
+        </details>
+      )}
+
       {/* Attendance Modal for non-OWNER pre-open clock-in */}
       <AttendanceSheet
         open={showAttendanceSheet}
@@ -873,6 +1059,7 @@ export function OperationsClient({
       {/* Admin No-Open Resolution Modal */}
       <AdjustAttendanceSheet
         target={adjustTarget}
+        shiftTimeDefaults={shiftTimeDefaults}
         onClose={() => setAdjustTarget(null)}
         onSuccess={showToast}
       />

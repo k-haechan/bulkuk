@@ -8,6 +8,7 @@ import {
   validateCreateStaffInput,
   type CreateStaffFormInput,
 } from "@/lib/auth/staff";
+import { isValidDefaultRange, type MinuteRange } from "@/lib/shifts/time-range";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { PayType } from "@/types/auth";
@@ -176,14 +177,13 @@ export async function updateStaffPayProfileAction(input: {
   phone?: string | null;
   bankAccount?: string | null;
   employmentStartedOn?: string | null;
-  employmentEndedOn?: string | null;
   /**
-   * 값을 비울 때만 true 로 보낸다. 연락처·계좌·퇴사일은 null(또는 빈 문자열)이면
+   * 값을 비울 때만 true 로 보낸다. 연락처·계좌는 null(또는 빈 문자열)이면
    * "건드리지 않음"이고, 지우려면 아래 플래그를 명시해야 한다. (#33 M-7)
+   * 퇴사일은 여기서 받지 않는다. 퇴사 처리(deactivateStaffAction)만 기록한다. (#47)
    */
   clearPhone?: boolean;
   clearBankAccount?: boolean;
-  clearEmploymentEndedOn?: boolean;
 }): Promise<SimpleAdminActionResult> {
   const ownerCheck = await requireActiveOwnerContext();
   if (!ownerCheck.ok) {
@@ -198,13 +198,8 @@ export async function updateStaffPayProfileAction(input: {
   const bankAccount = input.bankAccount?.trim() || null;
   const clearPhone = input.clearPhone === true;
   const clearBankAccount = input.clearBankAccount === true;
-  const clearEmploymentEndedOn = input.clearEmploymentEndedOn === true;
 
-  if (
-    (clearPhone && phone) ||
-    (clearBankAccount && bankAccount) ||
-    (clearEmploymentEndedOn && input.employmentEndedOn)
-  ) {
+  if ((clearPhone && phone) || (clearBankAccount && bankAccount)) {
     return {
       ok: false,
       message: "같은 항목을 지우면서 동시에 새 값으로 바꿀 수는 없습니다.",
@@ -219,9 +214,6 @@ export async function updateStaffPayProfileAction(input: {
     !DATE_PATTERN.test(input.employmentStartedOn)
   ) {
     return { ok: false, message: "입사일 형식이 올바르지 않습니다." };
-  }
-  if (input.employmentEndedOn && !DATE_PATTERN.test(input.employmentEndedOn)) {
-    return { ok: false, message: "퇴사일 형식이 올바르지 않습니다." };
   }
   if (
     input.payType === "HOURLY" &&
@@ -262,11 +254,9 @@ export async function updateStaffPayProfileAction(input: {
     p_phone: phone,
     p_bank_account: bankAccount,
     p_employment_started_on: input.employmentStartedOn || null,
-    p_employment_ended_on: input.employmentEndedOn || null,
-    // 비움 플래그는 true 일 때만 보낸다. 평소 요청은 이전 함수 시그니처와도 그대로 맞는다.
+    // 비움 플래그는 true 일 때만 보낸다.
     ...(clearPhone ? { p_clear_phone: true } : {}),
     ...(clearBankAccount ? { p_clear_bank_account: true } : {}),
-    ...(clearEmploymentEndedOn ? { p_clear_employment_ended_on: true } : {}),
   });
 
   if (error) {
@@ -397,6 +387,60 @@ export async function updateStoreSettingsAction(input: {
   revalidatePath("/");
   revalidatePath("/operations");
   revalidatePath("/operations/close");
+
+  return { ok: true };
+}
+
+/**
+ * 매장 기본 근무 시간(평일·주말)을 저장한다. 근무 일정 등록 화면이 슬라이더에 미리 놓는 값이다.
+ * 값은 영업일 00:00 KST 부터 센 분이며, DB CHECK 와 같은 규칙(30분 단위, 06:00~익일 06:00,
+ * 출근 < 퇴근)을 먼저 확인한다. (GitHub Issue #80)
+ */
+export async function updateDefaultShiftHoursAction(input: {
+  weekday: MinuteRange;
+  weekend: MinuteRange;
+}): Promise<SimpleAdminActionResult> {
+  const ownerCheck = await requireActiveOwnerContext();
+  if (!ownerCheck.ok) {
+    return ownerCheck;
+  }
+
+  const weekday = {
+    startMin: Number(input.weekday?.startMin),
+    endMin: Number(input.weekday?.endMin),
+  };
+  const weekend = {
+    startMin: Number(input.weekend?.startMin),
+    endMin: Number(input.weekend?.endMin),
+  };
+  if (!isValidDefaultRange(weekday) || !isValidDefaultRange(weekend)) {
+    return {
+      ok: false,
+      message:
+        "기본 근무 시간은 30분 단위로, 06:00부터 익일 06:00 사이에서 퇴근이 출근보다 늦게 정해 주세요.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("stores")
+    .update({
+      weekday_shift_start_min: weekday.startMin,
+      weekday_shift_end_min: weekday.endMin,
+      weekend_shift_start_min: weekend.startMin,
+      weekend_shift_end_min: weekend.endMin,
+    })
+    .eq("id", ownerCheck.storeId);
+
+  if (error) {
+    return {
+      ok: false,
+      message: "기본 근무 시간을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+    };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/shifts");
 
   return { ok: true };
 }

@@ -647,9 +647,9 @@ const PAGES = {
             guard: "당일 출근 체크 완료 + 필수 매뉴얼 전체 체크 + 전달사항 확인 시 오픈 허용"
           },
           crew: {
-            label: "오픈 전 · 오픈 담당 크루 최상단 동적 노출",
+            label: "오픈 전 · 오픈 권한 크루 최상단 동적 노출",
             img: "captures/05_home_crew_before_open.png",
-            summary: "당일 오픈 담당(is_open_shift)으로 배정된 크루에게만 홈 최상단에 오픈 체크 블록이 동적 노출됩니다.",
+            summary: "당일 오픈 권한(is_open_shift)을 받은 크루에게만 홈 최상단에 오픈 체크 블록이 동적 노출됩니다.",
             guard: "is_open_shift = true + 당일 출근 체크 + 필수 매뉴얼 전체 체크 시 오픈 허용"
           }
         }
@@ -687,7 +687,7 @@ const PAGES = {
     ]
   },
   "operations": {
-    code: "M1-S04", specAnchor: "m1-s04", route: "/operations", title: "오픈 · 마감", role: "사장 · 매니저 · 오픈 담당", cat: "ops",
+    code: "M1-S04", specAnchor: "m1-s04", route: "/operations", title: "오픈 · 마감", role: "사장 · 매니저 · 오픈 권한 크루", cat: "ops",
     defaultImg: "captures/11_ops_before_open_checklist.png",
     defaultTarget: "pages/operations.html?role=manager&state=before-open",
     notes: [
@@ -806,7 +806,7 @@ const PAGES = {
       {
         id: "shifts-crud", label: "주간 근무 일정 CRUD · 대타/시간 변경 결재 (M1-B05/B06)", kind: "core",
         img: "captures/19_shifts_weekly.png", target: "pages/shifts.html?role=manager",
-        summary: "주간 근무표에서 오픈 담당을 지정·관리하고, 크루·매니저의 대타·시간 변경 요청을 원터치로 결재합니다.",
+        summary: "주간 근무표에서 크루의 오픈 권한을 지정·관리하고, 크루·매니저의 대타·시간 변경 요청을 원터치로 결재합니다.",
         guard: "CLOSED 마감일 CRUD/승인 차단 · 출근 기록 존재 일정 삭제 차단 · 본인/퇴사자/중복 요청 차단"
       }
     ]
@@ -892,7 +892,7 @@ const ROLE_PROFILES = {
   owner: {
     id: "owner", label: "사장 (OWNER)", badge: "5탭 · 전체 관리",
     iaItems: ["홈", "오픈·마감", "매장", "근무표", "관리"],
-    summary: "매장 오픈·마감, 월말 급여 조정·스냅샷 확정, 직원·GPS 설정, 레시피·매뉴얼 편집 및 문의 답변을 총괄합니다.",
+    summary: "매장 오픈·마감, 월말 급여 조정·스냅샷 확정, 직원·매장 설정, 레시피·매뉴얼 편집 및 문의 답변을 총괄합니다.",
     defaultMockup: "pages/home.html?role=owner&state=open"
   },
   manager: {
@@ -904,7 +904,7 @@ const ROLE_PROFILES = {
   crew: {
     id: "crew", label: "크루 (CREW)", badge: "4탭 · 시급제",
     iaItems: ["홈", "매장", "근무표", "내 급여"],
-    summary: "카카오 초대 온보딩, GPS 출퇴근 체크, 오픈 담당 시 매장 오픈, 레시피·물품 3초 등록, 대타 요청 및 확정 전 급여를 확인합니다.",
+    summary: "카카오 초대 온보딩, GPS 출퇴근 체크, 오픈 권한을 받은 날 매장 오픈, 레시피·물품 3초 등록, 대타 요청 및 확정 전 급여를 확인합니다.",
     defaultMockup: "pages/home.html?role=crew&state=before-open"
   }
 };
@@ -1072,10 +1072,10 @@ const ROLE_SCENARIOS = {
       ]
     },
     {
-      id: "c2", num: "CREW 02", shortTitle: "오픈 담당 · GPS 예외", title: "오픈 담당 출근 체크 (GPS 예외) & 매장 오픈",
-      desc: "당일 오픈 담당(is_open_shift) 크루는 전일 전달사항과 필수 매뉴얼 체크리스트가 홈 최상단에 노출되며, GPS 출근 통과 후 매장을 엽니다.",
+      id: "c2", num: "CREW 02", shortTitle: "오픈 권한 · GPS 예외", title: "오픈 권한 크루 출근 체크 (GPS 예외) & 매장 오픈",
+      desc: "당일 오픈 권한(is_open_shift)을 받은 크루는 전일 전달사항과 필수 매뉴얼 체크리스트가 홈 최상단에 노출되며, GPS 출근 통과 후 매장을 엽니다.",
       nodes: [
-        { gid: "c-pre", pageId: "home", noteId: "home-before-open", subtitle: "오픈 담당 최상단 안내", tag: "오픈 전", col: 1, row: "1 / 5" },
+        { gid: "c-pre", pageId: "home", noteId: "home-before-open", subtitle: "오픈 권한 크루 최상단 안내", tag: "오픈 전", col: 1, row: "1 / 5" },
         { gid: "c-ops", pageId: "operations", noteId: "ops-before-open", subtitle: "필수 매뉴얼 체크", tag: "오픈 실행", col: 2, row: "1" },
         { gid: "c-open", pageId: "home", noteId: "home-open", subtitle: "영업 중 상태 전환", tag: "영업 중", col: 3, row: "1" },
         { gid: "c-gps-fail", pageId: "home", noteId: "home-gps-fail", subtitle: "반경 초과 (78m)", tag: "403", isEdge: true, col: 2, row: "2" },

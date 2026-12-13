@@ -96,8 +96,130 @@ body {
   }
 }
 
+/*
+ * iOS Safari는 기본 모양(appearance: auto)인 날짜·시각 입력칸의 너비를 content-box로 계산한다.
+ * width: 100%에 안쪽 여백과 테두리가 더해져 입력칸이 부모 밖으로 나간다(12px×2 + 1px×2 = 26px).
+ * 기본 모양을 끄면 다른 입력칸처럼 border-box로 계산한다. 눌렀을 때 뜨는 선택기는 그대로다.
+ * iOS WebKit에서만 생기는 계산이라 그 환경에만 적용한다.
+ */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"],
+  input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  /*
+   * iOS Safari는 기본 모양인 선택 상자의 높이를 29px로 고정해 min-height(터치 타깃 44px)를 무시한다.
+   * 기본 모양을 끄면 지정한 높이로 그려지지만 화살표도 사라지므로 같은 자리에 직접 그린다.
+   */
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14' fill='none' stroke='%23f3f2e9' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 5 5 1.5 8.5 5M1.5 9 5 12.5 8.5 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 10px 14px;
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 근무 시간 슬라이더(손잡이 2개). 기본 range 입력 2개를 같은 자리에 겹친다.
+ * 입력 자체는 터치를 받지 않고 손잡이만 받게 해서, 위에 놓인 입력이 아래 손잡이를 가리지 않는다.
+ * 손잡이의 터치 영역은 28×44px이고 그 안에 지름 22px 원을 그린다.
+ */
+.dual-range {
+  --dual-range-thumb: 28px;
+  position: relative;
+  height: 44px;
+}
+
+.dual-range input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.dual-range input[type="range"]:focus {
+  outline: none;
+}
+
+.dual-range input[type="range"]::-webkit-slider-runnable-track {
+  height: 44px;
+  background: transparent;
+}
+
+.dual-range input[type="range"]::-moz-range-track {
+  height: 44px;
+  background: transparent;
+}
+
+.dual-range input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: var(--dual-range-thumb);
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  /* iOS Safari 는 appearance: none 이어도 손잡이에 기본 그림자를 그린다. */
+  box-shadow: none;
+  cursor: grab;
+  background: radial-gradient(
+    circle at center,
+    var(--amber) 0 9px,
+    var(--amber-ink) 9px 11px,
+    transparent 11.5px
+  );
+}
+
+.dual-range input[type="range"]::-moz-range-thumb {
+  pointer-events: auto;
+  width: var(--dual-range-thumb);
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  /* iOS Safari 는 appearance: none 이어도 손잡이에 기본 그림자를 그린다. */
+  box-shadow: none;
+  cursor: grab;
+  background: radial-gradient(
+    circle at center,
+    var(--amber) 0 9px,
+    var(--amber-ink) 9px 11px,
+    transparent 11.5px
+  );
+}
+
+.dual-range input[type="range"]:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--amber);
+  outline-offset: -9px;
+}
+
+.dual-range input[type="range"]:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--amber);
+  outline-offset: -9px;
+}
+
+.dual-range input[type="range"]:disabled::-webkit-slider-thumb {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.dual-range input[type="range"]:disabled::-moz-range-thumb {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 @keyframes bulkuk-nav-progress {

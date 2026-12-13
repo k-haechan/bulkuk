@@ -12,8 +12,8 @@
 --                         퇴사자에게 새로 배정하는 것은 계속 거부한다.
 --
 -- Supabase 는 public 테이블에 anon · authenticated · service_role 기본 권한(ALL)을 주고, 마이그레이션은
--- 두 테이블에서 anon 권한만 회수한다. CI 의 빈 PostgreSQL 에는 그 기본 권한이 없으므로 같은 권한을
--- 여기서 준다(ROLLBACK 으로 되돌아간다).
+-- 두 테이블에서 anon 권한 전부와 authenticated 의 TRUNCATE · REFERENCES · TRIGGER 만 회수한다.
+-- CI 부트스트랩이 같은 기본 권한을 걸어 두므로 여기서 따로 주지 않는다.
 --
 -- 사례마다 쓰기 한 번과 읽기 한 번을 실행하고 결과를 기대값과 비교한다. 쓰기는 매번 되돌리므로
 -- 모든 사례가 같은 고정 데이터에서 시작하고, 실패한 사례를 마지막에 한꺼번에 보여 준다.
@@ -22,8 +22,6 @@
 \set ON_ERROR_STOP on
 
 BEGIN;
-
-GRANT ALL ON public.supply_requests, public.support_inquiries TO authenticated, service_role;
 
 -- 쓰기(p_write)를 실행하고 반영된 행 수와 읽기(p_read) 결과를 'rows=N 읽은값'으로 돌려준다.
 -- 쓰기가 거부되면 오류 메시지를 돌려준다. 어느 쪽이든 쓰기는 되돌린다.

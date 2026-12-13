@@ -5,7 +5,22 @@ import {
   type ShiftStaffOption,
 } from "@/components/shifts/ShiftsClient";
 import { requireActiveSession } from "@/lib/auth/session";
-import { loadStoreOperationStates } from "@/lib/operations/server-lookups";
+import {
+  loadConfirmedPayrollMonths,
+  loadStoreOperationStates,
+} from "@/lib/operations/server-lookups";
+import {
+  isOperationHistoryComplete,
+  toWeekAttendances,
+  type DayOperation,
+  type WeekAttendanceRow,
+} from "@/lib/shifts/day-records";
+import { hasGrantedOpenPermission } from "@/lib/shifts/open-permission";
+import {
+  SHIFT_TIME_DEFAULT_COLUMNS,
+  toShiftTimeDefaults,
+  type ShiftTimeDefaultsRow,
+} from "@/lib/shifts/time-range";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import type { UserRole } from "@/types/auth";
@@ -89,7 +104,8 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
     myUpcomingShiftsRes,
     operationStatesRes,
     attRes,
-    payrollRunsRes,
+    confirmedMonthsRes,
+    shiftDefaultsRes,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -147,14 +163,30 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
     }),
     supabase
       .from("attendance_logs")
-      .select("profile_id, business_date, no_open_resolution")
+      .select(
+        "profile_id, business_date, clock_in_at, clock_out_at, break_minutes, status, no_open_resolution",
+      )
       .eq("store_id", profile.storeId)
       .gte("business_date", minLookupDate),
+    // payroll_runs 의 RLS 는 사장 전용이라 매니저 세션으로는 읽을 수 없다. 사장·매니저는
+    // 서버 전용 조회로 확정한 달을 읽는다. 크루 화면은 이 값을 쓰지 않아 조회하지 않는다.
+    // 읽지 못하면 잠금 표시 없이 그리고 저장은 RPC 가 PAYROLL_LOCKED 로 거부한다.
+    // (#64 · ADR-0027)
+    loadConfirmedPayrollMonths({
+      sessionClient: supabase,
+      actorAuthUserId: session.authUserId,
+      storeId: profile.storeId,
+      role: profile.role,
+    }),
+    // 기본 근무 시간은 따로 읽는다. 열을 못 읽어도(마이그레이션 적용 전 등)
+    // 근무표는 그대로 뜨고 슬라이더만 코드 기본값으로 시작한다. (Issue #80)
     supabase
-      .from("payroll_runs")
-      .select("year_month")
-      .eq("store_id", profile.storeId),
+      .from("stores")
+      .select(SHIFT_TIME_DEFAULT_COLUMNS)
+      .eq("id", profile.storeId)
+      .maybeSingle<ShiftTimeDefaultsRow>(),
   ]);
+  const shiftTimeDefaults = toShiftTimeDefaults(shiftDefaultsRes.data);
 
   const profileMap = new Map<string, ProfileRow>();
   const staffOptions: ShiftStaffOption[] = [];
@@ -180,20 +212,30 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       .map((op) => op.businessDate),
   );
   const lockedMonthSet = new Set(
-    ((payrollRunsRes.data ?? []) as { year_month: string }[]).map(
-      (r) => r.year_month,
-    ),
+    confirmedMonthsRes.ok ? confirmedMonthsRes.months : [],
   );
+  const attendanceRows = (attRes.data ?? []) as WeekAttendanceRow[];
   const attendedKeys = new Set<string>();
-  for (const row of (attRes.data ?? []) as {
-    profile_id: string;
-    business_date: string;
-    no_open_resolution: string | null;
-  }[]) {
+  for (const row of attendanceRows) {
     if (row.no_open_resolution !== "VOID") {
       attendedKeys.add(`${row.profile_id}:${row.business_date}`);
     }
   }
+  // 주간 캘린더에 보여 줄 출퇴근 기록과 영업일 상태(Issue #74).
+  // 크루는 RLS에 따라 본인 출퇴근 기록만 받는다.
+  const weekAttendances = toWeekAttendances(
+    attendanceRows,
+    weekDates,
+    (profileId) => profileMap.get(profileId)?.name,
+  );
+  const weekOperations: DayOperation[] = operationStates
+    .filter((op) => weekDates.includes(op.businessDate))
+    .map((op) => ({
+      businessDate: op.businessDate,
+      status: op.status,
+      openedAt: op.openedAt,
+      closedAt: op.closedAt,
+    }));
 
   function mapShift(row: ShiftRow): ShiftItemData {
     return {
@@ -203,7 +245,10 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       businessDate: row.business_date,
       scheduledStartAt: row.scheduled_start_at,
       scheduledEndAt: row.scheduled_end_at,
-      isOpenShift: row.is_open_shift,
+      isOpenShift: hasGrantedOpenPermission(
+        row.is_open_shift,
+        profileMap.get(row.profile_id)?.role,
+      ),
       isAbsent: row.is_absent,
       absentNote: row.absent_note,
       requestStatus: row.request_status,
@@ -256,6 +301,11 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       initialTab={initialTab}
       closedDates={Array.from(closedDateSet)}
       lockedMonths={Array.from(lockedMonthSet)}
+      operations={weekOperations}
+      operationsLoaded={isOperationHistoryComplete(operationStatesRes, isAdmin)}
+      weekAttendances={weekAttendances}
+      attendancesLoaded={!attRes.error}
+      shiftTimeDefaults={shiftTimeDefaults}
       staffOptions={staffOptions}
       weekShifts={weekShifts}
       requestShifts={requestShifts}

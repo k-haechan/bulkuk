@@ -50,6 +50,7 @@ import {
   setDraftManualChecked,
 } from "@/lib/operations/close-wizard-draft";
 import { useCloseWizardDraft } from "@/lib/operations/use-close-wizard-draft";
+import type { ShiftTimeDefaults } from "@/lib/shifts/time-range";
 import { formatBusinessDateKr, formatKstTime } from "@/lib/time/format";
 
 export interface CloseWorkerRow {
@@ -81,6 +82,8 @@ interface CloseWizardClientProps {
   openedAt: string;
   openedByName: string;
   isPayrollLocked: boolean;
+  /** 근태 보정 창에 채워 둘 매장 기본 근무 시간(#47). */
+  shiftTimeDefaults: ShiftTimeDefaults;
   workerRows: CloseWorkerRow[];
   closeManuals: OperationManualItem[];
   pendingSuppliesCount: number;
@@ -97,6 +100,7 @@ export function CloseWizardClient({
   openedAt,
   openedByName,
   isPayrollLocked,
+  shiftTimeDefaults,
   workerRows,
   closeManuals,
   pendingSuppliesCount,
@@ -1086,6 +1090,7 @@ export function CloseWizardClient({
       {/* Modals */}
       <AdjustAttendanceSheet
         target={adjustTarget}
+        shiftTimeDefaults={shiftTimeDefaults}
         onClose={() => setAdjustTarget(null)}
         onSuccess={(message) => {
           if (adjustTarget) {

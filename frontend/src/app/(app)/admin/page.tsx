@@ -4,9 +4,10 @@ import {
   type AdminTabKey,
 } from "@/components/admin/AdminPanelClient";
 import type {
-  AdminPayrollMonthData,
+  AdminPayrollState,
   AdminPayrollTargetRow,
 } from "@/components/admin/AdminPayrollTab";
+import type { AdminShiftDefaultsState } from "@/components/admin/AdminShiftDefaultsSection";
 import type { AdminStoreSettingsState } from "@/components/admin/AdminStoreSettingsTab";
 import {
   assembleAdminStaffList,
@@ -26,6 +27,11 @@ import {
   type PayTermInput,
   type QualifyingAttendanceInput,
 } from "@/lib/payroll/calc";
+import {
+  SHIFT_TIME_DEFAULT_COLUMNS,
+  toShiftTimeDefaults,
+  type ShiftTimeDefaultsRow,
+} from "@/lib/shifts/time-range";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import { getKstYearMonth } from "@/lib/time/format";
@@ -75,8 +81,9 @@ async function loadAdminData(
   selectedMonth: string,
 ): Promise<{
   staffResult: AdminStaffLoadResult;
-  payrollData: AdminPayrollMonthData;
+  payrollData: AdminPayrollState;
   storeSettings: AdminStoreSettingsState;
+  shiftDefaults: AdminShiftDefaultsState;
 }> {
   const supabase = await createSupabaseServerClient();
   const { monthStart, monthEnd } = getMonthBounds(selectedMonth);
@@ -95,6 +102,7 @@ async function loadAdminData(
     snapshotsRes,
     monthAttRes,
     closedOpsRes,
+    shiftDefaultsRes,
   ] = await Promise.all([
     supabase
       .from("stores")
@@ -155,6 +163,12 @@ async function loadAdminData(
       .eq("status", "CLOSED")
       .gte("business_date", monthStart)
       .lte("business_date", monthEnd),
+    // 기본 근무 시간은 GPS 설정과 따로 읽는다. 이 열을 못 읽어도 GPS 설정은 그대로 쓴다. (Issue #80)
+    supabase
+      .from("stores")
+      .select(SHIFT_TIME_DEFAULT_COLUMNS)
+      .eq("id", storeId)
+      .maybeSingle<ShiftTimeDefaultsRow>(),
   ]);
 
   const profiles = (profilesRes.data as AdminProfileRow[] | null) ?? [];
@@ -216,6 +230,19 @@ async function loadAdminData(
     attByProfile.set(a.profile_id, list);
   }
 
+  // 하나라도 읽지 못하면 그 값을 빈 목록으로 읽지 않는다. 마감한 영업일을 못 읽으면 시급제가 0원,
+  // 확정 기록을 못 읽으면 확정한 달이 미확정으로 보이고, 지급 대상이 비면 조정 초안이 빠진 채
+  // 확정할 수 있게 된다. (Issue #64)
+  const payrollReadFailed = Boolean(
+    profilesRes.error ||
+      payProfilesRes.error ||
+      payTermsRes.error ||
+      payrollRunRes.error ||
+      snapshotsRes.error ||
+      monthAttRes.error ||
+      closedOpsRes.error,
+  );
+
   const payrollRun = payrollRunRes.data;
   const snapshots = (snapshotsRes.data ?? []) as SnapshotRow[];
   const snapshotByProfile = new Map<string, SnapshotRow>();
@@ -237,6 +264,7 @@ async function loadAdminData(
         name: p.name,
         role: p.role,
         isActive: p.is_active,
+        employmentStartedOn: pp?.employment_started_on ?? null,
         employmentEndedOn: pp?.employment_ended_on ?? null,
         payType: snap.pay_type_snapshot,
         totalWorkMinutes: snap.total_work_minutes,
@@ -272,6 +300,7 @@ async function loadAdminData(
       name: p.name,
       role: p.role,
       isActive: p.is_active,
+      employmentStartedOn: pp?.employment_started_on ?? null,
       employmentEndedOn: pp?.employment_ended_on ?? null,
       payType: est.payType,
       totalWorkMinutes: est.totalWorkMinutes,
@@ -289,14 +318,17 @@ async function loadAdminData(
 
   return {
     staffResult,
-    payrollData: {
-      selectedMonth,
-      availableMonths,
-      isConfirmable: isPayrollMonthConfirmable(selectedMonth),
-      isConfirmed: Boolean(payrollRun),
-      confirmedAt: payrollRun?.confirmed_at ?? null,
-      rows: payrollRows,
-    },
+    payrollData: payrollReadFailed
+      ? { status: "UNAVAILABLE", selectedMonth, availableMonths }
+      : {
+          status: "LOADED",
+          selectedMonth,
+          availableMonths,
+          isConfirmable: isPayrollMonthConfirmable(selectedMonth),
+          isConfirmed: Boolean(payrollRun),
+          confirmedAt: payrollRun?.confirmed_at ?? null,
+          rows: payrollRows,
+        },
     // 매장을 읽지 못하면 좌표를 지어 채우지 않는다. 그 값을 저장하면 매장 위치가 바뀌어
     // 모든 GPS 출퇴근 체크가 실패한다. (#63 결정 14)
     storeSettings:
@@ -309,6 +341,14 @@ async function loadAdminData(
               longitude: storeRes.data.longitude,
               allowedRadiusM: storeRes.data.allowed_radius_m,
             },
+          },
+    // 읽지 못한 값을 코드 기본값으로 채워 보여 주면 저장할 때 실제 값을 덮어쓴다.
+    shiftDefaults:
+      shiftDefaultsRes.error || !shiftDefaultsRes.data
+        ? { status: "UNAVAILABLE" }
+        : {
+            status: "LOADED",
+            defaults: toShiftTimeDefaults(shiftDefaultsRes.data),
           },
   };
 }
@@ -324,11 +364,8 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
       ? params.month
       : currentYearMonth;
 
-  const { staffResult, payrollData, storeSettings } = await loadAdminData(
-    session.profile.storeId,
-    businessDate,
-    selectedMonth,
-  );
+  const { staffResult, payrollData, storeSettings, shiftDefaults } =
+    await loadAdminData(session.profile.storeId, businessDate, selectedMonth);
 
   return (
     <AdminPanelClient
@@ -340,6 +377,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
       initialTab={initialTab}
       payrollData={payrollData}
       storeSettings={storeSettings}
+      shiftDefaults={shiftDefaults}
     />
   );
 }

@@ -194,9 +194,6 @@ export function mapStaffRpcError(errorMessage: string): string {
   if (msg.includes("CONFLICTING_CLEAR_AND_VALUE")) {
     return "같은 항목을 지우면서 동시에 새 값으로 바꿀 수는 없습니다.";
   }
-  if (msg.includes("CANNOT_CLEAR_END_DATE_OF_INACTIVE_STAFF")) {
-    return "이미 퇴사 처리된 직원의 퇴사일은 지울 수 없습니다.";
-  }
   if (msg.includes("PAY_TERM_CONFLICT_WITH_LATER_TERM")) {
     return "이후에 적용되는 월중 시급 조건과 맞지 않습니다. 급여 형태·절사 단위는 그 조건과 같아야 합니다.";
   }

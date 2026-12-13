@@ -94,7 +94,7 @@ function getWorkerBadge(row: TodayStaffRow): {
     };
   }
   return {
-    label: row.isOpenShift ? "오픈 담당 · 예정" : "출근 예정",
+    label: row.isOpenShift ? "오픈 권한 · 예정" : "출근 예정",
     className: row.isOpenShift
       ? "bg-[#473b25] text-status-gold"
       : "bg-[#33362f] text-ink-muted",
@@ -256,7 +256,7 @@ export function HomeDashboardClient({
               <span className="inline-flex items-center gap-1.5 rounded-md bg-[#473b25] px-2.5 py-0.5 text-xs font-semibold text-status-gold">
                 <Store className="h-3.5 w-3.5" aria-hidden="true" />
                 {isCrewOpenShiftToday
-                  ? "오늘 오픈 담당 배정됨"
+                  ? "오늘 오픈 권한 지정됨"
                   : "매장 오픈 대기"}
               </span>
               <h2 className="mt-2 text-lg font-extrabold tracking-tight text-ink-primary">

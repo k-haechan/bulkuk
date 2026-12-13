@@ -4,12 +4,12 @@ import { useState, useTransition } from "react";
 import { AlertTriangle, Clock, X } from "lucide-react";
 import { adjustAttendanceAction } from "@/app/actions/operations";
 import { runAction } from "@/lib/actions/run-action";
-import { resolveDefaultClockOut } from "@/lib/operations/adjust-defaults";
 import {
-  buildKstTimestamp,
-  extractKstTimeParts,
-  formatBusinessDateKr,
-} from "@/lib/time/format";
+  resolveDefaultClockIn,
+  resolveDefaultClockOut,
+} from "@/lib/operations/adjust-defaults";
+import type { ShiftTimeDefaults } from "@/lib/shifts/time-range";
+import { buildKstTimestamp, formatBusinessDateKr } from "@/lib/time/format";
 
 export interface AdjustAttendanceTarget {
   targetProfileId: string;
@@ -23,16 +23,22 @@ export interface AdjustAttendanceTarget {
   /**
    * `COMPLETED_CORRECTION`은 출퇴근이 모두 기록된 근태를 고친다. `FULL_ENTRY`는 근태 기록이
    * 없어 근무 예정 시각을 채워 둔 경우라 휴게만 바꿔도 새 기록을 만든다.
+   * `VOID_RECOVERY`는 오픈 없는 날 미근무로 확인한 기록을 실제 근무로 되돌린다(#64).
    */
   mode:
     | "CLOCK_OUT_ONLY"
     | "FULL_ENTRY"
     | "COMPLETED_CORRECTION"
-    | "NO_OPEN_RESOLUTION";
+    | "NO_OPEN_RESOLUTION"
+    | "VOID_RECOVERY";
+  /** `VOID_RECOVERY`에서 보여 줄, 미근무로 확인할 때 남긴 사유. */
+  voidReason?: string | null;
 }
 
 interface AdjustAttendanceSheetProps {
   target: AdjustAttendanceTarget | null;
+  /** 기록도 근무 예정 시각도 없을 때 채워 둘 매장 기본 근무 시간(#47). */
+  shiftTimeDefaults: ShiftTimeDefaults;
   onClose: () => void;
   onSuccess: (message: string) => void;
 }
@@ -49,8 +55,15 @@ const VOID_REASON_CHIPS = [
   "출근 취소 · 실제 미근무",
 ];
 
+const RECOVERY_REASON_CHIPS = [
+  "미근무 처리 착오",
+  "실제 근무 확인",
+  "현장 확인 후 보정",
+];
+
 export function AdjustAttendanceSheet({
   target,
+  shiftTimeDefaults,
   onClose,
   onSuccess,
 }: AdjustAttendanceSheetProps) {
@@ -60,6 +73,7 @@ export function AdjustAttendanceSheet({
     <AdjustAttendanceSheetInner
       key={`${target.targetProfileId}-${target.businessDate}-${target.mode}`}
       target={target}
+      shiftTimeDefaults={shiftTimeDefaults}
       onClose={onClose}
       onSuccess={onSuccess}
     />
@@ -68,22 +82,33 @@ export function AdjustAttendanceSheet({
 
 function AdjustAttendanceSheetInner({
   target,
+  shiftTimeDefaults,
   onClose,
   onSuccess,
 }: {
   target: AdjustAttendanceTarget;
+  shiftTimeDefaults: ShiftTimeDefaults;
   onClose: () => void;
   onSuccess: (message: string) => void;
 }) {
-  const initialIn = target.existingClockInAt
-    ? extractKstTimeParts(target.existingClockInAt, target.businessDate)
-    : { hhmm: "17:00", nextDay: false };
+  // 채워 둘 시각의 우선순위: 실제 기록 > 근무 예정 시각 > 매장 기본 근무 시간(#47).
+  // 시트를 열 때 한 번만 정한다. 열려 있는 동안 값이 바뀌면 "휴게만 고쳤는지" 판단이 흔들린다.
+  const [initialIn] = useState(() =>
+    resolveDefaultClockIn({
+      businessDate: target.businessDate,
+      existingClockInAt: target.existingClockInAt,
+      shiftTimeDefaults,
+    }),
+  );
   // 채워 둘 퇴근 시각이 아직 오지 않은 시각이면 서버가 거부하므로 현재 시각으로 바꾼다.
-  // 시계는 시트를 열 때 한 번만 읽는다(렌더마다 값이 바뀌지 않도록 지연 초기화).
   const [initialOut] = useState(() =>
     resolveDefaultClockOut({
       businessDate: target.businessDate,
       existingClockOutAt: target.existingClockOutAt,
+      // 예정 시각을 채운 `FULL_ENTRY`의 값은 기록된 출근이 아니지만, 그때는 퇴근 예정 시각도
+      // 함께 넘어와 이 값을 쓰지 않는다.
+      existingClockInAt: target.existingClockInAt,
+      shiftTimeDefaults,
       now: new Date(),
     }),
   );
@@ -102,7 +127,9 @@ function AdjustAttendanceSheetInner({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const isNoOpen = target.mode === "NO_OPEN_RESOLUTION";
+  const isRecovery = target.mode === "VOID_RECOVERY";
+  // 복구도 오픈 없는 날 확인과 같은 서버 경로를 쓰며, 결과는 항상 실제 근무(WORKED)다.
+  const isNoOpen = target.mode === "NO_OPEN_RESOLUTION" || isRecovery;
   const needsTimes = !isNoOpen || resolution === "WORKED";
   const showBreakInput = target.payType === "HOURLY" && needsTimes;
 
@@ -199,9 +226,11 @@ function AdjustAttendanceSheetInner({
       }
 
       onSuccess(
-        isNoOpen && resolution === "VOID"
-          ? `${target.targetName}님의 미연결 출근 기록을 미근무(무효) 처리했어요.`
-          : `${target.targetName}님의 출퇴근 기록을 보정했어요.`,
+        isRecovery
+          ? `${target.targetName}님의 미근무 기록을 실제 근무로 복구했어요.`
+          : isNoOpen && resolution === "VOID"
+            ? `${target.targetName}님의 미연결 출근 기록을 미근무(무효) 처리했어요.`
+            : `${target.targetName}님의 출퇴근 기록을 보정했어요.`,
       );
       onClose();
     });
@@ -249,7 +278,22 @@ function AdjustAttendanceSheetInner({
             </div>
           )}
 
-          {isNoOpen && (
+          {isRecovery && (
+            <div className="space-y-1 rounded-[10px] border border-[#6b5732] bg-[#2b2519] p-3 text-xs leading-relaxed text-ink-muted">
+              <p className="font-bold text-status-gold">
+                미근무로 확인한 기록을 실제 근무로 복구합니다
+              </p>
+              <p>
+                실제 출퇴근 시각을 확인해 저장하면 이 영업일 근무가 급여에
+                반영됩니다.
+              </p>
+              {target.voidReason && (
+                <p className="break-words">미근무 확인 사유: {target.voidReason}</p>
+              )}
+            </div>
+          )}
+
+          {isNoOpen && !isRecovery && (
             <div className="space-y-1.5">
               <span className="text-xs font-semibold text-ink-primary">
                 오픈 없이 지난 출근 기록 처리
@@ -381,9 +425,11 @@ function AdjustAttendanceSheetInner({
               보정 사유 <span className="text-status-rose">*</span>
             </span>
             <div className="flex flex-wrap gap-1.5">
-              {(isNoOpen && resolution === "VOID"
-                ? VOID_REASON_CHIPS
-                : REASON_CHIPS
+              {(isRecovery
+                ? RECOVERY_REASON_CHIPS
+                : isNoOpen && resolution === "VOID"
+                  ? VOID_REASON_CHIPS
+                  : REASON_CHIPS
               ).map((chip) => (
                 <button
                   key={chip}
@@ -405,7 +451,11 @@ function AdjustAttendanceSheetInner({
               maxLength={200}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="예: 퇴근 체크 누락으로 현장 확인 후 직접 기입"
+              placeholder={
+                isRecovery
+                  ? "예: 미근무로 잘못 처리해 실제 근무로 복구"
+                  : "예: 퇴근 체크 누락으로 현장 확인 후 직접 기입"
+              }
               className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm text-ink-primary placeholder:text-ink-muted/60 focus:border-accent-amber focus:outline-none"
             />
           </div>
@@ -417,9 +467,11 @@ function AdjustAttendanceSheetInner({
           >
             {isPending
               ? "저장 중…"
-              : isNoOpen && resolution === "VOID"
-                ? "미근무(무효)로 확정하기"
-                : "보정 기록 저장하기"}
+              : isRecovery
+                ? "실제 근무로 복구하기"
+                : isNoOpen && resolution === "VOID"
+                  ? "미근무(무효)로 확정하기"
+                  : "보정 기록 저장하기"}
           </button>
         </form>
       </div>

@@ -69,7 +69,6 @@ window.BKShell = (() => {
     payroll: '<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a3 3 0 0 0 0 6h6"/><circle cx="16" cy="13" r=".7"/>',
     admin: '<path d="M3 6h7m5 0h6M3 12h2m6 0h10M3 18h10m5 0h3"/><circle cx="12.5" cy="6" r="2.5"/><circle cx="8" cy="12" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/>',
     support: '<path d="M21 12a9 9 0 1 1-3.2-6.9L21 4v8Z"/><path d="M9.5 10.5a2.5 2.5 0 0 1 4.8.8c0 1.4-2.3 1.7-2.3 3.2"/><path d="M12 17.5h.01"/>',
-    bell: '<path d="M4 17h16c-2-2-2-4-2-7a6 6 0 0 0-12 0c0 3 0 5-2 7Zm6 3a2 2 0 0 0 4 0"/>',
     people: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a6.5 6.5 0 0 1 13 0v2m2-15a3.5 3.5 0 0 1 0 7m2 2a5 5 0 0 1 3 5"/>',
     checkUser: '<circle cx="8.5" cy="8" r="3.5"/><path d="M2 20v-2a6.5 6.5 0 0 1 11-4.5m2 2 2.4 2.4L22 13"/>',
     alert: '<path d="m10.5 4-8 14a1.5 1.5 0 0 0 1.3 2.3h16.4a1.5 1.5 0 0 0 1.3-2.3l-8-14a1.7 1.7 0 0 0-3 0Z"/><path d="M12 9v4m0 3h.01"/>',
@@ -112,6 +111,65 @@ window.BKShell = (() => {
   function inputText(label, field, opts = "") {
     return '<label class="field">' + e(label) + '<input name="' + field + '" ' + opts + "></label>";
   }
+
+  /* 근무 시간 슬라이더: 손잡이 2개로 출근·퇴근 시각을 고른다 (구현: ShiftTimeRangeSlider.tsx).
+     값은 영업일 0시부터 지난 분이라 자정을 넘긴 퇴근도 숫자 하나로 표현된다 (익일 01:00 = 1500). */
+  const RANGE_STEP = 30;
+  const RANGE_KEYS = { ArrowLeft: -30, ArrowDown: -30, ArrowRight: 30, ArrowUp: 30, PageDown: -60, PageUp: 60 };
+  const rangeText = (start, end) => BK.longTime(start) + " ~ " + BK.longTime(end);
+  const rangeDuration = m => (m >= 60 ? Math.floor(m / 60) + "시간" : "") + (m % 60 ? (m >= 60 ? " " : "") + m % 60 + "분" : "");
+  const rangeFill = (min, max, start, end) =>
+    "left:" + ((start - min) / (max - min)) * 100 + "%;width:" + Math.max(((end - start) / (max - min)) * 100, 0) + "%";
+  // 두 손잡이가 겹쳤을 때 오른쪽 절반에서는 출근 손잡이를 위에 둬야 왼쪽으로 끌어 풀 수 있다.
+  const startOnTop = (min, max, start) => start - min > (max - min) / 2;
+
+  function timeRange(o) {
+    // 기본 축은 낮 12:00 ~ 익일 06:00. 축에 담기지 않는 기존 일정은 정시 단위로 넓혀 담는다.
+    const min = Math.min(720, Math.floor(o.start / 60) * 60);
+    const max = Math.max(1800, Math.ceil(o.end / 60) * 60);
+    let ticks = "";
+    for (let m = Math.ceil(min / 180) * 180; m <= max; m += 180) {
+      ticks += '<span style="left:' + ((m - min) / (max - min)) * 100 + '%">' + String(Math.floor(m / 60) % 24).padStart(2, "0") + "</span>";
+    }
+    const top = startOnTop(min, max, o.start);
+    // step 은 1분이다. 30분으로 두면 브라우저가 23:10 같은 기존 값을 손대지 않아도 바꿔 버린다.
+    const thumb = (which, name, label, value, z) =>
+      '<input type="range" data-thumb="' + which + '" name="' + e(name) + '" min="' + min + '" max="' + max + '" step="1" value="' + value +
+      '" aria-label="' + e(label) + '" style="z-index:' + z + '">';
+    return '<div class="timerange" role="group" aria-label="' + e(o.label) + '">' +
+      '<div class="timerange-head"><span>' + e(o.label) + "</span><span><output>" + rangeText(o.start, o.end) + "</output><small>" + rangeDuration(o.end - o.start) + "</small></span></div>" +
+      '<div class="dual-range"><div class="dual-range-track" aria-hidden="true"><i style="' + rangeFill(min, max, o.start, o.end) + '"></i></div>' +
+      thumb("start", o.startName, o.startLabel, o.start, top ? 2 : 1) +
+      thumb("end", o.endName, o.endLabel, o.end, top ? 1 : 2) + "</div>" +
+      '<div class="timerange-ticks" aria-hidden="true">' + ticks + "</div></div>";
+  }
+
+  // 옮긴 손잡이만 30분 단위로 맞추고 반대쪽은 건드리지 않는다. 출근·퇴근 사이는 30분 이상 띄운다.
+  function moveRangeThumb(input, raw) {
+    const wrap = input.closest(".timerange");
+    const startEl = wrap.querySelector('[data-thumb="start"]');
+    const endEl = wrap.querySelector('[data-thumb="end"]');
+    const min = Number(input.min);
+    const max = Number(input.max);
+    const snapped = Math.round(raw / RANGE_STEP) * RANGE_STEP;
+    if (input === startEl) {
+      const latest = Math.floor((Number(endEl.value) - RANGE_STEP) / RANGE_STEP) * RANGE_STEP;
+      startEl.value = Math.max(min, Math.min(snapped, latest));
+    } else {
+      const earliest = Math.ceil((Number(startEl.value) + RANGE_STEP) / RANGE_STEP) * RANGE_STEP;
+      endEl.value = Math.min(max, Math.max(snapped, earliest));
+    }
+    const start = Number(startEl.value);
+    const end = Number(endEl.value);
+    wrap.dataset.touched = "1";
+    wrap.querySelector("output").textContent = rangeText(start, end);
+    wrap.querySelector(".timerange-head small").textContent = rangeDuration(end - start);
+    wrap.querySelector(".dual-range-track i").style.cssText = rangeFill(min, max, start, end);
+    const top = startOnTop(min, max, start);
+    startEl.style.zIndex = top ? 2 : 1;
+    endEl.style.zIndex = top ? 1 : 2;
+  }
+
   function heading(title, sub, controls = "") {
     return '<div class="pagehead"><div><h1>' + title + "</h1><p>" + sub + "</p></div>" + controls + "</div>";
   }
@@ -142,7 +200,7 @@ window.BKShell = (() => {
     return "<div>" + rows.map(r => {
       const p = BK.member(st, r.emp);
       return '<div class="staffrow">' + avatar(p) +
-        '<div class="staffname"><strong>' + e(p.name) + "</strong> <small>" + BK.roles[p.role] + (r.open ? " · 오픈" : "") + "</small></div>" +
+        '<div class="staffname"><strong>' + e(p.name) + "</strong> <small>" + BK.roles[p.role] + (BK.openGranted(st, r) ? " · 오픈 권한" : "") + "</small></div>" +
         '<span class="range">' + BK.time(r.start) + " – " + BK.time(r.end) + "</span>" +
         '<span class="statuscol">' + attStatus(st, r) + "</span></div>";
     }).join("") + "</div>";
@@ -390,7 +448,6 @@ window.BKShell = (() => {
         '<div class="crumb">' + ic("ops", 16) + " 송리단길 벌컥 <b>/</b> <strong>" + e(routeTitle) + "</strong></div>" +
         '<div class="topright">' +
         '<button type="button" class="iconbtn ' + (config.route.startsWith("/support") ? "active-ico" : "") + '" data-act="nav:/support" aria-label="개발자 문의">' + ic("support", 18) + '<span class="ico-label">문의</span></button>' +
-        '<button type="button" class="iconbtn bell" data-act="notifications" aria-label="알림">' + ic("bell", 18) + (ctx.waiting().length && ctx.isLead() ? "<i></i>" : "") + "</button>" +
         '<span class="vline"></span>' +
         '<button type="button" class="person" data-act="role" aria-label="역할 및 시나리오 전환">' + avatar(p) + "<span>" + e(p.name) + " <small>" + BK.roles[p.role] + "</small></span>" + ic("down", 14) + "</button>" +
         '</div></header><main id="main" tabindex="-1"></main></div>' +
@@ -415,7 +472,7 @@ window.BKShell = (() => {
         { id: "mgr-locked", title: "급여 확정 월 근태 잠금", desc: "정산이 끝난 달의 과거 근태 수정 차단 (409)", route: "/operations/close", state: "payroll-locked", badge: "예외", tone: "rose", edge: true }
       ],
       s: [
-        { id: "crew-before", title: "오픈 담당 · 오픈 전 홈 (4탭)", desc: "오픈 담당 크루에게 전달사항·체크리스트 최상단 노출", route: "/", state: "before-open", badge: "오픈", tone: "gold" },
+        { id: "crew-before", title: "오픈 권한 · 오픈 전 홈 (4탭)", desc: "오픈 권한을 받은 크루에게 전달사항·체크리스트 최상단 노출", route: "/", state: "before-open", badge: "오픈", tone: "gold" },
         { id: "crew-open", title: "영업 중 운영 홈 (4탭)", desc: "크루 4탭(홈·매장·근무표·내 급여) 기본 화면", route: "/", state: "open", badge: "기본", tone: "green" },
         { id: "crew-unclosed", title: "어제 미마감으로 출근 차단", desc: "전날 마감이 안 끝나 새 출근 체크가 막힌 상태 (409)", route: "/", qs: "sheet=attendance", state: "prev-unclosed", badge: "예외", tone: "rose", edge: true },
         { id: "crew-auth", title: "신규 입사 · 초대 코드 온보딩", desc: "첫 출근 시 카카오 로그인 + 6자리 코드 계정 연결", route: "/auth", badge: "진입", tone: "neutral" },
@@ -470,15 +527,6 @@ window.BKShell = (() => {
         '<label><input type="radio" name="urgency" value="URGENT"><span>긴급 (URGENT · 디스코드 알림)</span></label>' +
         '</div>' +
         '<button class="btn amber wide" type="submit" ' + (st.offline ? "disabled" : "") + '>필요 물품 등록하기</button></form>');
-    }
-
-    function noticeSheet() {
-      let content = "";
-      if (ctx.isLead() && ctx.waiting().length) {
-        content += '<button type="button" class="pick" data-act="requests">' + ic("requests") + "<span><strong>대타·근무 변경 결재 " + ctx.waiting().length + "건</strong><small>요청 내용을 확인하고 승인·반려해 주세요.</small></span>" + ic("chevron", 16) + "</button>";
-      }
-      content += st.events.map(a => '<p class="log">' + e(a.text) + "</p>").join("");
-      ctx.show("실시간 운영 알림", content || empty("새 알림이 없습니다."));
     }
 
     function attendanceSheet(reset = true) {
@@ -621,7 +669,6 @@ window.BKShell = (() => {
         return ctx.repaint();
       }
       if (act === "dismiss") return ctx.closeSheet();
-      if (act === "notifications") return noticeSheet();
       if (act === "attendance") return attendanceSheet(true);
       if (act === "attendance-list") return ctx.show("오늘의 출근 현황", staffList(st, ctx.dayRows()));
       if (act === "issues") {
@@ -703,7 +750,17 @@ window.BKShell = (() => {
     });
 
     document.addEventListener("input", ev => {
+      if (ev.target.matches?.(".dual-range input[type=range]")) moveRangeThumb(ev.target, Number(ev.target.value));
       if (config.onInput) config.onInput(ev.target, ctx);
+    });
+
+    // 슬라이더 입력의 step 이 1분이라 방향키는 직접 30분(PageUp/PageDown 은 1시간)씩 옮긴다.
+    document.addEventListener("keydown", ev => {
+      if (!ev.target.matches?.(".dual-range input[type=range]")) return;
+      const delta = RANGE_KEYS[ev.key];
+      if (delta === undefined) return;
+      ev.preventDefault();
+      moveRangeThumb(ev.target, Number(ev.target.value) + delta);
     });
 
     document.addEventListener("submit", ev => {
@@ -772,7 +829,7 @@ window.BKShell = (() => {
   }
 
   return {
-    ASSETS, resolveImg, PAGE_MAP, TITLES, ic, pill, avatar, btn, inputText, heading, panel,
+    ASSETS, resolveImg, PAGE_MAP, TITLES, ic, pill, avatar, btn, inputText, timeRange, rangeText, heading, panel,
     empty, tabsBar, empName, dateLabel, attStatus, staffList, noteCard, hero,
     metric, manualChecklistHtml, openBlock, monthSelect, buildHref, storeHubTabs,
     supplyQuickCard, openLightbox, mount

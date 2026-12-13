@@ -17,6 +17,14 @@ $$;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 
+-- Supabase 는 public 스키마에 기본 권한을 걸어 둔다. 새로 만드는 테이블·함수·시퀀스에는
+-- anon · authenticated · service_role 권한이 자동으로 붙는다. CI 도 같은 상태에서 시작해야
+-- 마이그레이션이 REVOKE 를 빠뜨렸을 때 "권한이 원래 없음"으로 통과하지 않는다.
+-- 마이그레이션보다 먼저, 마이그레이션을 적용하는 역할로 실행해야 한다(기본 권한은 만든 역할 기준).
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+
 CREATE SCHEMA IF NOT EXISTS auth;
 GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
 
