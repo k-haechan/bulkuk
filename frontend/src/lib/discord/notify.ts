@@ -215,15 +215,20 @@ export function buildAttendanceAdjustedPayload(params: {
   actorRole: UserRole;
   reason: string;
   resolution?: "WORKED" | "VOID" | null;
+  /** 미근무(VOID)로 확인했던 기록을 실제 근무로 되돌린 보정인지 (#64). */
+  recoveredFromVoid?: boolean;
   clockInAt?: string | null;
   clockOutAt?: string | null;
 }): DiscordMessagePayload {
-  const timeText =
+  const adjustedText =
     params.resolution === "VOID"
       ? "미근무(VOID) 처리"
       : params.clockInAt && params.clockOutAt
         ? `${formatKstTime(params.clockInAt)} – ${formatKstTime(params.clockOutAt)}`
         : "시간 보정";
+  const timeText = params.recoveredFromVoid
+    ? `미근무(VOID) 확인 → 실제 근무 복구 · ${adjustedText}`
+    : adjustedText;
 
   return {
     embeds: [

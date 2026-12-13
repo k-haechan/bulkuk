@@ -16,6 +16,10 @@ import {
   notifyDiscord,
 } from "@/lib/discord/notify";
 import { verifyGpsWithinRadius } from "@/lib/gps/verify";
+import {
+  validateBreakMinutesMap,
+  type BreakMapAttendance,
+} from "@/lib/operations/break-minutes";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
@@ -52,12 +56,16 @@ interface CloseStoreRpcResponse {
   urgent_supplies_count: number;
 }
 
-/** adjust_attendance 반환값. 이름·시각은 20261209000100 부터 내려온다. */
+/**
+ * adjust_attendance 반환값. 이름·시각은 20261209000100 부터, 이전 확인 결과
+ * (`previous_resolution`)는 20261217000100 부터 내려온다.
+ */
 interface AdjustAttendanceRpcResponse {
   business_date?: string | null;
   status?: string | null;
   break_minutes?: number | null;
   no_open_resolution?: string | null;
+  previous_resolution?: string | null;
   target_name?: string | null;
   clock_in_at?: string | null;
   clock_out_at?: string | null;
@@ -403,6 +411,10 @@ export async function adjustAttendanceAction(input: {
         actorRole,
         reason,
         resolution: input.noOpenResolution ?? null,
+        // 복구 여부는 화면이 보낸 값이 아니라 RPC 가 잠금 안에서 읽은 이전 확인 결과로 정한다.
+        recoveredFromVoid:
+          result.previous_resolution === "VOID" &&
+          result.no_open_resolution === "WORKED",
         clockInAt: result.clock_in_at ?? input.clockInAt ?? null,
         clockOutAt: result.clock_out_at ?? input.clockOutAt ?? null,
       }),
@@ -414,8 +426,53 @@ export async function adjustAttendanceAction(input: {
   revalidatePath("/operations/close");
   revalidatePath("/payroll");
   revalidatePath("/admin");
+  // 근무표 주간 캘린더는 미근무(VOID) 확인과 복구 결과를 그대로 보여 준다.
+  revalidatePath("/shifts");
 
   return { ok: true };
+}
+
+/**
+ * 마감할 영업일의 근태를 휴게 맵 검증용으로 읽는다(이름과 출퇴근 시각만).
+ * 읽지 못하면 `null`을 돌려주고, 검증은 정수·부호만 본 뒤 나머지를 RPC 에 맡긴다.
+ */
+async function loadBreakMapAttendances(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  storeId: string,
+  operationId: string,
+): Promise<BreakMapAttendance[] | null> {
+  try {
+    const [attRes, profilesRes] = await Promise.all([
+      admin
+        .from("attendance_logs")
+        .select("id, profile_id, clock_in_at, clock_out_at")
+        .eq("store_id", storeId)
+        .eq("operation_id", operationId),
+      admin.from("profiles").select("id, name").eq("store_id", storeId),
+    ]);
+    if (attRes.error || !attRes.data) return null;
+
+    const nameById = new Map<string, string>();
+    for (const row of (profilesRes.data ?? []) as { id: string; name: string }[]) {
+      nameById.set(row.id, row.name);
+    }
+    return (
+      attRes.data as {
+        id: string;
+        profile_id: string;
+        clock_in_at: string | null;
+        clock_out_at: string | null;
+      }[]
+    ).map((row) => ({
+      attendanceId: row.id,
+      profileId: row.profile_id,
+      staffName: nameById.get(row.profile_id) ?? "직원",
+      clockInAt: row.clock_in_at,
+      clockOutAt: row.clock_out_at,
+    }));
+  } catch {
+    return null;
+  }
 }
 
 export async function markShiftAbsentAction(input: {
@@ -482,6 +539,28 @@ export async function closeStoreAction(input: {
   const admin = createSupabaseAdminClient();
   let selfDistanceM: number | null = null;
 
+  // 휴게 맵은 브라우저가 보낸 값이다. RPC 는 값을 정수로 바꾼 뒤에 범위를 검사하므로,
+  // 정수가 아닌 값은 형 변환 오류로 실패해 일반 오류 문구만 나온다. 먼저 검사해 직원 이름이
+  // 들어간 문구로 돌려준다. 범위 조건은 RPC 와 같다(0 이상, 그 근무 시간 이하). (#47)
+  const rawBreakMap: unknown = input.breakMinutesMap;
+  const hasBreakInput =
+    typeof rawBreakMap === "object" &&
+    rawBreakMap !== null &&
+    Object.keys(rawBreakMap).length > 0;
+  const breakCheck = validateBreakMinutesMap(
+    rawBreakMap,
+    hasBreakInput
+      ? await loadBreakMapAttendances(
+          admin,
+          session.profile.storeId,
+          input.operationId,
+        )
+      : null,
+  );
+  if (!breakCheck.ok) {
+    return { ok: false, code: breakCheck.code, message: breakCheck.message };
+  }
+
   if (input.clockOutSelf) {
     if (session.profile.role !== "MANAGER") {
       return {
@@ -535,7 +614,7 @@ export async function closeStoreAction(input: {
     p_actor_auth_user_id: session.authUserId,
     p_operation_id: input.operationId,
     p_attendance_confirmed: input.attendanceConfirmed,
-    p_break_minutes_map: input.breakMinutesMap,
+    p_break_minutes_map: breakCheck.map,
     p_close_checklist_snapshot: input.checklist,
     p_closing_handover_memo: input.noHandoverIssue
       ? null

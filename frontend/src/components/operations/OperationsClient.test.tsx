@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FALLBACK_SHIFT_TIME_DEFAULTS } from "@/lib/shifts/time-range";
+import type { UserRole } from "@/types/auth";
+import { OperationsClient, type VoidedAttendanceItem } from "./OperationsClient";
+
+const actions = vi.hoisted(() => ({
+  adjustAttendanceAction: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+  unstable_rethrow: () => {},
+}));
+
+vi.mock("next/link", () => ({
+  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+
+vi.mock("@/app/actions/operations", () => ({
+  adjustAttendanceAction: actions.adjustAttendanceAction,
+  openStoreAction: vi.fn(),
+}));
+
+vi.mock("@/components/attendance/AttendanceSheet", () => ({
+  AttendanceSheet: () => null,
+}));
+
+// 오픈 없이 지난 12월 1일, 17:05 출근 · 23:10 퇴근 기록을 미근무로 확인해 둔 시급제 크루.
+const VOIDED: VoidedAttendanceItem = {
+  id: "att-kim",
+  profileId: "p-kim",
+  staffName: "김크루",
+  businessDate: "2026-12-01",
+  clockInAt: "2026-12-01T08:05:00.000Z",
+  clockOutAt: "2026-12-01T14:10:00.000Z",
+  breakMinutes: null,
+  payType: "HOURLY",
+  defaultBreakMinutes: 30,
+  isPayrollLocked: false,
+  voidReason: "매장 휴무 · 미근무 오작동",
+  voidedByName: "김사장",
+};
+
+function renderOperations(
+  role: UserRole,
+  voided: VoidedAttendanceItem[] = [VOIDED],
+) {
+  render(
+    <OperationsClient
+      role={role}
+      storeName="벌컥"
+      allowedRadiusM={40}
+      currentBusinessDate="2026-12-08"
+      prevUnclosedDate={null}
+      prevHandover={null}
+      todayOp={null}
+      openManuals={[]}
+      todayShifts={[]}
+      myAttendance={null}
+      hasClockedInToday={false}
+      unlinkedNoOpenAttendances={[]}
+      voidedNoOpenAttendances={voided}
+      shiftTimeDefaults={FALLBACK_SHIFT_TIME_DEFAULTS}
+    />,
+  );
+}
+
+beforeEach(() => {
+  // 12월 8일 20:00 KST.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-08T11:00:00.000Z"));
+  actions.adjustAttendanceAction.mockResolvedValue({ ok: true });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe("오픈·마감 화면: 미근무로 확인한 출근 기록 복구 (Issue #64)", () => {
+  it("사장·매니저에게 미근무 확인 기록과 확인 사유를 보여 주고 실제 근무로 복구한다", async () => {
+    renderOperations("MANAGER");
+
+    const row = screen.getByText("김크루").closest("li") as HTMLElement;
+    expect(within(row).getByText(/김사장 확인 · 사유: 매장 휴무 · 미근무 오작동/)).toBeTruthy();
+    fireEvent.click(within(row).getByRole("button", { name: "실제 근무로 복구" }));
+
+    const sheet = screen.getByRole("dialog");
+    // 복구는 항상 실제 근무다. 미근무를 다시 고르는 선택은 없다.
+    expect(within(sheet).queryByRole("button", { name: "미근무 · 무효 처리" })).toBeNull();
+    expect(within(sheet).getByText(/미근무 확인 사유: 매장 휴무 · 미근무 오작동/)).toBeTruthy();
+    // 실제 기록이 우선이다: 남아 있던 출퇴근 시각과 급여 조건의 기본 휴게를 채운다.
+    expect(within(sheet).getByDisplayValue("17:05")).toBeTruthy();
+    expect(within(sheet).getByDisplayValue("23:10")).toBeTruthy();
+    expect(within(sheet).getByDisplayValue("30")).toBeTruthy();
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "미근무 처리 착오" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "실제 근무로 복구하기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    expect(actions.adjustAttendanceAction).toHaveBeenCalledTimes(1);
+    expect(actions.adjustAttendanceAction).toHaveBeenCalledWith({
+      targetProfileId: "p-kim",
+      businessDate: "2026-12-01",
+      clockInAt: "2026-12-01T08:05:00.000Z",
+      clockOutAt: "2026-12-01T14:10:00.000Z",
+      breakMinutes: 30,
+      reason: "미근무 처리 착오",
+      noOpenResolution: "WORKED",
+    });
+    expect(screen.getByText("김크루님의 미근무 기록을 실제 근무로 복구했어요.")).toBeTruthy();
+  });
+
+  it("사유 없이는 저장할 수 없다", () => {
+    renderOperations("OWNER");
+
+    fireEvent.click(screen.getByRole("button", { name: "실제 근무로 복구" }));
+    const submit = within(screen.getByRole("dialog")).getByRole("button", {
+      name: "실제 근무로 복구하기",
+    }) as HTMLButtonElement;
+
+    expect(submit.disabled).toBe(true);
+    expect(actions.adjustAttendanceAction).not.toHaveBeenCalled();
+  });
+
+  it("급여를 확정한 달의 기록은 복구 버튼 대신 잠금을 보여 준다", () => {
+    renderOperations("OWNER", [{ ...VOIDED, isPayrollLocked: true }]);
+
+    expect(screen.getByText("급여 확정 잠금")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "실제 근무로 복구" })).toBeNull();
+  });
+
+  it("크루에게는 목록을 보여 주지 않는다", () => {
+    renderOperations("CREW");
+
+    expect(screen.queryByText("미근무로 확인한 출근 기록")).toBeNull();
+    expect(screen.queryByRole("button", { name: "실제 근무로 복구" })).toBeNull();
+  });
+
+  it("퇴근 기록이 없으면 그 영업일의 매장 기본 퇴근 시각을 채운다", () => {
+    // 12월 1일은 화요일이다. 평일 기본 퇴근은 23:00.
+    renderOperations("OWNER", [{ ...VOIDED, clockOutAt: null }]);
+
+    fireEvent.click(screen.getByRole("button", { name: "실제 근무로 복구" }));
+    const sheet = screen.getByRole("dialog");
+
+    expect(within(sheet).getByDisplayValue("17:05")).toBeTruthy();
+    expect(within(sheet).getByDisplayValue("23:00")).toBeTruthy();
+  });
+});

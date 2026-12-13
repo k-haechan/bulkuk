@@ -30,6 +30,7 @@ import {
   HandoverPaperCard,
   type HandoverMemoData,
 } from "@/components/operations/HandoverPaperCard";
+import type { ShiftTimeDefaults } from "@/lib/shifts/time-range";
 import type { UserRole } from "@/types/auth";
 import {
   HIGH_ACCURACY_GPS_THRESHOLD_M,
@@ -96,6 +97,14 @@ export interface UnlinkedAttendanceItem {
   isPayrollLocked: boolean;
 }
 
+/** 오픈 없는 날 미근무(VOID)로 확인한 근태. 실제 근무로 되돌릴 수 있다 (#64). */
+export interface VoidedAttendanceItem extends UnlinkedAttendanceItem {
+  breakMinutes: number | null;
+  /** 미근무로 확인할 때 남긴 사유와 확인한 사람. */
+  voidReason: string | null;
+  voidedByName: string | null;
+}
+
 interface OperationsClientProps {
   role: UserRole;
   storeName: string;
@@ -109,6 +118,9 @@ interface OperationsClientProps {
   myAttendance: ActiveAttendanceSummary | null;
   hasClockedInToday: boolean;
   unlinkedNoOpenAttendances: UnlinkedAttendanceItem[];
+  voidedNoOpenAttendances: VoidedAttendanceItem[];
+  /** 근태 보정 창에 채워 둘 매장 기본 근무 시간(#47). */
+  shiftTimeDefaults: ShiftTimeDefaults;
 }
 
 export function OperationsClient({
@@ -124,6 +136,8 @@ export function OperationsClient({
   myAttendance,
   hasClockedInToday,
   unlinkedNoOpenAttendances,
+  voidedNoOpenAttendances,
+  shiftTimeDefaults,
 }: OperationsClientProps) {
   const router = useRouter();
   const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>({});
@@ -858,6 +872,90 @@ export function OperationsClient({
         </section>
       )}
 
+      {/* ADMIN SECTION: no-open attendances confirmed as VOID, recoverable as WORKED (#64) */}
+      {isAdmin && voidedNoOpenAttendances.length > 0 && (
+        <details className="group rounded-[15px] border border-border-line bg-bg-surface p-5">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+            <span className="flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-ink-muted" />
+              <span className="text-sm font-extrabold text-ink-primary">
+                미근무로 확인한 출근 기록
+              </span>
+              <span className="rounded-md bg-[#33362f] px-2 py-0.5 text-xs font-bold tabular-nums text-ink-muted">
+                {voidedNoOpenAttendances.length}건
+              </span>
+            </span>
+            <ChevronDown className="h-4 w-4 text-ink-muted transition-transform group-open:rotate-180" />
+          </summary>
+          <p className="mt-2 text-xs text-ink-muted">
+            오픈 없이 지난 영업일에 미근무(무효)로 확인해 급여에서 뺀 기록입니다.
+            실제로 근무한 날이었다면 급여 확정 전에 실제 근무로 복구해 주세요.
+          </p>
+
+          <ul className="mt-4 space-y-2.5">
+            {voidedNoOpenAttendances.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-border-line bg-bg-elevated px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-ink-primary">
+                      {item.staffName}
+                    </span>
+                    <span className="text-xs font-semibold tabular-nums text-accent-amber">
+                      {formatBusinessDateKr(item.businessDate)}
+                    </span>
+                    <span className="rounded bg-[#46332f] px-1.5 py-0.5 text-[10px] font-bold text-status-rose">
+                      미근무
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs tabular-nums text-ink-muted">
+                    출근 {item.clockInAt ? formatKstTime(item.clockInAt) : "미기입"}{" "}
+                    · 퇴근{" "}
+                    {item.clockOutAt ? formatKstTime(item.clockOutAt) : "미체크"}
+                  </p>
+                  {(item.voidReason || item.voidedByName) && (
+                    <p className="mt-0.5 break-words text-[11px] text-ink-muted">
+                      {item.voidedByName ? `${item.voidedByName} 확인` : "확인"}
+                      {item.voidReason ? ` · 사유: ${item.voidReason}` : ""}
+                    </p>
+                  )}
+                </div>
+
+                {item.isPayrollLocked ? (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[#33362f] px-2.5 py-1.5 text-xs font-semibold text-ink-muted">
+                    <Lock className="h-3.5 w-3.5" />
+                    급여 확정 잠금
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAdjustTarget({
+                        targetProfileId: item.profileId,
+                        targetName: item.staffName,
+                        businessDate: item.businessDate,
+                        payType: item.payType,
+                        defaultBreakMinutes: item.defaultBreakMinutes,
+                        existingClockInAt: item.clockInAt,
+                        existingClockOutAt: item.clockOutAt,
+                        existingBreakMinutes: item.breakMinutes,
+                        mode: "VOID_RECOVERY",
+                        voidReason: item.voidReason,
+                      })
+                    }
+                    className="min-h-[38px] rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-3 text-xs font-bold text-accent-amber hover:bg-[#34392f]"
+                  >
+                    실제 근무로 복구
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       {/* Attendance Modal for non-OWNER pre-open clock-in */}
       <AttendanceSheet
         open={showAttendanceSheet}
@@ -873,6 +971,7 @@ export function OperationsClient({
       {/* Admin No-Open Resolution Modal */}
       <AdjustAttendanceSheet
         target={adjustTarget}
+        shiftTimeDefaults={shiftTimeDefaults}
         onClose={() => setAdjustTarget(null)}
         onSuccess={showToast}
       />

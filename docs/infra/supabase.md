@@ -45,6 +45,7 @@ major_version = 17
 | `20261215000100_m1_session_update_column_guards.sql` | 로그인 세션 직접 수정의 열·값 제한(Issue #64, [ADR-0016](../adr/0016-로그인-세션-직접-수정-열-제한-트리거.md)): `supply_requests`는 물품명·수량 메모·긴급 여부·상태만 바꾸고 구매자·구매 시각은 DB가 채움(`_guard_purchased_supply_request` 확장), `support_inquiries`는 상태·답변 메모만 바꾸고 해결 시각은 DB가 채움(트리거 `trg_support_inquiries_guard_session_update` 추가) |
 | `20261215000200_m1_shift_retired_assignee_edit.sql` | 퇴사자에게 배정된 근무 일정의 시간 정정 허용(Issue #64): `update_shift`가 담당자를 바꾸지 않는 수정에서는 재직 여부를 보지 않고, 퇴사자에게 새로 배정하는 것만 `INVALID_SHIFT_PROFILE`로 거부 |
 | `20261216000100_m1_store_default_shift_hours.sql` | 매장 기본 근무 시간(Issue #80, [ADR-0017](../adr/0017-근무-시간-슬라이더와-오픈-권한-용어.md)): `stores`에 평일·주말 기본 출근·퇴근 예정 시각 열 4개(영업일 00:00 KST부터 센 분, 기본 평일 `1020`~`1380` · 주말 `1020`~`1500`)와 CHECK(30분 단위, `360 <= 출근 < 퇴근 <= 1800`) 추가. 권한은 기존 `stores` RLS(같은 매장 재직자 조회, 사장만 수정)를 그대로 씀 |
+| `20261217000100_m1_void_attendance_recovery.sql` | 미근무(`VOID`) 확인 근태의 실제 근무 복구 보강(Issue #64, [ADR-0021](../adr/0021-미근무-확인-근태-복구와-근태-보정-기본-시각.md)): `adjust_attendance`의 `WORKED` 확인이 휴게 범위를 `INVALID_BREAK_MINUTES`로 검사하고, 반환값에 이전 확인 결과 `previous_resolution`을 추가. 스키마·인자·실행 권한은 그대로 |
 
 ### 2.2 스키마 변경 표준 워크플로우
 

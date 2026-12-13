@@ -9,6 +9,11 @@ import type { UserRole } from "@/types/auth";
 import { requireRole } from "@/lib/auth/session";
 import { resolveEffectiveBreakDefault } from "@/lib/operations/break-minutes";
 import { loadStaffBreakDefaults } from "@/lib/operations/server-lookups";
+import {
+  SHIFT_TIME_DEFAULT_COLUMNS,
+  toShiftTimeDefaults,
+  type ShiftTimeDefaultsRow,
+} from "@/lib/shifts/time-range";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstYearMonth } from "@/lib/time/format";
 
@@ -104,6 +109,7 @@ export default async function OperationsClosePage() {
     manualsRes,
     suppliesRes,
     payrollRunRes,
+    shiftDefaultsRes,
   ] = await Promise.all([
     supabase
       .from("stores")
@@ -153,6 +159,13 @@ export default async function OperationsClosePage() {
       .eq("store_id", profile.storeId)
       .eq("year_month", targetMonth)
       .maybeSingle<{ year_month: string }>(),
+    // 기본 근무 시간은 GPS 설정과 따로 읽는다. 읽지 못해도 마감은 그대로 진행되고
+    // 근태 보정 창만 코드 기본값으로 시작한다. (#47 · #80)
+    supabase
+      .from("stores")
+      .select(SHIFT_TIME_DEFAULT_COLUMNS)
+      .eq("id", profile.storeId)
+      .maybeSingle<ShiftTimeDefaultsRow>(),
   ]);
 
   const profileMap = new Map<string, ProfileRow>();
@@ -248,6 +261,7 @@ export default async function OperationsClosePage() {
       openedAt={openOp.opened_at}
       openedByName={profileMap.get(openOp.opened_by)?.name ?? "담당자"}
       isPayrollLocked={Boolean(payrollRunRes.data)}
+      shiftTimeDefaults={toShiftTimeDefaults(shiftDefaultsRes.data)}
       workerRows={workerRows}
       closeManuals={closeManuals}
       pendingSuppliesCount={pendingSupplies.length}
