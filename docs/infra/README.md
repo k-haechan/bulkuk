@@ -84,7 +84,7 @@ flowchart LR
 
 ## 4. 통합 환경 변수 및 Secrets 매트릭스
 
-### 4.1 Cloudflare Workers 런타임 변수 · Secrets (M1 기준 9종)
+### 4.1 Cloudflare Workers 런타임 변수 · Secrets (M1 기준 9종 + M1.5 선택 4종)
 
 기준 템플릿은 [`frontend/.env.example`](../../frontend/.env.example)입니다. `bulkuk-dev`와 `bulkuk-prod`에 **반드시 환경별 값을 분리 등록**합니다.
 

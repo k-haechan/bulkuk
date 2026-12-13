@@ -59,22 +59,32 @@ BEGIN
     v, '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+', '[가림:이메일]', 'g');
   -- 주민등록번호
   v := regexp_replace(v, '(?<!\d)\d{6}\s*-\s*[1-8]\d{6}(?!\d)', '[가림:주민번호]', 'g');
-  -- 휴대전화 (국가 번호 포함)
+  -- 휴대전화 (국가 번호, 괄호 표기 포함)
   v := regexp_replace(
-    v, '(?<!\d)(?:\+?82[\s.-]*0?|0)1[016789][\s.-]*\d{3,4}[\s.-]*\d{4}(?!\d)',
+    v,
+    '(?<!\d)\(?(?:\+?82[\s.-]*\(?0?\)?[\s.-]*|0)1[016789]\)?[\s.-]*\d{3,4}[\s.-]*\d{4}(?!\d)',
     '[가림:연락처]', 'g');
-  -- 유선 전화
+  -- 유선 전화 (괄호 표기 포함)
   v := regexp_replace(
-    v, '(?<!\d)0\d{1,2}[\s.-]\d{3,4}[\s.-]\d{4}(?!\d)', '[가림:연락처]', 'g');
+    v, '(?<!\d)\(?0\d{1,2}(?:\)\s*|[\s.-])\d{3,4}[\s.-]\d{4}(?!\d)', '[가림:연락처]', 'g');
   -- 계좌·통장 뒤에 오는 숫자
   v := regexp_replace(
     v, '(계좌\s*번호|계좌|통장)([^\d\n]{0,12})\d[\d -]{4,}\d', '\1\2[가림:계좌]', 'g');
-  -- 급여 낱말 뒤에 오는 금액 (단위가 붙었거나, 쉼표가 있거나, 4자리 이상)
+  -- 급여 낱말 뒤에 오는 금액 (단위가 붙었거나("1만 2천원" 포함), 쉼표가 있거나, 4자리 이상).
+  -- 날짜 · 시각의 일부인 숫자(앞뒤가 - / : . 이거나 뒤가 년 · 월 · 일 · 시 · 분)는 금액으로 보지 않는다.
   v := regexp_replace(
     v,
     '(월급여|시급|월급|급여|연봉|일급|주급|일당|수당|임금)([^\d\n]{0,12})'
-      || '(?:\d[\d,.]*\s*(?:만\s*원|천\s*원|원|만|천)|\d{1,3}(?:,\d{3})+|\d{4,})',
+      || '(?:\d[\d,.]*\s*(?:만\s*원|천\s*원|원|만|천)(?:\s*\d[\d,.]*\s*(?:만\s*원|천\s*원|원|만|천))*|\d{1,3}(?:,\d{3})+'
+      || '|(?<![\d/:.-])\d{4,}(?![\d/:.년월일시분-]))',
     '\1\2[가림:금액]', 'g');
+  -- 급여 낱말 앞에 오는 금액 ("12,000원으로 시급 인상")
+  v := regexp_replace(
+    v,
+    '(?:\d[\d,.]*\s*(?:만\s*원|천\s*원|원|만|천)(?:\s*\d[\d,.]*\s*(?:만\s*원|천\s*원|원|만|천))*|\d{1,3}(?:,\d{3})+'
+      || '|(?<![\d/:.-])\d{4,}(?![\d/:.년월일시분-]))'
+      || '([^\d\n]{0,12})(월급여|시급|월급|급여|연봉|일급|주급|일당|수당|임금)',
+    '[가림:금액]\1\2', 'g');
   -- 초대 코드
   v := regexp_replace(
     v, '(초대\s*코드)([^A-Za-z0-9\n]{0,6})[A-Za-z0-9]{6}(?![A-Za-z0-9])', '\1\2[가림:코드]', 'g');
@@ -91,9 +101,11 @@ REVOKE ALL ON FUNCTION public.bot_redact_free_text(text) FROM PUBLIC, anon, auth
 GRANT EXECUTE ON FUNCTION public.bot_redact_free_text(text) TO service_role;
 
 -- ----------------------------------------------------------------------------
--- 1b. 화면 경로 정리
---     쿼리 문자열과 해시를 버리고, 소문자 화면 이름(a-z, 0-9, -)이 아닌 구간은 :id 로 바꾼다.
---     문의 번호·초대 코드·인증 코드처럼 경로에 실린 값이 봇으로 넘어가지 않는다.
+-- 1b. 화면 경로 · 플랫폼 정리
+--     화면 경로는 쿼리 문자열과 해시를 버리고, 앱의 화면 이름으로 알려진 구간만 남긴다.
+--     그 밖의 구간(문의 번호, 초대 코드, 직접 적은 글자 등)은 모두 :id 로 바꾼다.
+--     화면을 새로 추가하면 이 목록에 넣어야 봇에게 화면 이름이 보인다. 넣지 않아도
+--     :id 로 가려질 뿐 값이 새지는 않는다.
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.bot_safe_route_path(p_path text)
 RETURNS text
@@ -105,7 +117,13 @@ AS $$
     WHEN p_path IS NULL OR left(p_path, 1) <> '/' THEN NULL
     ELSE '/' || COALESCE((
       SELECT string_agg(
-        CASE WHEN seg.part ~ '^[a-z][a-z0-9-]{0,30}$' THEN seg.part ELSE ':id' END,
+        CASE
+          WHEN seg.part IN (
+            'admin', 'auth', 'close', 'inactive', 'manuals', 'operations', 'payroll',
+            'recipes', 'shifts', 'store', 'supplies', 'support'
+          ) THEN seg.part
+          ELSE ':id'
+        END,
         '/' ORDER BY seg.ord
       )
       FROM unnest(
@@ -118,6 +136,22 @@ AS $$
     ), '')
   END;
 $$;
+
+-- 플랫폼은 브라우저가 알려 주는 값의 형태일 때만 남긴다. 그 밖의 글자는 싣지 않는다.
+CREATE OR REPLACE FUNCTION public.bot_safe_platform(p_platform text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT CASE
+    WHEN p_platform ~ '^(iPhone|iPad|iPod|MacIntel|Win32|Win64|Android|Linux( (armv[0-9][a-z]{0,2}|aarch64|x86_64|i686))?)$'
+      THEN p_platform
+  END;
+$$;
+
+REVOKE ALL ON FUNCTION public.bot_safe_platform(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.bot_safe_platform(text) TO service_role;
 
 REVOKE ALL ON FUNCTION public.bot_safe_route_path(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.bot_safe_route_path(text) TO service_role;
@@ -224,8 +258,9 @@ CROSS JOIN LATERAL (
 ) AS adj;
 
 -- 2.4 문의 1건
---     기기 정보는 4개 키만 싣고 값의 형식을 확인한다. 화면 경로는 쿼리 문자열을 버리고
---     화면 이름이 아닌 구간을 :id 로 바꾼다. 스크린샷 경로는 첨부 여부로만 싣는다.
+--     기기 정보는 4개 키만 싣고, 값마다 허용 목록이나 고정 형식을 통과한 것만 싣는다.
+--     화면 경로는 쿼리 문자열을 버리고 알려진 화면 이름이 아닌 구간을 :id 로 바꾼다.
+--     스크린샷 경로는 첨부 여부로만 싣는다.
 CREATE OR REPLACE VIEW public.v_bot_support_inquiries
 WITH (security_invoker = true) AS
 SELECT
@@ -242,10 +277,7 @@ SELECT
       WHEN i.device_context ->> 'viewport' ~ '^\d{2,5}x\d{2,5}$'
         THEN i.device_context ->> 'viewport'
     END,
-    'platform', CASE
-      WHEN i.device_context ->> 'platform' ~ '^[A-Za-z0-9 ._-]{1,32}$'
-        THEN public.bot_redact_free_text(i.device_context ->> 'platform')
-    END,
+    'platform', public.bot_safe_platform(i.device_context ->> 'platform'),
     'appMode', CASE
       WHEN i.device_context ->> 'appMode' IN ('standalone', 'browser')
         THEN i.device_context ->> 'appMode'
