@@ -62,7 +62,7 @@
 | `profile_id` | `uuid` | PK, NOT NULL | 대상 프로필 ID |
 | `store_id` | `uuid` | NOT NULL | 소속 매장 (`(profile_id, store_id)` 복합 FK → `profiles(id, store_id) ON DELETE CASCADE`) |
 | `employment_started_on` | `date` | NOT NULL | 첫 근무 영업일 |
-| `employment_ended_on` | `date` | NULLABLE, 시작일 이상 | 마지막 근무 영업일 포함 |
+| `employment_ended_on` | `date` | NULLABLE, 시작일 이상 | 마지막 근무 영업일 포함. 퇴사 처리(`deactivate_staff`)만 기록한다 |
 | `phone` | `text` | NULLABLE | 연락처 (PII — 디스코드·집계 View 제외 대상) |
 | `bank_account` | `text` | NULLABLE | 급여 계좌번호 (PII — 디스코드·집계 View 제외 대상) |
 | `created_at` / `updated_at` | `timestamptz` | NOT NULL, DEFAULT `now()` | 생성/수정 시각 |
@@ -356,7 +356,7 @@
 | `invite_codes` | 소속 매장 SELECT (발급·재발급·만료는 서버 경유) | 접근 불가 | 코드 검증·바인딩은 `redeem_invite_code` RPC 경유 |
 | `invite_code_attempts` | 접근 불가 | 접근 불가 | 접근 불가 (시도 제한 함수 내부에서만 사용) |
 | `shifts` | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 본인 행 SELECT (변경 신청은 `request_shift_change` RPC 경유) |
-| `daily_operations` | 소속 매장 SELECT | 소속 매장 SELECT | 해당 영업일 오픈 권한이 있는 경우 직전 마감 전달사항과 해당 영업일 `OPENED` 상태 SELECT 허용 (영업일 상태·오픈/마감 시각은 서버 전용 `get_store_operation_states` 경유, 전달사항·체크리스트 제외) |
+| `daily_operations` | 소속 매장 SELECT | 소속 매장 SELECT | 오픈 권한(`is_open_shift`, 미근무 처리 제외) 배정이 **오늘 영업일**이거나 **지금 열려 있는(`OPENED`) 영업일**일 때만, 그 영업일의 `OPENED` 행과 그 직전 마감(`CLOSED`) 행 SELECT 허용. 지난(마감된) 배정과 앞날 배정은 인정하지 않음([ADR-0023](../../adr/0023-크루-영업일-조회를-오늘-또는-열린-영업일-배정으로-한정.md)). 영업일 상태·오픈/마감 시각은 서버 전용 `get_store_operation_states` 경유(전달사항·체크리스트 제외) |
 | `attendance_logs` | 소속 매장 SELECT | 소속 매장 SELECT | 본인 행 SELECT |
 | `payroll_runs` | 소속 매장 SELECT | 접근 불가 | 접근 불가 |
 | `payroll_snapshots` | 소속 매장 SELECT | 본인 행 SELECT | 본인 행 SELECT |
@@ -432,7 +432,7 @@
 | `previewInviteCode` | 로그인 완료(`auth.uid()` 존재) | `service_role` 전용 `lookup_invite_code` RPC: 계정당 시도 제한 확인 → 유효한 코드면 대상 직원 이름·역할·매장명 반환, 틀린·만료·사용된 코드는 실패 1회로 기록하고 남은 횟수 반환. RPC가 실패하면(함수 미배포 포함) 재시도 안내만 반환 | *(없음)* |
 | `redeemInviteCode` | 로그인 완료(`auth.uid()` 존재) | `redeem_invite_code` RPC(`SECURITY DEFINER`): 계정당 시도 제한 확인(15분에 5회 실패 시 `INVITE_ATTEMPTS_EXCEEDED`) → 매장 잠금 뒤 `used_at IS NULL AND expires_at > clock_timestamp()` 검증(트랜잭션 시작 시각 `now()`가 아니라 잠금을 얻은 뒤의 시각이라, 잠금을 기다리는 동안 커밋한 재발급·퇴사 처리로 만료된 코드도 거부) → `profiles.auth_user_id = auth.uid()` + `invite_codes.used_at = now()` 원자적 갱신 (Day-0 `OWNER` 선물 코드 포함). 성공은 `{ ok: true, ... }`, 틀린·만료·사용된 코드는 `{ ok: false, remaining_attempts }`로 반환 | *(없음)* |
 | `createStaffProfile` | `OWNER` | `service_role` 전용 `create_staff_profile` RPC(`MANAGER`/`CREW` 전용): `profiles`, 입사일이 담긴 `employee_pay_profiles`, 입사일에 시작하는 `employee_pay_terms`(`default_break_minutes` 기본 `0` 포함), `invite_codes`를 함께 생성 | *(없음)* |
-| `updateStaffPayProfile` / `deactivateStaff` / `reissueInviteCode` | `OWNER` | 급여 조건 적용일 기록·확정 월 변경 차단(월중 시급 변경 시 `pay_type = 'HOURLY'`·`rounding_unit` 일치 검증, 바로 뒤에 오는 월중 조건과도 같은 조건을 다시 검증해 어긋나면 `PAY_TERM_CONFLICT_WITH_LATER_TERM`). 연락처·계좌·퇴사일은 값을 보내지 않으면(`NULL`·빈 문자열) 그대로 두고, 지울 때만 `p_clear_phone`·`p_clear_bank_account`·`p_clear_employment_ended_on`을 보낸다(퇴사 처리된 직원의 퇴사일은 지울 수 없다). 화면(`M1-B07` 수정 모달)에서 쓰는 것은 연락처·계좌 지우기뿐이며, 퇴사일을 고치거나 지우는 조작부는 없다(퇴사일은 `deactivateStaff`로만 기록). 시급제 조건을 새로 만들 때 기본 휴게 분·절사 단위를 보내지 않으면 그 시점에 유효한 시급제 조건의 값을 이어받는다 / 마지막 근무 영업일 기록 및 계정 비활성화(본인 차단·미사용 코드 만료) / 기존 미사용 코드 만료 후 재발급 | *(없음)* |
+| `updateStaffPayProfile` / `deactivateStaff` / `reissueInviteCode` | `OWNER` | 급여 조건 적용일 기록·확정 월 변경 차단(월중 시급 변경 시 `pay_type = 'HOURLY'`·`rounding_unit` 일치 검증, 바로 뒤에 오는 월중 조건과도 같은 조건을 다시 검증해 어긋나면 `PAY_TERM_CONFLICT_WITH_LATER_TERM`). 연락처·계좌는 값을 보내지 않으면(`NULL`·빈 문자열) 그대로 두고, 지울 때만 `p_clear_phone`·`p_clear_bank_account`를 보낸다. `updateStaffPayProfile`과 `update_staff_pay_profile`은 퇴사일 인자를 받지 않는다. 퇴사일은 `deactivateStaff`(`deactivate_staff`)로만 기록하며, 재직 중인 직원에게 퇴사일을 넣거나 기록된 퇴사일을 지우는 경로는 없다([ADR-0026](../../adr/0026-퇴사일은-퇴사-처리에서만-기록.md)). 시급제 조건을 새로 만들 때 기본 휴게 분·절사 단위를 보내지 않으면 그 시점에 유효한 시급제 조건의 값을 이어받는다 / 마지막 근무 영업일 기록 및 계정 비활성화(본인 차단·미사용 코드 만료) / 기존 미사용 코드 만료 후 재발급 | *(없음)* |
 | `updateStaffName` | `OWNER` | `service_role` 전용 `update_staff_name` RPC: 매장 잠금 뒤 사장의 활성·역할을 다시 확인하고, 같은 매장의 사장이 아닌 프로필(재직·퇴사 모두)의 `profiles.name`만 앞뒤 공백을 뺀 1~20자로 바꾼다(어기면 `INVALID_STAFF_NAME`, 다른 매장·사장 프로필은 `STAFF_NOT_FOUND`). 직급·재직 여부는 바꾸지 않는다. 확정 급여 스냅샷은 이름 대신 `profile_id`를 담으므로 고치지 않으며, 확정한 달도 새 이름으로 보인다. 화면(`M1-B07` 수정 모달)은 급여·재직 정보를 먼저 저장하고 이름이 바뀐 경우에만 이어서 호출한다 | *(없음)* |
 | `updateStoreSettings` | `OWNER` | 소속 `stores` 좌표(`latitude`/`longitude`) 및 `allowed_radius_m`(30~50m 범위 검증) 갱신. 대상 매장은 브라우저 값이 아니라 서버 세션의 프로필로 정하며, 세션·프로필을 확인하지 못하면 쓰지 않고 거부한다. `/admin`은 매장 행을 읽지 못하면 대체 좌표를 채우지 않고 저장 폼을 보여 주지 않는다 | *(없음)* |
 | `updateDefaultShiftHours` | `OWNER` | 소속 `stores`의 평일·주말 기본 근무 시간 4개 열을 갱신한다. 값은 영업일 00:00 KST부터 센 분이며 DB CHECK와 같은 규칙(30분 단위, 06:00~익일 06:00, 출근 < 퇴근)을 서버에서 먼저 검증한다. 대상 매장은 서버 세션의 프로필로 정하고, RLS(`stores_update_owner`)가 사장 외 수정을 2차로 막는다. `/admin`·`/shifts`는 이 열을 GPS 설정과 따로 읽어, 읽지 못하면 `/admin`은 저장 폼을 숨기고 `/shifts`는 코드 기본값(평일 17:00~23:00, 주말 17:00~익일 01:00)으로 시작한다 | *(없음)* |

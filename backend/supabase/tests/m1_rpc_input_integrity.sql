@@ -5,7 +5,7 @@
 --
 --   A. adjust_attendance   미래 영업일·영업일 밖 출근 시각·미래 시각·24시간 초과 거부,
 --                          자정 넘긴 퇴근 허용, 매니저 본인 보정 허용, 휴게 단독 수정 감사 기록
---   B. update_staff_pay_profile  NULL=유지 / p_clear_*=비움, 기본 휴게·절사 단위 상속,
+--   B. update_staff_pay_profile  NULL=유지 / p_clear_*=비움, 퇴사일 인자 없음, 기본 휴게·절사 단위 상속,
 --                          이후 달 월중 조건 정합성
 --   C. 초대 코드           계정당 15분 5회 실패 제한(조회·등록 공유), 생성기, 권한
 --   D. 근무 일정           같은 직원·같은 영업일 중복 거부, 기존 중복 행 수정·삭제 허용,
@@ -400,36 +400,38 @@ BEGIN
   ASSERT v_err = 'CONFLICTING_CLEAR_AND_VALUE',
     format('B3 failed: expected CONFLICTING_CLEAR_AND_VALUE, got %s', COALESCE(v_err, 'NO_ERROR'));
 
-  -- B4. 퇴사일: NULL 은 유지, p_clear_employment_ended_on 은 재직 중 프로필에서만 되돌린다.
-  PERFORM public.update_staff_pay_profile(
-    v_owner_auth, v_crew1_id, p_employment_ended_on => v_today + 30
-  );
-  PERFORM public.update_staff_pay_profile(v_owner_auth, v_crew1_id);
-  SELECT * INTO v_pp FROM public.employee_pay_profiles WHERE profile_id = v_crew1_id;
-  ASSERT v_pp.employment_ended_on = v_today + 30,
-    'B4a failed: NULL must leave employment_ended_on untouched';
-
-  PERFORM public.update_staff_pay_profile(
-    v_owner_auth, v_crew1_id, p_clear_employment_ended_on => true
-  );
-  SELECT * INTO v_pp FROM public.employee_pay_profiles WHERE profile_id = v_crew1_id;
-  ASSERT v_pp.employment_ended_on IS NULL,
-    'B4b failed: p_clear_employment_ended_on must reset the end date of an active profile';
-
-  -- 퇴사 처리된 프로필의 퇴사일은 비울 수 없다(비우면 이후 모든 달의 지급 대상이 된다).
-  PERFORM public.deactivate_staff(v_owner_auth, v_pending2_id, v_today);
+  -- B4. 퇴사일은 이 함수로 넣거나 지울 수 없다(Issue #47, ADR-0026). 두 인자가 없어졌으므로
+  --     이름 인자로 부르면 함수를 찾지 못한다(42883). 퇴사일을 기록하는 곳은 deactivate_staff 뿐이다.
   v_err := NULL;
   BEGIN
-    PERFORM public.update_staff_pay_profile(
-      v_owner_auth, v_pending2_id, p_clear_employment_ended_on => true
-    );
+    EXECUTE 'SELECT public.update_staff_pay_profile($1, $2, p_employment_ended_on => $3)'
+      USING v_owner_auth, v_crew1_id, v_today + 30;
   EXCEPTION WHEN OTHERS THEN
-    v_err := SQLERRM;
+    v_err := SQLSTATE;
   END;
-  ASSERT v_err = 'CANNOT_CLEAR_END_DATE_OF_INACTIVE_STAFF',
-    format('B4c failed: expected CANNOT_CLEAR_END_DATE_OF_INACTIVE_STAFF, got %s', COALESCE(v_err, 'NO_ERROR'));
+  ASSERT v_err = '42883',
+    format('B4a failed: expected 42883 for the removed p_employment_ended_on, got %s', COALESCE(v_err, 'NO_ERROR'));
+
+  v_err := NULL;
+  BEGIN
+    EXECUTE 'SELECT public.update_staff_pay_profile($1, $2, p_clear_employment_ended_on => true)'
+      USING v_owner_auth, v_crew1_id;
+  EXCEPTION WHEN OTHERS THEN
+    v_err := SQLSTATE;
+  END;
+  ASSERT v_err = '42883',
+    format('B4b failed: expected 42883 for the removed p_clear_employment_ended_on, got %s', COALESCE(v_err, 'NO_ERROR'));
+
+  PERFORM public.update_staff_pay_profile(v_owner_auth, v_crew1_id, p_phone => '010-1111-2222');
+  SELECT * INTO v_pp FROM public.employee_pay_profiles WHERE profile_id = v_crew1_id;
+  ASSERT v_pp.employment_ended_on IS NULL,
+    'B4c failed: an active profile must keep an empty end date after a pay profile update';
+
+  -- 퇴사 처리가 기록한 퇴사일은 이후 급여 프로필 수정으로 바뀌지 않는다.
+  PERFORM public.deactivate_staff(v_owner_auth, v_pending2_id, v_today);
+  PERFORM public.update_staff_pay_profile(v_owner_auth, v_pending2_id, p_phone => '010-3333-4444');
   SELECT * INTO v_pp FROM public.employee_pay_profiles WHERE profile_id = v_pending2_id;
-  ASSERT v_pp.employment_ended_on = v_today,
+  ASSERT v_pp.employment_ended_on = v_today AND v_pp.phone = '010-3333-4444',
     'B4d failed: the end date of a deactivated profile must be preserved';
 
   -- B5. 시급만 바꾸면 기본 휴게(30분)와 절사 단위(1원)를 이어받는다.
@@ -880,7 +882,7 @@ BEGIN
   -- 서버 전용·내부 함수: anon / authenticated / PUBLIC 실행 불가, service_role 실행 가능(내부 헬퍼 제외).
   FOREACH v_fn IN ARRAY ARRAY[
     'public.lookup_invite_code(uuid, text)',
-    'public.update_staff_pay_profile(uuid, uuid, date, public.pay_type, integer, integer, integer, integer, text, text, date, date, boolean, boolean, boolean)',
+    'public.update_staff_pay_profile(uuid, uuid, date, public.pay_type, integer, integer, integer, integer, text, text, date, boolean, boolean)',
     'public.adjust_attendance(uuid, uuid, date, timestamptz, timestamptz, integer, text, text, boolean)',
     'public.create_shift(uuid, uuid, date, timestamptz, timestamptz, boolean)',
     'public.update_shift(uuid, uuid, uuid, timestamptz, timestamptz, boolean)',
@@ -928,6 +930,10 @@ BEGIN
   ASSERT to_regprocedure(
     'public.update_staff_pay_profile(uuid, uuid, date, public.pay_type, integer, integer, integer, integer, text, text, date, date)'
   ) IS NULL, 'F4 failed: the legacy update_staff_pay_profile signature must be dropped';
+  -- 퇴사일 인자가 있던 15-인자 시그니처도 남아 있지 않아야 한다(Issue #47).
+  ASSERT to_regprocedure(
+    'public.update_staff_pay_profile(uuid, uuid, date, public.pay_type, integer, integer, integer, integer, text, text, date, date, boolean, boolean, boolean)'
+  ) IS NULL, 'F4 failed: the update_staff_pay_profile signature with end-date arguments must be dropped';
   ASSERT (SELECT count(*) FROM pg_proc WHERE proname = 'update_staff_pay_profile'
             AND pronamespace = 'public'::regnamespace) = 1,
     'F4 failed: exactly one update_staff_pay_profile overload must exist';
@@ -992,9 +998,8 @@ END;
 $$;
 
 -- H. 필요 물품: 로그인 세션(RLS + 트리거)으로 구매 완료 건의 내용 수정 권한을 확인한다.
---    Supabase 는 public 테이블에 authenticated 기본 권한을 주므로 여기서도 같은 권한을 준다
---    (ROLLBACK 으로 되돌아간다). 행을 걸러 내는 것은 RLS, 열 변경을 막는 것은 트리거다.
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.supply_requests TO authenticated;
+--    테이블 권한은 CI 부트스트랩의 Supabase 기본 권한 그대로다.
+--    행을 걸러 내는 것은 RLS, 열 변경을 막는 것은 트리거다.
 
 DO $$
 DECLARE

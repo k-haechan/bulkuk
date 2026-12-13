@@ -479,8 +479,7 @@ describe("updateStaffPayProfileAction", () => {
     const args = lastRpcArgs();
     expect(args.p_phone).toBeNull();
     expect(args.p_bank_account).toBeNull();
-    expect(args.p_employment_ended_on).toBeNull();
-    // 평소 요청은 이전 함수 시그니처와도 맞도록 clear 인자를 아예 보내지 않는다.
+    // 평소 요청은 clear 인자를 아예 보내지 않는다.
     expect(Object.keys(args).filter((k) => k.startsWith("p_clear_"))).toEqual([]);
   });
 
@@ -491,7 +490,6 @@ describe("updateStaffPayProfileAction", () => {
       targetProfileId: TARGET_ID,
       phone: "010-1234-5678",
       clearBankAccount: true,
-      clearEmploymentEndedOn: true,
     });
 
     expect(res).toEqual({ ok: true });
@@ -499,14 +497,33 @@ describe("updateStaffPayProfileAction", () => {
     expect(args.p_phone).toBe("010-1234-5678");
     expect(args.p_bank_account).toBeNull();
     expect(args.p_clear_bank_account).toBe(true);
-    expect(args.p_clear_employment_ended_on).toBe(true);
     expect("p_clear_phone" in args).toBe(false);
+  });
+
+  // GitHub Issue #47: 퇴사일은 퇴사 처리에서만 기록한다. 요청을 직접 만들어 퇴사일을 넣거나
+  // 지우려 해도 RPC 인자에 실리지 않는다(RPC 에도 그 인자가 없다).
+  it.each([
+    [{ employmentEndedOn: "2027-01-31" }],
+    [{ clearEmploymentEndedOn: true }],
+    [{ employmentEndedOn: "2027-01-31", clearEmploymentEndedOn: true }],
+  ])("never forwards a crafted end date to the RPC: %o", async (crafted) => {
+    signInAsOwner();
+
+    const res = await updateStaffPayProfileAction({
+      targetProfileId: TARGET_ID,
+      phone: "010-1234-5678",
+      ...crafted,
+    } as Parameters<typeof updateStaffPayProfileAction>[0]);
+
+    expect(res).toEqual({ ok: true });
+    const args = lastRpcArgs();
+    expect(Object.keys(args).filter((k) => k.includes("ended_on"))).toEqual([]);
+    expect(args.p_phone).toBe("010-1234-5678");
   });
 
   it.each([
     [{ phone: "010-1234-5678", clearPhone: true }],
     [{ bankAccount: "국민 123-45", clearBankAccount: true }],
-    [{ employmentEndedOn: "2027-01-31", clearEmploymentEndedOn: true }],
   ])("rejects clearing and setting the same field together: %o", async (fields) => {
     signInAsOwner();
 
@@ -558,8 +575,6 @@ describe("updateStaffPayProfileAction", () => {
     expect(args.p_bank_account).toBeNull();
     expect(args.p_clear_phone).toBe(true);
     expect(args.p_clear_bank_account).toBe(true);
-    // 퇴사일 지우기는 화면에 조작부가 없다. 요청하지 않으면 보내지 않는다.
-    expect("p_clear_employment_ended_on" in args).toBe(false);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/admin");
   });
 
@@ -580,7 +595,6 @@ describe("updateStaffPayProfileAction", () => {
 
   it.each([
     ["CONFLICTING_CLEAR_AND_VALUE", "지우면서 동시에"],
-    ["CANNOT_CLEAR_END_DATE_OF_INACTIVE_STAFF", "퇴사 처리된 직원"],
   ])("returns the mapped message when the RPC raises %s", async (code, phrase) => {
     signInAsOwner();
     mockAdminRpc.mockResolvedValue({ data: null, error: { message: code } });
@@ -730,7 +744,6 @@ describe("mapStaffRpcError", () => {
 
   it.each([
     ["CONFLICTING_CLEAR_AND_VALUE", "지우면서 동시에"],
-    ["CANNOT_CLEAR_END_DATE_OF_INACTIVE_STAFF", "퇴사 처리된 직원"],
     ["PAY_TERM_CONFLICT_WITH_LATER_TERM:2027-02-15", "이후에 적용되는"],
     ["PAY_TERM_CONFLICT_IN_MONTH:2027-02-15", "같은 달"],
     ["MID_MONTH_TERM_REQUIRES_EXISTING_HOURLY_TERM", "적용일을 입사일로"],
