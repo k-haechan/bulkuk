@@ -73,7 +73,7 @@ bash backend/supabase/tests/run_db_tests.sh                # 빈 PostgreSQL 17 D
 
 ## 4. 절대 금지 사항 (No-Go Rules)
 
-1. **시크릿 커밋 금지:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `CRON_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_*`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `BOT_QUERY_TOKEN_*` 등 민감 키는 절대 Git에 커밋하지 않습니다.
+1. **시크릿 커밋 금지:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `DB_PASSWORD`, `KAKAO_CLIENT_SECRET`, `CRON_SECRET`, `SESSION_FORWARD_SECRET`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `DISCORD_WEBHOOK_*`, `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`, `BOT_QUERY_TOKEN_*` 등 민감 키는 절대 Git에 커밋하지 않습니다.
 2. **스키마 수동 변경 금지:** Supabase 대시보드에서 테이블/RLS/View를 직접 수정하고 끝내지 않습니다. 모든 DB 변경은 반드시 `backend/supabase/migrations/*.sql` 파일로 커밋합니다.
 3. **RLS 미적용 테이블 생성 금지:** 모든 도메인 테이블은 `ENABLE ROW LEVEL SECURITY` 및 역할·`store_id` 기반 정책을 함께 작성합니다.
 4. **제로 코스트 원칙 위반 금지:** 유료 플랜을 강제하거나 상업 매장 운영이 약관상 제한되는 무료 플랜(예: Vercel Hobby 비상업 전용, Firebase Spark 외 유료 전환 필요 서비스, 별도 유료 OCR 서버, 상시 유료 WebSocket 봇 호스팅)을 앱 본체 필수 의존성으로 도입하지 않습니다.
