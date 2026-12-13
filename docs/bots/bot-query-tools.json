@@ -1,0 +1,188 @@
+{
+  "description": "벌컥 M1.5 봇 조회 연결 구성. 봇 런타임에 도구를 등록할 때 쓰는 기계 판독용 단일본이며, frontend/src/lib/bot-query/manifest.test.ts 가 서버 코드와 일치하는지 검증한다. 토큰 값은 이 파일에 적지 않는다.",
+  "endpoint": {
+    "method": "POST",
+    "path": "/api/bot-query",
+    "content_type": "application/json",
+    "token_header": "X-Bot-Query-Token",
+    "max_body_bytes": 4096
+  },
+  "limits": {
+    "default_limit": 20,
+    "max_limit": 100,
+    "max_range_days": 92,
+    "max_keyword_length": 50,
+    "statement_timeout_seconds": 3
+  },
+  "bots": [
+    {
+      "persona": "attendance-bot.md",
+      "display_name": "벌컥 근태봇",
+      "channel": "#출퇴근-근무표",
+      "scope": "ATTENDANCE",
+      "token_env": "BOT_QUERY_TOKEN_ATTENDANCE",
+      "actions": [
+        {
+          "action": "attendance.list_logs",
+          "view": "v_bot_attendance_logs",
+          "params": ["from_date", "to_date", "limit"],
+          "default_window_days": { "back": 6, "ahead": 0 },
+          "columns": [
+            "business_date",
+            "staff_name",
+            "staff_role",
+            "clock_in_at",
+            "clock_out_at",
+            "status",
+            "no_open_resolution",
+            "adjusted_by_name",
+            "adjusted_at",
+            "adjustment_reason"
+          ],
+          "untrusted_text_fields": ["staff_name", "adjusted_by_name", "adjustment_reason"]
+        },
+        {
+          "action": "attendance.list_shifts",
+          "view": "v_bot_shifts",
+          "params": ["from_date", "to_date", "limit"],
+          "default_window_days": { "back": 6, "ahead": 7 },
+          "columns": [
+            "business_date",
+            "staff_name",
+            "staff_role",
+            "scheduled_start_at",
+            "scheduled_end_at",
+            "is_open_shift",
+            "is_absent",
+            "absent_note",
+            "request_status",
+            "requested_substitute_name",
+            "request_note",
+            "reviewed_by_name",
+            "reviewed_at"
+          ],
+          "untrusted_text_fields": [
+            "staff_name",
+            "absent_note",
+            "requested_substitute_name",
+            "request_note",
+            "reviewed_by_name"
+          ]
+        }
+      ]
+    },
+    {
+      "persona": "operations-bot.md",
+      "display_name": "벌컥 운영봇",
+      "channel": "#오픈-마감",
+      "scope": "OPERATIONS",
+      "token_env": "BOT_QUERY_TOKEN_OPERATIONS",
+      "actions": [
+        {
+          "action": "operations.list_daily",
+          "view": "v_bot_daily_operations",
+          "params": ["from_date", "to_date", "limit"],
+          "default_window_days": { "back": 6, "ahead": 0 },
+          "columns": [
+            "business_date",
+            "status",
+            "opened_at",
+            "opened_by_name",
+            "closed_at",
+            "closed_by_name",
+            "prev_handover_confirmed_at",
+            "open_checklist_total",
+            "open_checklist_checked",
+            "open_checklist_completed",
+            "close_checklist_total",
+            "close_checklist_checked",
+            "close_checklist_completed",
+            "closing_handover_memo",
+            "no_handover_issue",
+            "adjusted_attendance_count"
+          ],
+          "untrusted_text_fields": ["opened_by_name", "closed_by_name", "closing_handover_memo"]
+        },
+        {
+          "action": "operations.search_handovers",
+          "view": "v_bot_daily_operations",
+          "params": ["from_date", "to_date", "keyword", "limit"],
+          "default_window_days": { "back": 89, "ahead": 0 },
+          "columns": [
+            "business_date",
+            "status",
+            "opened_at",
+            "opened_by_name",
+            "closed_at",
+            "closed_by_name",
+            "prev_handover_confirmed_at",
+            "open_checklist_total",
+            "open_checklist_checked",
+            "open_checklist_completed",
+            "close_checklist_total",
+            "close_checklist_checked",
+            "close_checklist_completed",
+            "closing_handover_memo",
+            "no_handover_issue",
+            "adjusted_attendance_count"
+          ],
+          "untrusted_text_fields": ["opened_by_name", "closed_by_name", "closing_handover_memo"]
+        }
+      ]
+    },
+    {
+      "persona": "support-bot.md",
+      "display_name": "벌컥 서포트봇",
+      "channel": "#개발자-문의",
+      "scope": "SUPPORT",
+      "token_env": "BOT_QUERY_TOKEN_SUPPORT",
+      "actions": [
+        {
+          "action": "support.list_inquiries",
+          "view": "v_bot_support_inquiries",
+          "params": ["from_date", "to_date", "category", "status", "keyword", "limit"],
+          "default_window_days": { "back": 89, "ahead": 0 },
+          "columns": [
+            "id",
+            "category",
+            "title",
+            "description",
+            "status",
+            "resolution_note",
+            "device_context",
+            "has_screenshot",
+            "reporter_name",
+            "reporter_role",
+            "created_at",
+            "resolved_at"
+          ],
+          "untrusted_text_fields": [
+            "title",
+            "description",
+            "resolution_note",
+            "device_context",
+            "reporter_name"
+          ]
+        },
+        {
+          "action": "support.get_diagnostics",
+          "view": "v_bot_store_diagnostics",
+          "params": [],
+          "default_window_days": null,
+          "columns": [
+            "today_business_date",
+            "business_date",
+            "status",
+            "previous_day_closed",
+            "allowed_radius_m",
+            "gps_record_count",
+            "gps_avg_distance_m",
+            "gps_max_distance_m",
+            "adjusted_attendance_count"
+          ],
+          "untrusted_text_fields": []
+        }
+      ]
+    }
+  ]
+}
