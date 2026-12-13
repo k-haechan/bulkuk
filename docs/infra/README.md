@@ -106,34 +106,36 @@ flowchart LR
 > - **M3 발주·매입:** `DISCORD_WEBHOOK_ORDERS`, `BOT_QUERY_TOKEN_ORDERS` *(선택: `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`)*
 > - **M4 경영·세무:** `DISCORD_WEBHOOK_TAX`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`
 
-### 4.2 GitHub Actions 저장소 Secrets (7종)
+### 4.2 GitHub Actions Secrets (7종)
 
-GitHub Repository Settings → **Secrets and variables → Actions**에 등록합니다.
+GitHub Repository Settings에 등록합니다. 5종은 저장소 시크릿(**Secrets and variables → Actions**)이고, prod DB에 닿는 2종은 `prod` Environment 시크릿(**Environments → prod**)입니다.
 
-| Secret 키 | 사용 워크플로우 | 용도 |
-| :--- | :--- | :--- |
-| `SUPABASE_ACCESS_TOKEN` | `deploy-dev.yml`, `deploy-prod.yml` | Supabase CLI 인증용 Personal Access Token |
-| `SUPABASE_PROJECT_ID_DEV` | `deploy-dev.yml` | Supabase `dev` 프로젝트 Ref |
-| `SUPABASE_DB_PASSWORD_DEV` | `deploy-dev.yml` | Supabase `dev` DB 비밀번호 (`link` / `db push`) |
-| `SUPABASE_PROJECT_ID_PROD` | `deploy-prod.yml` | Supabase `prod` 프로젝트 Ref |
-| `SUPABASE_DB_PASSWORD_PROD` | `deploy-prod.yml` | Supabase `prod` DB 비밀번호 (`link` / `db push`) |
-| `CRON_SECRET` | `daily-maintenance-sync.yml` | `POST /api/cron/daily-sync` 호출용 `X-Cron-Secret` 헤더 (`prod` Worker와 동일 값) |
-| `PROD_APP_URL` | `daily-maintenance-sync.yml` | 운영 앱 베이스 URL (후행 슬래시 유무 무관, 워크플로우에서 정규화) |
+| Secret 키 | 위치 | 사용 워크플로우 | 용도 |
+| :--- | :--- | :--- | :--- |
+| `SUPABASE_ACCESS_TOKEN` | 저장소 | `deploy-dev.yml`, `deploy-prod.yml` | Supabase CLI 인증용 Personal Access Token |
+| `SUPABASE_PROJECT_ID_DEV` | 저장소 | `deploy-dev.yml` | Supabase `dev` 프로젝트 Ref |
+| `SUPABASE_DB_PASSWORD_DEV` | 저장소 | `deploy-dev.yml` | Supabase `dev` DB 비밀번호 (`link` / `db push`) |
+| `SUPABASE_PROJECT_ID_PROD` | **`prod` Environment** | `deploy-prod.yml` | Supabase `prod` 프로젝트 Ref |
+| `SUPABASE_DB_PASSWORD_PROD` | **`prod` Environment** | `deploy-prod.yml` | Supabase `prod` DB 비밀번호 (`link` / `db push`) |
+| `CRON_SECRET` | 저장소 | `daily-maintenance-sync.yml` | `POST /api/cron/daily-sync` 호출용 `X-Cron-Secret` 헤더 (`prod` Worker와 동일 값) |
+| `PROD_APP_URL` | 저장소 | `daily-maintenance-sync.yml` | 운영 앱 베이스 URL (후행 슬래시 유무 무관, 워크플로우에서 정규화) |
 
 #### `prod` Environment (prod DB 배포 보호)
 
 `deploy-prod.yml`의 `db-push-prod` 잡은 `environment: prod`로 실행됩니다. 잡 조건 `if: github.ref == 'refs/heads/main'`은 수동 실행 때 고른 브랜치의 워크플로우 파일을 쓰므로, 이 조건이 없는 예전 브랜치를 고르면 막지 못합니다. `main`만 허용하는 `prod` Environment에 prod 시크릿 2종을 두고 저장소 시크릿에서 지우면, 다른 브랜치에서는 prod DB 비밀번호를 읽을 수 없습니다. 승인자는 지정하지 않으므로 `main` 머지 뒤 배포는 지금처럼 바로 실행됩니다.
 
-Environment를 만들고 시크릿을 옮기는 일은 저장소 소유자가 직접 합니다. 옮기기 전에는 저장소 시크릿을 그대로 읽으므로 워크플로우는 어느 상태에서도 동작합니다. `prod`라는 Environment가 없을 때 잡이 실행되면 GitHub가 규칙 없는 `prod`를 자동으로 만들고, 이 경우 1단계에서 새로 만들지 않고 목록의 `prod`를 엽니다.
+**현재 상태 (2026-12-10 이관 완료, GitHub Issue #64).** `prod` Environment는 `main`만 허용하며 승인자는 없습니다. `SUPABASE_PROJECT_ID_PROD`와 `SUPABASE_DB_PASSWORD_PROD`는 이 Environment에만 있고, 저장소 시크릿의 같은 이름 2개는 지웠습니다. 지운 뒤 `main`에서 `Deploy Prod DB Migrations (Supabase)`를 수동 실행해 성공을 확인했습니다(실행 48474941189). prod DB 비밀번호는 이때 재발급했고, 값은 저장소·이슈·로그에 남기지 않았습니다.
+
+아래는 Environment를 다시 만들어야 할 때(저장소 이전, Environment 삭제 등) 쓰는 절차입니다. 저장소 소유자가 직접 합니다. `prod`라는 Environment가 없을 때 잡이 실행되면 GitHub가 규칙 없는 `prod`를 자동으로 만들고, 이 경우 1단계에서 새로 만들지 않고 목록의 `prod`를 엽니다. 5단계와 6단계의 순서를 바꾸면 prod DB 배포가 실패합니다.
 
 1. GitHub 저장소 → **Settings → Environments → New environment**에서 이름을 `prod`로 입력하고 **Configure environment**를 누릅니다.
 2. **Deployment protection rules**의 `Required reviewers`와 `Wait timer`는 체크하지 않습니다.
 3. **Deployment branches and tags**를 `No restriction`에서 `Selected branches and tags`로 바꾸고, **Add deployment branch or tag rule**에서 Ref type `Branch`, Name pattern `main`을 입력해 **Add rule**을 누릅니다.
-4. **Environment secrets → Add environment secret**으로 `SUPABASE_PROJECT_ID_PROD`와 `SUPABASE_DB_PASSWORD_PROD`를 저장소 시크릿과 같은 이름·값으로 등록합니다. 저장소 시크릿 값은 다시 볼 수 없으므로 Project Ref는 Supabase `prod` 프로젝트 → Project Settings → General에서 확인합니다. DB 비밀번호를 모르면 Project Settings → Database에서 재설정하고 새 값을 넣습니다. 이 비밀번호는 이 워크플로우와 로컬 Supabase CLI에서만 씁니다.
+4. **Environment secrets → Add environment secret**으로 `SUPABASE_PROJECT_ID_PROD`와 `SUPABASE_DB_PASSWORD_PROD`를 등록합니다. 등록된 시크릿 값은 다시 볼 수 없으므로 Project Ref는 Supabase `prod` 프로젝트 → Project Settings → General에서 확인합니다. DB 비밀번호를 모르면 Project Settings → Database에서 재설정하고 새 값을 넣습니다. 이 비밀번호는 이 워크플로우와 로컬 Supabase CLI에서만 씁니다.
 5. **Actions → Deploy Prod DB Migrations (Supabase) → Run workflow**에서 `main`을 골라 실행하고, 잡이 `prod` Environment로 성공하는지 확인합니다.
-6. **Settings → Secrets and variables → Actions → Repository secrets**에서 `SUPABASE_PROJECT_ID_PROD`와 `SUPABASE_DB_PASSWORD_PROD`를 삭제합니다. 5단계가 성공한 뒤에 지웁니다. `SUPABASE_ACCESS_TOKEN`은 `deploy-dev.yml`도 쓰므로 저장소 시크릿에 둡니다.
+6. **Settings → Secrets and variables → Actions → Repository secrets**에 같은 이름의 시크릿이 있으면 삭제합니다. 5단계가 성공한 뒤에 지웁니다. `SUPABASE_ACCESS_TOKEN`은 `deploy-dev.yml`도 쓰므로 저장소 시크릿에 둡니다.
 
-6단계까지 마치면 위 표의 7종 중 `*_PROD` 2종은 저장소가 아니라 `prod` Environment에 있습니다.
+저장소 시크릿에 `*_PROD` 2종을 다시 넣지 않습니다. 넣으면 `main`이 아닌 브랜치의 워크플로우도 prod DB 비밀번호를 읽을 수 있게 됩니다.
 
 ### 4.3 로컬 개발 환경 (`frontend/.env.local`)
 
