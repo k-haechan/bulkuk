@@ -101,11 +101,6 @@ p { line-height: 1.65; }
 }
 .iconbtn:hover { background: #33362e; color: var(--ink); }
 .iconbtn.active-ico { background: #393426; color: #ffd283; }
-.bell { position: relative; }
-.bell i {
-  position: absolute; top: 7px; right: 8px; width: 6px; height: 6px;
-  border-radius: 50%; background: var(--amber); border: 1px solid var(--page);
-}
 .topbrand, .bottom { display: none; }
 .topbrand { align-items: center; gap: 7px; }
 .topbrand .brand-ko { height: 22px; width: auto; }

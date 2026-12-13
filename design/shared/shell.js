@@ -69,7 +69,6 @@ window.BKShell = (() => {
     payroll: '<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a3 3 0 0 0 0 6h6"/><circle cx="16" cy="13" r=".7"/>',
     admin: '<path d="M3 6h7m5 0h6M3 12h2m6 0h10M3 18h10m5 0h3"/><circle cx="12.5" cy="6" r="2.5"/><circle cx="8" cy="12" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/>',
     support: '<path d="M21 12a9 9 0 1 1-3.2-6.9L21 4v8Z"/><path d="M9.5 10.5a2.5 2.5 0 0 1 4.8.8c0 1.4-2.3 1.7-2.3 3.2"/><path d="M12 17.5h.01"/>',
-    bell: '<path d="M4 17h16c-2-2-2-4-2-7a6 6 0 0 0-12 0c0 3 0 5-2 7Zm6 3a2 2 0 0 0 4 0"/>',
     people: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a6.5 6.5 0 0 1 13 0v2m2-15a3.5 3.5 0 0 1 0 7m2 2a5 5 0 0 1 3 5"/>',
     checkUser: '<circle cx="8.5" cy="8" r="3.5"/><path d="M2 20v-2a6.5 6.5 0 0 1 11-4.5m2 2 2.4 2.4L22 13"/>',
     alert: '<path d="m10.5 4-8 14a1.5 1.5 0 0 0 1.3 2.3h16.4a1.5 1.5 0 0 0 1.3-2.3l-8-14a1.7 1.7 0 0 0-3 0Z"/><path d="M12 9v4m0 3h.01"/>',
@@ -449,7 +448,6 @@ window.BKShell = (() => {
         '<div class="crumb">' + ic("ops", 16) + " 송리단길 벌컥 <b>/</b> <strong>" + e(routeTitle) + "</strong></div>" +
         '<div class="topright">' +
         '<button type="button" class="iconbtn ' + (config.route.startsWith("/support") ? "active-ico" : "") + '" data-act="nav:/support" aria-label="개발자 문의">' + ic("support", 18) + '<span class="ico-label">문의</span></button>' +
-        '<button type="button" class="iconbtn bell" data-act="notifications" aria-label="알림">' + ic("bell", 18) + (ctx.waiting().length && ctx.isLead() ? "<i></i>" : "") + "</button>" +
         '<span class="vline"></span>' +
         '<button type="button" class="person" data-act="role" aria-label="역할 및 시나리오 전환">' + avatar(p) + "<span>" + e(p.name) + " <small>" + BK.roles[p.role] + "</small></span>" + ic("down", 14) + "</button>" +
         '</div></header><main id="main" tabindex="-1"></main></div>' +
@@ -529,15 +527,6 @@ window.BKShell = (() => {
         '<label><input type="radio" name="urgency" value="URGENT"><span>긴급 (URGENT · 디스코드 알림)</span></label>' +
         '</div>' +
         '<button class="btn amber wide" type="submit" ' + (st.offline ? "disabled" : "") + '>필요 물품 등록하기</button></form>');
-    }
-
-    function noticeSheet() {
-      let content = "";
-      if (ctx.isLead() && ctx.waiting().length) {
-        content += '<button type="button" class="pick" data-act="requests">' + ic("requests") + "<span><strong>대타·근무 변경 결재 " + ctx.waiting().length + "건</strong><small>요청 내용을 확인하고 승인·반려해 주세요.</small></span>" + ic("chevron", 16) + "</button>";
-      }
-      content += st.events.map(a => '<p class="log">' + e(a.text) + "</p>").join("");
-      ctx.show("실시간 운영 알림", content || empty("새 알림이 없습니다."));
     }
 
     function attendanceSheet(reset = true) {
@@ -680,7 +669,6 @@ window.BKShell = (() => {
         return ctx.repaint();
       }
       if (act === "dismiss") return ctx.closeSheet();
-      if (act === "notifications") return noticeSheet();
       if (act === "attendance") return attendanceSheet(true);
       if (act === "attendance-list") return ctx.show("오늘의 출근 현황", staffList(st, ctx.dayRows()));
       if (act === "issues") {
