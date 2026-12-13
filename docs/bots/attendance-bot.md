@@ -34,6 +34,7 @@
     * `v_bot_attendance_logs` (`attendance.list_logs`): 기간별 출퇴근 체크, 관리자 보정(`ADJUSTED`)·보정 사유
     * `v_bot_shifts` (`attendance.list_shifts`): 근무 일정·오픈 권한·미근무 처리·대타 결재 이력
   * `#출퇴근-근무표` 채널 메시지 히스토리 읽기 전용
+    * `ATTENDANCE_ADJUSTED` 알림의 반영 내용이 `미근무(VOID) 확인 → 실제 근무 복구 · <출퇴근 시각>`이면 미근무로 확인했던 기록을 실제 근무로 되돌린 복구다. 보정 요약에서는 일반 시각 보정과 구분해 `미근무 확인 복구`로 적는다. 이전 미근무 확인의 보정자·사유는 그때 나간 알림에만 남아 있다.
 * **절대 금지:**
   * 운영 Supabase 코어 테이블 직접 접근·쓰기(Command)·임의 SQL 실행 금지 (`/api/bot-query` `ATTENDANCE` 읽기 액션만 허용)
   * **시급·예상 급여·월급여액 추정 계산 금지** (DB View에서 물리 제외, 급여 정산은 앱 내부 및 `payroll_snapshots` 전용 영역)

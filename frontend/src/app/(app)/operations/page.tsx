@@ -19,6 +19,10 @@ import {
   loadStaffBreakDefaults,
   loadStoreOperationStates,
 } from "@/lib/operations/server-lookups";
+import {
+  loadVoidedAttendancePage,
+  parseVoidedPage,
+} from "@/lib/operations/voided-attendance";
 import { hasGrantedOpenPermission } from "@/lib/shifts/open-permission";
 import {
   SHIFT_TIME_DEFAULT_COLUMNS,
@@ -79,24 +83,17 @@ interface AttendanceRow {
   status: "NORMAL" | "ADJUSTED";
 }
 
-/** 미근무(VOID)로 확인한 근태. 복구 창에 채울 시각·휴게와 확인 당시 사유를 함께 읽는다. */
-interface VoidedAttendanceRow extends AttendanceRow {
-  break_minutes: number | null;
-  adjusted_by: string | null;
-  adjustment_reason: string | null;
+interface OperationsPageProps {
+  /** `voidPage`: 미근무로 확인한 출근 기록 목록의 페이지(1부터). */
+  searchParams?: Promise<{ voidPage?: string | string[] }>;
 }
 
-/** 복구 목록에 보여 줄 기간(일). 급여는 다음 달에 확정하므로 그보다 오래된 달은 대개 잠겨 있다. */
-const VOID_RECOVERY_LOOKBACK_DAYS = 92;
-
-function shiftDateByDays(date: string, days: number): string {
-  const [y = 2026, m = 1, d = 1] = date.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-
-export default async function OperationsPage() {
+export default async function OperationsPage({
+  searchParams,
+}: OperationsPageProps = {}) {
   const session = await requireActiveSession();
   const { profile } = session;
+  const params = (await searchParams) ?? {};
 
   const isCrewOpenShiftToday =
     profile.role === "CREW"
@@ -127,7 +124,6 @@ export default async function OperationsPage() {
     myOpenAttRes,
     unlinkedAttRes,
     payrollRunsRes,
-    voidedAttRes,
     shiftDefaultsRes,
   ] = await Promise.all([
     supabase
@@ -223,25 +219,7 @@ export default async function OperationsPage() {
           .from("payroll_runs")
           .select("year_month")
           .eq("store_id", profile.storeId)
-      : Promise.resolve({ data: [] as { year_month: string }[] }),
-    // 오픈 없는 날 미근무(VOID)로 확인한 기록. 잘못 확인했을 때 실제 근무로 되돌린다. (#64)
-    isAdmin
-      ? supabase
-          .from("attendance_logs")
-          .select(
-            "id, profile_id, business_date, clock_in_at, clock_out_at, status, break_minutes, adjusted_by, adjustment_reason",
-          )
-          .eq("store_id", profile.storeId)
-          .is("operation_id", null)
-          .eq("no_open_resolution", "VOID")
-          .lt("business_date", todayBusinessDate)
-          .gte(
-            "business_date",
-            shiftDateByDays(todayBusinessDate, -VOID_RECOVERY_LOOKBACK_DAYS),
-          )
-          .order("business_date", { ascending: false })
-          .limit(30)
-      : Promise.resolve({ data: [] as VoidedAttendanceRow[] }),
+      : Promise.resolve({ data: [] as { year_month: string }[], error: null }),
     // 기본 근무 시간은 GPS 설정과 따로 읽는다. 읽지 못해도 화면은 그대로 뜨고
     // 근태 보정 창만 코드 기본값으로 시작한다. (#47 · #80)
     isAdmin
@@ -354,9 +332,21 @@ export default async function OperationsPage() {
     ),
   );
 
-  const rawVoided = ((voidedAttRes.data ?? []) as VoidedAttendanceRow[]).filter(
-    (a) => profileMap.get(a.profile_id)?.role !== "OWNER",
-  );
+  // 오픈 없는 날 미근무(VOID)로 확인한 기록. 잘못 확인했을 때 실제 근무로 되돌린다. (#64)
+  // 사장·매니저만 읽고, 기간 제한 없이 30건씩 나눠 읽는다. 사장 근태는 쿼리에서 뺀다.
+  const voidedPage = await loadVoidedAttendancePage({
+    client: supabase,
+    role: profile.role,
+    storeId: profile.storeId,
+    todayBusinessDate,
+    excludedProfileIds: [...profileMap.values()]
+      .filter((p) => p.role === "OWNER")
+      .map((p) => p.id),
+    // 프로필이나 급여 확정 월을 읽지 못했으면 사장 제외와 급여 확정 잠금 표시를 보장할 수 없다.
+    dependenciesLoaded: !profilesRes.error && !payrollRunsRes.error,
+    page: parseVoidedPage(params.voidPage),
+  });
+  const rawVoided = voidedPage.ok ? voidedPage.rows : [];
 
   const breakDefaults =
     isAdmin && (rawUnlinked.length > 0 || rawVoided.length > 0)
@@ -433,6 +423,18 @@ export default async function OperationsPage() {
       hasClockedInToday={hasClockedInToday}
       unlinkedNoOpenAttendances={unlinkedNoOpenAttendances}
       voidedNoOpenAttendances={voidedNoOpenAttendances}
+      voidedList={
+        voidedPage.ok
+          ? {
+              status: "loaded",
+              total: voidedPage.total,
+              page: voidedPage.page,
+              pageCount: voidedPage.pageCount,
+              // 페이지를 옮겨 온 경우에는 목록을 펼친 채로 보여 준다.
+              initiallyOpen: params.voidPage !== undefined,
+            }
+          : { status: "failed" }
+      }
       shiftTimeDefaults={toShiftTimeDefaults(shiftDefaultsRes.data)}
     />
   );
