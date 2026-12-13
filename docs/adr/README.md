@@ -38,6 +38,7 @@
 | [ADR-0022](0022-세션-포워딩-전용-서명-키.md) | 세션 포워딩 서명 키를 전용 시크릿으로 분리하고, 없으면 포워딩을 끈다 | Accepted | 2026-12-13 | [`context.md`](../context.md) · [`infra/README.md`](../infra/README.md) · [`infra/cloudflare.md`](../infra/cloudflare.md) |
 | [ADR-0023](0023-크루-영업일-조회를-오늘-또는-열린-영업일-배정으로-한정.md) | 크루의 영업일 조회를 오늘 또는 열려 있는 영업일의 오픈 권한 배정으로 한정 | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`context.md`](../context.md) · [`infra/supabase.md`](../infra/supabase.md) |
 | [ADR-0026](0026-퇴사일은-퇴사-처리에서만-기록.md) | 퇴사일은 퇴사 처리에서만 기록 (급여 프로필 수정의 퇴사일 인자 제거) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |
+| [ADR-0027](0027-매니저-급여-확정-월-잠금-표시-서버-전용-조회.md) | 매니저의 급여 확정 월 잠금 표시 (`service_role` 전용 `get_confirmed_payroll_months`) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) · [`context.md`](../context.md) · [`infra/supabase.md`](../infra/supabase.md) |
 
 ---
 

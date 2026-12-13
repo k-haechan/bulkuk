@@ -189,7 +189,7 @@
 * `open_store`는 동일 매장·영업일의 미연결 근태를 오픈과 같은 트랜잭션에서 연결한다. 오픈 없이 영업일이 지난 경우 기존 `adjustAttendance`로 실제 근무(`WORKED`) 또는 미근무(`VOID`)를 확인한다. 둘 다 `operation_id IS NULL`과 `ADJUSTED` 감사 필드를 유지한다. `WORKED`에는 유효한 출퇴근 시각과 시급제의 실제 휴게 분이 필요하다. `VOID`는 시각과 사유를 보존하고 집계에서 제외한다. `VOID`로 확인한 행에 출퇴근 시각 전체 입력(일반 보정)을 보내면 `VOID_ATTENDANCE_NOT_ADJUSTABLE`로 거부한다. 그 경로는 확인 결과를 바꾸지 않아, 받아 주면 보정된 근무로 보이면서 급여에서 빠지기 때문이다. 실제로 근무한 날이면 `WORKED` 확인으로 시각과 함께 다시 종결한다.
 * **미근무 확인의 복구([ADR-0021](../../adr/0021-미근무-확인-근태-복구와-근태-보정-기본-시각.md)).** `VOID`로 확인한 행을 `WORKED`로 다시 확인하는 것이 복구다. 처음 확인과 같은 경로라 같은 검사를 거친다: 사장·매니저(재직), 그 날짜에 오픈 행 없음, 지난 영업일, 정산월 미확정(`PAYROLL_LOCKED`), 사유 필수, 출퇴근 시각 범위, 시급제 휴게 필수. `WORKED` 확인의 휴게 분은 `0 <= break_minutes <= 새 출퇴근 사이 시간`이어야 하며 벗어나면 `INVALID_BREAK_MINUTES`로 거부한다. 복구하면 `adjusted_by`, `adjusted_at`, `adjustment_reason`이 복구한 사람·서버 시각·복구 사유로 바뀌고 같은 영업일의 `shifts.is_absent`가 풀린다. 감사 필드는 마지막 보정 1건만 담으므로 이전 미근무 확인의 보정자·사유는 행에 남지 않고 그때 나간 `ATTENDANCE_ADJUSTED` 알림에 남는다. RPC 반환값의 `previous_resolution`(이 호출 전의 확인 결과, 처음 확인이면 `null`)이 `VOID`이고 결과가 `WORKED`일 때 알림의 반영 내용에 복구임을 적는다.
 * **관리자 보정 입력 검증([ADR-0012](../../adr/0012-근태-보정-입력-검증과-본인-보정-허용.md)).** `adjust_attendance`는 아직 오지 않은 영업일을 거부한다(`ADJUSTMENT_BUSINESS_DATE_IN_FUTURE`). 출근 시각은 해당 영업일 창(당일 06:00 ~ 다음 날 06:00 KST) 안이어야 한다(`CLOCK_IN_OUTSIDE_BUSINESS_DATE`). 퇴근 시각은 현재 시각 이전(`CLOCK_TIME_IN_FUTURE`)이고 출근 후 24시간 이내(`ATTENDANCE_SPAN_TOO_LONG`)여야 한다. 자정을 넘긴 새벽 퇴근과 영업일 창을 넘긴 늦은 퇴근은 이 범위 안에서 정상이다. 오픈 없이 지난 근태를 `WORKED`로 종결할 때도 같은 검사를 적용한다.
-* 복구 목록(`[오픈·마감]`의 `미근무로 확인한 출근 기록`)은 사장·매니저 세션에서만 조회한다. 로그인한 매장의 `operation_id IS NULL`, `no_open_resolution = 'VOID'`, 지난 영업일 행을 기간 제한 없이 `business_date DESC, id DESC`로 30건씩 읽고 전체 건수를 함께 센다(`lib/operations/voided-attendance.ts`). 매장 프로필이나 급여 확정 월(`payroll_runs`) 조회가 실패하면 사장 제외와 확정 잠금 표시를 보장할 수 없으므로 목록을 읽지 않는다. 이 경우와 목록 조회 실패는 빈 목록과 구분해 화면에 알린다.
+* 복구 목록(`[오픈·마감]`의 `미근무로 확인한 출근 기록`)은 사장·매니저 세션에서만 조회한다. 로그인한 매장의 `operation_id IS NULL`, `no_open_resolution = 'VOID'`, 지난 영업일 행을 기간 제한 없이 `business_date DESC, id DESC`로 30건씩 읽고 전체 건수를 함께 센다(`lib/operations/voided-attendance.ts`). 매장 프로필이나 급여 확정 월(`get_confirmed_payroll_months`) 조회가 실패하면 사장 제외와 확정 잠금 표시를 보장할 수 없으므로 목록을 읽지 않는다. 이 경우와 목록 조회 실패는 빈 목록과 구분해 화면에 알린다. 미연결 근태 확인 목록도 같은 조회나 목록 조회가 실패하면 보정 버튼이 있는 목록 대신 `[다시 불러오기]` 안내를 보여 준다.
 * 매니저는 본인 근태도 보정할 수 있다. 보정자(`adjusted_by`)에 본인이 남고 `ATTENDANCE_ADJUSTED` 알림이 나가므로 사장이 사후에 확인한다.
 * 휴게 분만 고치는 경우에도 사유가 필수이며 `adjusted_by`, `adjusted_at`, `adjustment_reason`을 남긴다. `status`는 기존 GPS 기록 상태를 그대로 둔다.
 
@@ -341,6 +341,7 @@
   | :--- | :--- | :--- | :--- |
   | `get_staff_break_defaults(p_actor_auth_user_id)` | `OWNER`, `MANAGER` (`CREW`는 `FORBIDDEN_ROLE`) | 소속 매장 직원(사장 제외)의 `profile_id`, `effective_from`, `pay_type`, `default_break_minutes` | 일일 마감 STEP 1 휴게 프리필, 오픈 없이 지난 근태 보정 프리필 |
   | `get_store_operation_states(p_actor_auth_user_id, p_from, p_to)` | 소속 매장 재직자 전원 | 기간 안의 영업일과 현재 `OPENED` 영업일의 `id`, `business_date`, `status`, `opened_at`, `closed_at` | 홈 매장 상태·이전 영업일 미마감 경고, 내 급여 인정 근태 판정, 오픈·마감 화면 미마감 경고, 근무표 마감일 표시 |
+  | `get_confirmed_payroll_months(p_actor_auth_user_id)` | `OWNER`, `MANAGER` (`CREW`는 `FORBIDDEN_ROLE`) | 소속 매장의 급여 확정 월 `year_month` (확정자·확정 시각·금액 제외) | 오픈·마감의 미연결 근태 확인·미근무 확인 복구 목록, 일일 마감, 근무표의 `급여 확정 잠금` 표시 ([ADR-0027](../../adr/0027-매니저-급여-확정-월-잠금-표시-서버-전용-조회.md)). 호출 실패 시 사장만 RLS 세션 조회로 대체하고 매니저는 실패로 처리 |
 
   초대 코드 본인 확인 미리보기도 같은 방식의 서버 전용 함수 `lookup_invite_code(p_actor_auth_user_id, p_code)`로 읽는다. 유효한 코드면 코드·만료 시각·매장명과 대상 프로필의 이름·역할·재직 여부·연결 여부만 돌려주고(`auth_user_id` 미포함), 틀린 코드는 시도 제한 카운터에 실패로 기록한다. 이 함수는 카운터를 쓰므로 `STABLE`이 아니다.
 
@@ -360,7 +361,7 @@
 | `shifts` | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 소속 매장 SELECT (일정·결재·미근무 변경은 서버 경유) | 본인 행 SELECT (변경 신청은 `request_shift_change` RPC 경유) |
 | `daily_operations` | 소속 매장 SELECT | 소속 매장 SELECT | 오픈 권한(`is_open_shift`, 미근무 처리 제외) 배정이 **오늘 영업일**이거나 **지금 열려 있는(`OPENED`) 영업일**일 때만, 그 영업일의 `OPENED` 행과 그 직전 마감(`CLOSED`) 행 SELECT 허용. 지난(마감된) 배정과 앞날 배정은 인정하지 않음([ADR-0023](../../adr/0023-크루-영업일-조회를-오늘-또는-열린-영업일-배정으로-한정.md)). 영업일 상태·오픈/마감 시각은 서버 전용 `get_store_operation_states` 경유(전달사항·체크리스트 제외) |
 | `attendance_logs` | 소속 매장 SELECT | 소속 매장 SELECT | 본인 행 SELECT |
-| `payroll_runs` | 소속 매장 SELECT | 접근 불가 | 접근 불가 |
+| `payroll_runs` | 소속 매장 SELECT | 접근 불가 (확정 월 `year_month`만 서버 전용 `get_confirmed_payroll_months` 경유) | 접근 불가 |
 | `payroll_snapshots` | 소속 매장 SELECT | 본인 행 SELECT | 본인 행 SELECT |
 | `support_inquiries` | 소속 매장 SELECT / INSERT / UPDATE(상태·답변 메모만. 다른 열 변경 거부와 `resolved_at` 기록은 DB 트리거 `trg_support_inquiries_guard_session_update`(1.2절)가 강제) | 본인 행 SELECT / INSERT | 본인 행 SELECT / INSERT |
 | `recipes` | 소속 매장 전체 CRUD | 소속 매장 SELECT 전용 | 소속 매장 SELECT 전용 |

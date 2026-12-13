@@ -12,6 +12,7 @@ import { FALLBACK_SHIFT_TIME_DEFAULTS } from "@/lib/shifts/time-range";
 import type { UserRole } from "@/types/auth";
 import {
   OperationsClient,
+  type UnlinkedAttendanceItem,
   type VoidedAttendanceItem,
   type VoidedListState,
 } from "./OperationsClient";
@@ -67,6 +68,7 @@ function renderOperations(
     pageCount: voided.length > 0 ? 1 : 0,
     initiallyOpen: false,
   },
+  unlinked: { items?: UnlinkedAttendanceItem[]; failed?: boolean } = {},
 ) {
   render(
     <OperationsClient
@@ -81,7 +83,8 @@ function renderOperations(
       todayShifts={[]}
       myAttendance={null}
       hasClockedInToday={false}
-      unlinkedNoOpenAttendances={[]}
+      unlinkedNoOpenAttendances={unlinked.items ?? []}
+      unlinkedListFailed={unlinked.failed ?? false}
       voidedNoOpenAttendances={voided}
       voidedList={voidedList}
       shiftTimeDefaults={FALLBACK_SHIFT_TIME_DEFAULTS}
@@ -250,6 +253,71 @@ describe("오픈·마감 화면: 미근무로 확인한 출근 기록 목록의 
 
   it("크루에게는 조회 실패 안내도 보여 주지 않는다", () => {
     renderOperations("CREW", [], { status: "failed" });
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("오픈·마감 화면: 미연결 출근 기록 목록의 조회 실패 (Issue #64)", () => {
+  // 오픈 없이 지난 12월 2일의 아직 확인하지 않은 출근 기록.
+  const UNLINKED: UnlinkedAttendanceItem = {
+    id: "att-lee",
+    profileId: "p-lee",
+    staffName: "이크루",
+    businessDate: "2026-12-02",
+    clockInAt: "2026-12-02T08:00:00.000Z",
+    clockOutAt: null,
+    payType: "HOURLY",
+    defaultBreakMinutes: 30,
+    isPayrollLocked: false,
+  };
+  const LOADED_EMPTY: VoidedListState = {
+    status: "loaded",
+    total: 0,
+    page: 1,
+    pageCount: 0,
+    initiallyOpen: false,
+  };
+  const UNLINKED_HEADING = "관리자 확인 필요 · 오픈 없이 지난 미연결 출근 기록";
+
+  it("조회가 성공하면 확인이 필요한 출근 기록을 보여 준다", () => {
+    renderOperations("MANAGER", [], LOADED_EMPTY, { items: [UNLINKED] });
+
+    expect(screen.getByText(UNLINKED_HEADING)).toBeTruthy();
+    expect(screen.getByText("이크루")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("사장 제외·급여 확정 잠금을 보장할 수 없으면 보정할 수 있는 목록 대신 다시 불러오기를 안내한다", () => {
+    // 페이지가 행을 넘겼더라도 실패 상태에서는 그리지 않는다.
+    renderOperations("MANAGER", [], LOADED_EMPTY, {
+      items: [UNLINKED],
+      failed: true,
+    });
+
+    expect(screen.queryByText(UNLINKED_HEADING)).toBeNull();
+    expect(screen.queryByText("이크루")).toBeNull();
+    const alert = screen.getByRole("alert");
+    expect(
+      within(alert).getByText("확인이 필요한 출근 기록을 불러오지 못했어요"),
+    ).toBeTruthy();
+    fireEvent.click(within(alert).getByRole("button", { name: "다시 불러오기" }));
+    expect(routerRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("두 목록이 함께 실패하면 안내를 하나로 보여 준다", () => {
+    renderOperations("OWNER", [], { status: "failed" }, { failed: true });
+
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(
+      screen.getByText(
+        "확인이 필요한 출근 기록과 미근무로 확인한 출근 기록을 불러오지 못했어요",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("크루에게는 미연결 목록의 실패 안내를 보여 주지 않는다", () => {
+    renderOperations("CREW", [], LOADED_EMPTY, { failed: true });
 
     expect(screen.queryByRole("alert")).toBeNull();
   });
