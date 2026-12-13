@@ -43,8 +43,9 @@ function SectionHeading() {
         {HEADING}
       </h2>
       <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-        근무 일정을 등록할 때 미리 놓이는 시간이에요. 등록 화면에서 일정마다
-        바꿀 수 있고, 이미 등록한 일정은 바뀌지 않아요.
+        근무 일정을 등록하거나 출퇴근 기록을 직접 기입할 때 미리 놓이는
+        시간이에요. 등록 화면에서 일정마다 바꿀 수 있고, 이미 등록한 일정은
+        바뀌지 않아요.
       </p>
     </div>
   );

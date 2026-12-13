@@ -9,6 +9,7 @@ import {
   type TodayOperationData,
   type TodayShiftEntry,
   type UnlinkedAttendanceItem,
+  type VoidedAttendanceItem,
 } from "@/components/operations/OperationsClient";
 import { canAccessRouteForRole } from "@/lib/auth/guards";
 import type { UserRole } from "@/types/auth";
@@ -19,6 +20,11 @@ import {
   loadStoreOperationStates,
 } from "@/lib/operations/server-lookups";
 import { hasGrantedOpenPermission } from "@/lib/shifts/open-permission";
+import {
+  SHIFT_TIME_DEFAULT_COLUMNS,
+  toShiftTimeDefaults,
+  type ShiftTimeDefaultsRow,
+} from "@/lib/shifts/time-range";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import { getKstYearMonth } from "@/lib/time/format";
@@ -73,6 +79,21 @@ interface AttendanceRow {
   status: "NORMAL" | "ADJUSTED";
 }
 
+/** 미근무(VOID)로 확인한 근태. 복구 창에 채울 시각·휴게와 확인 당시 사유를 함께 읽는다. */
+interface VoidedAttendanceRow extends AttendanceRow {
+  break_minutes: number | null;
+  adjusted_by: string | null;
+  adjustment_reason: string | null;
+}
+
+/** 복구 목록에 보여 줄 기간(일). 급여는 다음 달에 확정하므로 그보다 오래된 달은 대개 잠겨 있다. */
+const VOID_RECOVERY_LOOKBACK_DAYS = 92;
+
+function shiftDateByDays(date: string, days: number): string {
+  const [y = 2026, m = 1, d = 1] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 export default async function OperationsPage() {
   const session = await requireActiveSession();
   const { profile } = session;
@@ -106,6 +127,8 @@ export default async function OperationsPage() {
     myOpenAttRes,
     unlinkedAttRes,
     payrollRunsRes,
+    voidedAttRes,
+    shiftDefaultsRes,
   ] = await Promise.all([
     supabase
       .from("stores")
@@ -201,6 +224,33 @@ export default async function OperationsPage() {
           .select("year_month")
           .eq("store_id", profile.storeId)
       : Promise.resolve({ data: [] as { year_month: string }[] }),
+    // 오픈 없는 날 미근무(VOID)로 확인한 기록. 잘못 확인했을 때 실제 근무로 되돌린다. (#64)
+    isAdmin
+      ? supabase
+          .from("attendance_logs")
+          .select(
+            "id, profile_id, business_date, clock_in_at, clock_out_at, status, break_minutes, adjusted_by, adjustment_reason",
+          )
+          .eq("store_id", profile.storeId)
+          .is("operation_id", null)
+          .eq("no_open_resolution", "VOID")
+          .lt("business_date", todayBusinessDate)
+          .gte(
+            "business_date",
+            shiftDateByDays(todayBusinessDate, -VOID_RECOVERY_LOOKBACK_DAYS),
+          )
+          .order("business_date", { ascending: false })
+          .limit(30)
+      : Promise.resolve({ data: [] as VoidedAttendanceRow[] }),
+    // 기본 근무 시간은 GPS 설정과 따로 읽는다. 읽지 못해도 화면은 그대로 뜨고
+    // 근태 보정 창만 코드 기본값으로 시작한다. (#47 · #80)
+    isAdmin
+      ? supabase
+          .from("stores")
+          .select(SHIFT_TIME_DEFAULT_COLUMNS)
+          .eq("id", profile.storeId)
+          .maybeSingle<ShiftTimeDefaultsRow>()
+      : Promise.resolve({ data: null }),
   ]);
 
   const profileMap = new Map<string, ProfileRow>();
@@ -304,8 +354,12 @@ export default async function OperationsPage() {
     ),
   );
 
+  const rawVoided = ((voidedAttRes.data ?? []) as VoidedAttendanceRow[]).filter(
+    (a) => profileMap.get(a.profile_id)?.role !== "OWNER",
+  );
+
   const breakDefaults =
-    isAdmin && rawUnlinked.length > 0
+    isAdmin && (rawUnlinked.length > 0 || rawVoided.length > 0)
       ? await loadStaffBreakDefaults({
           sessionClient: supabase,
           actorAuthUserId: session.authUserId,
@@ -340,6 +394,30 @@ export default async function OperationsPage() {
     },
   );
 
+  const voidedNoOpenAttendances: VoidedAttendanceItem[] = rawVoided.map((a) => {
+    const effectiveTerm = resolveEffectiveBreakDefault(
+      breakDefaults,
+      a.profile_id,
+      a.business_date,
+    );
+    return {
+      id: a.id,
+      profileId: a.profile_id,
+      staffName: profileMap.get(a.profile_id)?.name ?? "직원",
+      businessDate: a.business_date,
+      clockInAt: a.clock_in_at,
+      clockOutAt: a.clock_out_at,
+      breakMinutes: a.break_minutes,
+      payType: effectiveTerm?.payType ?? "HOURLY",
+      defaultBreakMinutes: effectiveTerm?.defaultBreakMinutes ?? 0,
+      isPayrollLocked: lockedMonths.has(getKstYearMonth(a.business_date)),
+      voidReason: a.adjustment_reason,
+      voidedByName: a.adjusted_by
+        ? (profileMap.get(a.adjusted_by)?.name ?? null)
+        : null,
+    };
+  });
+
   return (
     <OperationsClient
       role={profile.role}
@@ -354,6 +432,8 @@ export default async function OperationsPage() {
       myAttendance={myAttendance}
       hasClockedInToday={hasClockedInToday}
       unlinkedNoOpenAttendances={unlinkedNoOpenAttendances}
+      voidedNoOpenAttendances={voidedNoOpenAttendances}
+      shiftTimeDefaults={toShiftTimeDefaults(shiftDefaultsRes.data)}
     />
   );
 }

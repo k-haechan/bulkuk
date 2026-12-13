@@ -103,7 +103,7 @@ function shiftDefaultsPanel(ctx) {
     startLabel: prefix + " 출근 예정 시각", endLabel: prefix + " 퇴근 예정 시각", start: d[key].start, end: d[key].end
   }) + '</div>';
   return BKShell.panel("기본 근무 시간",
-    '<p class="hint">근무 일정을 등록할 때 미리 놓이는 시간이에요. 등록 화면에서 일정마다 바꿀 수 있고, 이미 등록한 일정은 바뀌지 않아요.</p>' +
+    '<p class="hint">근무 일정을 등록하거나 출퇴근 기록을 직접 기입할 때 미리 놓이는 시간이에요. 등록 화면에서 일정마다 바꿀 수 있고, 이미 등록한 일정은 바뀌지 않아요.</p>' +
     '<form data-form="shift-defaults">' +
     slider("weekday", "평일 (월~금)", "평일") +
     slider("weekend", "주말 (토·일)", "주말") +
