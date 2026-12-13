@@ -19,6 +19,7 @@ import {
   loadStoreOperationStates,
   type StoreOperationState,
 } from "@/lib/operations/server-lookups";
+import { isOperationHistoryComplete } from "@/lib/shifts/day-records";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getKstBusinessDate } from "@/lib/time/business-date";
 import { getKstYearMonth } from "@/lib/time/format";
@@ -242,8 +243,11 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
       }
     : null;
 
+  // 서버 전용 조회가 실패해 RLS 세션 조회로 대체되면 크루는 마감한 영업일을 거의 받지 못한다.
+  // 그 목록으로 계산하면 마감된 근무가 빠진 금액(0원 또는 일부 합계)이 나온다. (Issue #64)
   const estimateState: PayrollEstimateState =
     !operationStatesRes.ok ||
+    !isOperationHistoryComplete(operationStatesRes, profile.role === "MANAGER") ||
     snapshotRes.error ||
     payProfileRes.error ||
     payTermsRes.error ||

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
+  RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
   X,
@@ -22,7 +23,10 @@ import {
   formatAdjustmentSummary,
   summarizeAdjustments,
 } from "@/lib/admin/payroll-adjustment-draft";
-import { isMidMonthResignationOnMonthlyPay } from "@/lib/payroll/calc";
+import {
+  isMidMonthHireOnMonthlyPay,
+  isMidMonthResignationOnMonthlyPay,
+} from "@/lib/payroll/calc";
 import {
   formatDurationMinutes,
   formatKstDateTime,
@@ -35,6 +39,7 @@ export interface AdminPayrollTargetRow {
   name: string;
   role: UserRole;
   isActive: boolean;
+  employmentStartedOn: string | null;
   employmentEndedOn: string | null;
   payType: PayType;
   totalWorkMinutes: number;
@@ -47,19 +52,31 @@ export interface AdminPayrollTargetRow {
   missingPayTerm: boolean;
 }
 
-export interface AdminPayrollMonthData {
+interface AdminPayrollMonthSelection {
   selectedMonth: string;
   availableMonths: string[];
+}
+
+export interface AdminPayrollMonthData extends AdminPayrollMonthSelection {
+  status: "LOADED";
   isConfirmable: boolean;
   isConfirmed: boolean;
   confirmedAt: string | null;
   rows: AdminPayrollTargetRow[];
 }
 
+/**
+ * `UNAVAILABLE`: 정산에 필요한 기록을 읽지 못해 지급 대상과 금액을 모르는 상태.
+ * 금액을 보여 주지 않고 확정할 수 없다.
+ */
+export type AdminPayrollState =
+  | AdminPayrollMonthData
+  | (AdminPayrollMonthSelection & { status: "UNAVAILABLE" });
+
 interface AdminPayrollTabProps {
   /** Profile id of the signed-in OWNER; scopes the adjustment draft. */
   actorProfileId: string;
-  data: AdminPayrollMonthData;
+  state: AdminPayrollState;
   onToast: (message: string) => void;
 }
 
@@ -77,11 +94,109 @@ function formatYearMonthKr(ym: string): string {
   return `${y}년 ${Number(m)}월`;
 }
 
+function PayrollMonthSelect({
+  selectedMonth,
+  availableMonths,
+}: AdminPayrollMonthSelection) {
+  const router = useRouter();
+  const [isMonthSwitching, startMonthSwitch] = useTransition();
+
+  return (
+    <label className="flex items-center gap-2 rounded-[10px] border border-[#454a40] bg-[#1a1d19] px-3 py-2">
+      {isMonthSwitching ? (
+        <Loader2
+          className="h-4 w-4 animate-spin text-accent-amber"
+          aria-label="정산월 불러오는 중"
+        />
+      ) : (
+        <CalendarRange className="h-4 w-4 text-accent-amber" />
+      )}
+      <select
+        aria-label="정산월 선택"
+        disabled={isMonthSwitching}
+        value={selectedMonth}
+        onChange={(e) => {
+          const nextMonth = e.target.value;
+          startMonthSwitch(() => {
+            router.push(`/admin?tab=pay&month=${nextMonth}`);
+          });
+        }}
+        className="bg-transparent text-sm font-bold tabular-nums text-ink-primary focus:outline-none disabled:opacity-60"
+      >
+        {availableMonths.map((ym) => (
+          <option key={ym} value={ym} className="bg-[#20221f] text-ink-primary">
+            {formatYearMonthKr(ym)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function AdminPayrollTab({
+  actorProfileId,
+  state,
+  onToast,
+}: AdminPayrollTabProps) {
+  return state.status === "LOADED" ? (
+    <PayrollMonthPanel
+      actorProfileId={actorProfileId}
+      data={state}
+      onToast={onToast}
+    />
+  ) : (
+    <PayrollUnavailable
+      selectedMonth={state.selectedMonth}
+      availableMonths={state.availableMonths}
+    />
+  );
+}
+
+/** 조정 초안을 읽거나 쓰지 않는다. 지급 대상을 모르는 채로 초안을 걸러 내면 조정이 사라진다. */
+function PayrollUnavailable({
+  selectedMonth,
+  availableMonths,
+}: AdminPayrollMonthSelection) {
+  const router = useRouter();
+
+  return (
+    <section className="rounded-[15px] border border-border-line bg-bg-surface p-5">
+      <div className="flex">
+        <PayrollMonthSelect
+          selectedMonth={selectedMonth}
+          availableMonths={availableMonths}
+        />
+      </div>
+      <div
+        role="alert"
+        className="mt-4 rounded-[12px] border border-[#6b433b] bg-[#2e201d] p-4 text-[#f0b49f]"
+      >
+        <p className="flex items-start gap-2 text-sm font-bold">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          급여 정산에 필요한 기록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.
+        </p>
+        <button
+          type="button"
+          onClick={() => router.refresh()}
+          className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-[#454a40] bg-[#2a2e27] px-4 text-sm font-semibold text-ink-primary transition-colors hover:bg-[#34392f]"
+        >
+          <RefreshCw className="h-4 w-4" />
+          다시 불러오기
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function PayrollMonthPanel({
   actorProfileId,
   data,
   onToast,
-}: AdminPayrollTabProps) {
+}: {
+  actorProfileId: string;
+  data: AdminPayrollMonthData;
+  onToast: (message: string) => void;
+}) {
   const router = useRouter();
   // The draft is stored per owner and payroll month outside this component, so switching
   // tabs (which unmounts the payroll tab) no longer drops entered adjustments.
@@ -116,34 +231,53 @@ export function AdminPayrollTab({
     }, 0);
   }, [adjustments, data.isConfirmed, data.rows]);
 
-  // 월급제는 일할 계산이 없어(ADR-0008 · ADR-0010) 퇴사월에도 월급 전액이 기본급으로 잡힌다.
+  // 월급제는 일할 계산이 없어(ADR-0008 · ADR-0010) 입사월·퇴사월에도 월급 전액이 기본급으로 잡힌다.
   // 사장이 조정 없이 확정해 과지급 스냅샷을 만들지 않도록, 조정이 비어 있는 대상을 따로 짚는다.
-  const resignationMonthIds = useMemo(() => {
-    if (data.isConfirmed) return new Set<string>();
-    return new Set(
-      data.rows
-        .filter((row) =>
+  const fullSalaryMonthGroups = useMemo(() => {
+    if (data.isConfirmed) return [];
+    const idsOf = (matches: (row: AdminPayrollTargetRow) => boolean) =>
+      new Set(data.rows.filter(matches).map((row) => row.profileId));
+    return [
+      {
+        label: "입사월",
+        profileIds: idsOf((row) =>
+          isMidMonthHireOnMonthlyPay({
+            payType: row.payType,
+            employmentStartedOn: row.employmentStartedOn,
+            yearMonth: data.selectedMonth,
+          }),
+        ),
+      },
+      {
+        label: "퇴사월",
+        profileIds: idsOf((row) =>
           isMidMonthResignationOnMonthlyPay({
             payType: row.payType,
             employmentEndedOn: row.employmentEndedOn,
             yearMonth: data.selectedMonth,
           }),
-        )
-        .map((row) => row.profileId),
-    );
+        ),
+      },
+    ];
   }, [data.isConfirmed, data.rows, data.selectedMonth]);
-  const unadjustedResignationRows = useMemo(
+  const unadjustedFullSalaryGroups = useMemo(
     () =>
-      data.rows.filter(
-        (row) =>
-          resignationMonthIds.has(row.profileId) &&
-          (adjustments[row.profileId]?.adjustment_amount ?? 0) === 0,
-      ),
-    [adjustments, data.rows, resignationMonthIds],
+      fullSalaryMonthGroups
+        .map((group) => {
+          const rows = data.rows.filter(
+            (row) =>
+              group.profileIds.has(row.profileId) &&
+              (adjustments[row.profileId]?.adjustment_amount ?? 0) === 0,
+          );
+          return {
+            label: group.label,
+            count: rows.length,
+            names: rows.map((row) => row.name).join(", "),
+          };
+        })
+        .filter((group) => group.count > 0),
+    [adjustments, data.rows, fullSalaryMonthGroups],
   );
-  const unadjustedResignationNames = unadjustedResignationRows
-    .map((row) => row.name)
-    .join(", ");
 
   function openAdjustmentModal(row: AdminPayrollTargetRow) {
     const existing = adjustments[row.profileId];
@@ -167,14 +301,16 @@ export function AdminPayrollTab({
 
   function handleConfirmPayroll() {
     if (isPending || data.isConfirmed || !data.isConfirmable) return;
-    const resignationNotice =
-      unadjustedResignationRows.length > 0
-        ? `\n\n⚠ 퇴사월 월급제 ${unadjustedResignationRows.length}명(${unadjustedResignationNames})은 일할 조정 없이 월급 전액으로 확정됩니다.`
-        : "";
+    const fullSalaryNotice = unadjustedFullSalaryGroups
+      .map(
+        (group) =>
+          `\n\n⚠ ${group.label} 월급제 ${group.count}명(${group.names})은 일할 조정 없이 월급 전액으로 확정됩니다.`,
+      )
+      .join("");
     if (
       typeof window !== "undefined" &&
       !window.confirm(
-        `${formatYearMonthKr(data.selectedMonth)} 급여를 확정하시겠습니까?\n\n반영할 급여 ${formatAdjustmentSummary(adjustmentSummary)}${resignationNotice}\n\n확정 후에는 불변 스냅샷으로 저장되며 해당 월 근태·급여 수정이 잠깁니다.`,
+        `${formatYearMonthKr(data.selectedMonth)} 급여를 확정하시겠습니까?\n\n반영할 급여 ${formatAdjustmentSummary(adjustmentSummary)}${fullSalaryNotice}\n\n확정 후에는 불변 스냅샷으로 저장되며 해당 월 근태·급여 수정이 잠깁니다.`,
       )
     ) {
       return;
@@ -207,8 +343,6 @@ export function AdminPayrollTab({
     });
   }
 
-  const [isMonthSwitching, startMonthSwitch] = useTransition();
-
   const previewAdjustedTotal = editingRow
     ? Math.max(0, editingRow.basePay + (Math.trunc(Number(adjAmountInput)) || 0))
     : 0;
@@ -219,34 +353,10 @@ export function AdminPayrollTab({
       <div className="rounded-[15px] border border-border-line bg-bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <label className="flex items-center gap-2 rounded-[10px] border border-[#454a40] bg-[#1a1d19] px-3 py-2">
-              {isMonthSwitching ? (
-                <Loader2
-                  className="h-4 w-4 animate-spin text-accent-amber"
-                  aria-label="정산월 불러오는 중"
-                />
-              ) : (
-                <CalendarRange className="h-4 w-4 text-accent-amber" />
-              )}
-              <select
-                aria-label="정산월 선택"
-                disabled={isMonthSwitching}
-                value={data.selectedMonth}
-                onChange={(e) => {
-                  const nextMonth = e.target.value;
-                  startMonthSwitch(() => {
-                    router.push(`/admin?tab=pay&month=${nextMonth}`);
-                  });
-                }}
-                className="bg-transparent text-sm font-bold tabular-nums text-ink-primary focus:outline-none disabled:opacity-60"
-              >
-                {data.availableMonths.map((ym) => (
-                  <option key={ym} value={ym} className="bg-[#20221f] text-ink-primary">
-                    {formatYearMonthKr(ym)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <PayrollMonthSelect
+              selectedMonth={data.selectedMonth}
+              availableMonths={data.availableMonths}
+            />
 
             {data.isConfirmed ? (
               <span className="inline-flex items-center gap-1 rounded-md bg-[#383542] px-2.5 py-1 text-xs font-bold text-status-violet">
@@ -326,22 +436,22 @@ export function AdminPayrollTab({
           </div>
         )}
 
-        {unadjustedResignationRows.length > 0 && (
+        {unadjustedFullSalaryGroups.map((group) => (
           <div
+            key={group.label}
             role="status"
             className="mt-4 flex items-start gap-2 rounded-[10px] border border-[#6b5732] bg-[#2c2519] p-3 text-xs leading-relaxed text-status-gold"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               <strong className="font-extrabold">
-                퇴사월 월급제 {unadjustedResignationRows.length}명(
-                {unadjustedResignationNames})
+                {group.label} 월급제 {group.count}명({group.names})
               </strong>
               은 일할 계산 없이 월급 전액이 잡혀 있습니다. 일할 지급이면 해당
               직원의 [조정 (+/-)]에 차감 금액을 입력한 뒤 확정해 주세요.
             </span>
           </div>
-        )}
+        ))}
 
         {/* Confirm CTA */}
         {!data.isConfirmed && (
@@ -399,7 +509,6 @@ export function AdminPayrollTab({
                 data.isConfirmed && row.confirmedTotalPay !== null
                   ? row.confirmedTotalPay
                   : Math.max(0, row.basePay + adjAmount);
-              const isResignationMonth = resignationMonthIds.has(row.profileId);
 
               return (
                 <li
@@ -431,13 +540,17 @@ export function AdminPayrollTab({
                             급여 조건 누락
                           </span>
                         )}
-                        {isResignationMonth && (
-                          <span className="rounded bg-[#473b25] px-2 py-0.5 text-[10px] font-bold text-status-gold">
-                            {adjAmount === 0
-                              ? "퇴사월 · 월급 전액"
-                              : "퇴사월 · 조정 반영"}
-                          </span>
-                        )}
+                        {fullSalaryMonthGroups
+                          .filter((group) => group.profileIds.has(row.profileId))
+                          .map((group) => (
+                            <span
+                              key={group.label}
+                              className="rounded bg-[#473b25] px-2 py-0.5 text-[10px] font-bold text-status-gold"
+                            >
+                              {group.label} ·{" "}
+                              {adjAmount === 0 ? "월급 전액" : "조정 반영"}
+                            </span>
+                          ))}
                       </div>
 
                       <p className="text-xs tabular-nums text-ink-muted">

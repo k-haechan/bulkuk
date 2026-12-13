@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateEstimatedPayrollForEmployee,
   isEligiblePayrollTarget,
+  isMidMonthHireOnMonthlyPay,
   isMidMonthResignationOnMonthlyPay,
   isPayrollMonthConfirmable,
   parseTimestampMicros,
@@ -149,6 +150,36 @@ describe("parseTimestampMicros", () => {
   it("returns null for unparseable input so the attendance counts as 0 seconds", () => {
     expect(parseTimestampMicros("not-a-date")).toBeNull();
     expect(parseTimestampMicros("")).toBeNull();
+  });
+});
+
+describe("isMidMonthHireOnMonthlyPay", () => {
+  it("flags monthly staff whose first working day falls after the 1st", () => {
+    for (const employmentStartedOn of ["2026-11-02", "2026-11-16", "2026-11-30"]) {
+      expect(
+        isMidMonthHireOnMonthlyPay({
+          payType: "MONTHLY",
+          employmentStartedOn,
+          yearMonth: "2026-11",
+        }),
+      ).toBe(true);
+    }
+  });
+
+  it("does not flag a full month, other months, a missing start date or hourly staff", () => {
+    const cases = [
+      { payType: "MONTHLY", employmentStartedOn: "2026-11-01" },
+      { payType: "MONTHLY", employmentStartedOn: "2026-10-20" },
+      { payType: "MONTHLY", employmentStartedOn: "2026-12-01" },
+      { payType: "MONTHLY", employmentStartedOn: null },
+      { payType: "HOURLY", employmentStartedOn: "2026-11-16" },
+      { payType: null, employmentStartedOn: "2026-11-16" },
+    ] as const;
+    for (const c of cases) {
+      expect(isMidMonthHireOnMonthlyPay({ ...c, yearMonth: "2026-11" })).toBe(
+        false,
+      );
+    }
   });
 });
 

@@ -136,6 +136,23 @@ export function isMidMonthResignationOnMonthlyPay(params: {
   );
 }
 
+/**
+ * 입사일이 정산월 1일보다 뒤인 월급제 직원. 퇴사월과 같은 이유로 월급 전액이 잡히므로
+ * 급여 확정 화면이 이 조건으로 안내를 띄운다. 1일에 입사했으면 한 달을 채웠으므로 해당하지 않는다.
+ */
+export function isMidMonthHireOnMonthlyPay(params: {
+  payType: PayType | null;
+  employmentStartedOn: string | null;
+  yearMonth: string;
+}): boolean {
+  if (params.payType !== "MONTHLY" || !params.employmentStartedOn) return false;
+  const { monthStart, monthEnd } = getMonthBounds(params.yearMonth);
+  return (
+    params.employmentStartedOn > monthStart &&
+    params.employmentStartedOn <= monthEnd
+  );
+}
+
 const MICROS_PER_SECOND = BigInt(1_000_000);
 
 function toBigInt(value: number): bigint {
