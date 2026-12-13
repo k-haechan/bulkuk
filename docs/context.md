@@ -32,6 +32,7 @@
   │   │           record_attendance, open_store, close_store, adjust_attendance, create_shift, update_shift, delete_shift,
   │   │           mark_shift_absent, request_shift_change, review_shift, confirm_payroll
   │   ├─ M1 서버 전용 읽기(service_role, 컬럼 고정): get_staff_break_defaults, get_store_operation_states,
+  │   │            get_confirmed_payroll_months (사장·매니저의 급여 확정 월 잠금 표시),
   │   │            lookup_invite_code (초대 코드 미리보기, 틀린 코드는 invite_code_attempts에 실패 기록)
   │   └─ M1.5 봇 조회 읽기(service_role, STABLE, statement_timeout 3s, 매장 필수): bot_attendance_list_logs, bot_attendance_list_shifts,
   │                bot_operations_list_daily, bot_operations_search_handovers, bot_support_list_inquiries, bot_support_get_diagnostics

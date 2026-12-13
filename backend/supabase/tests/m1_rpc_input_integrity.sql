@@ -58,7 +58,6 @@ DECLARE
   v_shift_id uuid;
   v_shift2_id uuid;
   v_dup1 uuid;
-  v_dup2 uuid;
   v_code text;
   v_count integer;
   v_i integer;
@@ -720,7 +719,8 @@ BEGIN
   ASSERT (SELECT is_open_shift FROM public.shifts WHERE id = v_shift2_id) = true,
     'D2b failed: editing a shift without changing its assignee must succeed';
 
-  -- D3. 이전에 만들어진 중복 행(같은 직원·같은 날 2건)도 시간 수정·삭제는 막지 않는다.
+  -- D3. RPC 밖에서 같은 직원·같은 날 일정을 직접 넣는 것은 유니크 인덱스가 거부한다(Issue #47, ADR-0024).
+  --     첫 행은 들어가고 수정·삭제도 된다. 중복이 있는 DB 에서의 동작은 m1_shift_unique_per_business_date.sql.
   INSERT INTO public.shifts (store_id, profile_id, business_date, scheduled_start_at, scheduled_end_at)
   VALUES (
     v_store_id, v_crew3_id, v_d,
@@ -728,13 +728,20 @@ BEGIN
     (v_d::timestamp + interval '15 hours') AT TIME ZONE 'Asia/Seoul'
   )
   RETURNING id INTO v_dup1;
-  INSERT INTO public.shifts (store_id, profile_id, business_date, scheduled_start_at, scheduled_end_at)
-  VALUES (
-    v_store_id, v_crew3_id, v_d,
-    (v_d::timestamp + interval '17 hours') AT TIME ZONE 'Asia/Seoul',
-    (v_d::timestamp + interval '23 hours') AT TIME ZONE 'Asia/Seoul'
-  )
-  RETURNING id INTO v_dup2;
+
+  v_err := NULL;
+  BEGIN
+    INSERT INTO public.shifts (store_id, profile_id, business_date, scheduled_start_at, scheduled_end_at)
+    VALUES (
+      v_store_id, v_crew3_id, v_d,
+      (v_d::timestamp + interval '17 hours') AT TIME ZONE 'Asia/Seoul',
+      (v_d::timestamp + interval '23 hours') AT TIME ZONE 'Asia/Seoul'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_err := SQLSTATE;
+  END;
+  ASSERT v_err = '23505',
+    format('D3a failed: expected 23505 on a direct duplicate shift insert, got %s', COALESCE(v_err, 'NO_ERROR'));
 
   PERFORM public.update_shift(
     v_owner_auth, v_dup1, v_crew3_id,
@@ -743,12 +750,11 @@ BEGIN
   );
   ASSERT (SELECT scheduled_start_at FROM public.shifts WHERE id = v_dup1)
          = (v_d::timestamp + interval '10 hours') AT TIME ZONE 'Asia/Seoul',
-    'D3a failed: an existing duplicate row must stay editable';
+    'D3b failed: a directly inserted shift must stay editable';
 
-  PERFORM public.delete_shift(v_owner_auth, v_dup2);
-  ASSERT NOT EXISTS (SELECT 1 FROM public.shifts WHERE id = v_dup2),
-    'D3b failed: an existing duplicate row must stay deletable';
   PERFORM public.delete_shift(v_owner_auth, v_dup1);
+  ASSERT NOT EXISTS (SELECT 1 FROM public.shifts WHERE id = v_dup1),
+    'D3c failed: a directly inserted shift must stay deletable';
 
   -- D4. 대타 직원에게 같은 날 일정이 있으면 승인을 거부하고 요청은 PENDING 으로 남는다.
   PERFORM set_config('request.jwt.claim.sub', v_crew1_auth::text, true);

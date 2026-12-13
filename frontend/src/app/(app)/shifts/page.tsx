@@ -5,7 +5,10 @@ import {
   type ShiftStaffOption,
 } from "@/components/shifts/ShiftsClient";
 import { requireActiveSession } from "@/lib/auth/session";
-import { loadStoreOperationStates } from "@/lib/operations/server-lookups";
+import {
+  loadConfirmedPayrollMonths,
+  loadStoreOperationStates,
+} from "@/lib/operations/server-lookups";
 import {
   isOperationHistoryComplete,
   toWeekAttendances,
@@ -101,7 +104,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
     myUpcomingShiftsRes,
     operationStatesRes,
     attRes,
-    payrollRunsRes,
+    confirmedMonthsRes,
     shiftDefaultsRes,
   ] = await Promise.all([
     supabase
@@ -165,10 +168,16 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       )
       .eq("store_id", profile.storeId)
       .gte("business_date", minLookupDate),
-    supabase
-      .from("payroll_runs")
-      .select("year_month")
-      .eq("store_id", profile.storeId),
+    // payroll_runs 의 RLS 는 사장 전용이라 매니저 세션으로는 읽을 수 없다. 사장·매니저는
+    // 서버 전용 조회로 확정한 달을 읽는다. 크루 화면은 이 값을 쓰지 않아 조회하지 않는다.
+    // 읽지 못하면 잠금 표시 없이 그리고 저장은 RPC 가 PAYROLL_LOCKED 로 거부한다.
+    // (#64 · ADR-0027)
+    loadConfirmedPayrollMonths({
+      sessionClient: supabase,
+      actorAuthUserId: session.authUserId,
+      storeId: profile.storeId,
+      role: profile.role,
+    }),
     // 기본 근무 시간은 따로 읽는다. 열을 못 읽어도(마이그레이션 적용 전 등)
     // 근무표는 그대로 뜨고 슬라이더만 코드 기본값으로 시작한다. (Issue #80)
     supabase
@@ -203,9 +212,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       .map((op) => op.businessDate),
   );
   const lockedMonthSet = new Set(
-    ((payrollRunsRes.data ?? []) as { year_month: string }[]).map(
-      (r) => r.year_month,
-    ),
+    confirmedMonthsRes.ok ? confirmedMonthsRes.months : [],
   );
   const attendanceRows = (attRes.data ?? []) as WeekAttendanceRow[];
   const attendedKeys = new Set<string>();

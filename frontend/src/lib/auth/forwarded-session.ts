@@ -17,15 +17,26 @@ export const SESSION_FORWARD_SECRET_MIN_LENGTH = 32;
  * `SUPABASE_SERVICE_ROLE_KEY` 로 대신 서명하지 않는다.
  *
  * 쓸 수 없는 값: 미설정·공백, 32자 미만, `SUPABASE_SERVICE_ROLE_KEY` 와 같은 값.
+ *
+ * 인자 없이 부르면 다른 서버 시크릿과 같은 방식(`process.env.이름`)으로 읽는다.
+ * `env` 인자는 테스트에서 값을 넣어 볼 때만 쓴다.
  */
-export function resolveSessionForwardSecret(
-  env: Record<string, string | undefined> = process.env,
-): string | undefined {
-  const secret = env.SESSION_FORWARD_SECRET?.trim();
+export function resolveSessionForwardSecret(env?: {
+  SESSION_FORWARD_SECRET?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+}): string | undefined {
+  const rawSecret = env
+    ? env.SESSION_FORWARD_SECRET
+    : process.env.SESSION_FORWARD_SECRET;
+  const rawServiceRoleKey = env
+    ? env.SUPABASE_SERVICE_ROLE_KEY
+    : process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  const secret = rawSecret?.trim();
   if (!secret || secret.length < SESSION_FORWARD_SECRET_MIN_LENGTH) {
     return undefined;
   }
-  if (secret === env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+  if (secret === rawServiceRoleKey?.trim()) {
     return undefined;
   }
   return secret;

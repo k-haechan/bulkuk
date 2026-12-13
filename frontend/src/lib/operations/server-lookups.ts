@@ -3,7 +3,7 @@ import "server-only";
 import type { StaffBreakDefault } from "@/lib/operations/break-minutes";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { PayType } from "@/types/auth";
+import type { PayType, UserRole } from "@/types/auth";
 
 /**
  * Server-only read lookups for data the RLS session cannot see for every role
@@ -171,4 +171,61 @@ export async function loadStaffBreakDefaults({
 
   if (error || !data) return [];
   return (data as StaffBreakDefaultRow[]).map(toBreakDefault);
+}
+
+/**
+ * `ok: false`: 확정 월을 읽지 못했다. 빈 목록(확정한 달 없음)과 다르므로, 호출한 화면은
+ * 잠금 여부를 모르는 상태로 다뤄야 한다.
+ */
+export type ConfirmedPayrollMonthsResult =
+  | { ok: true; months: string[] }
+  | { ok: false };
+
+interface LoadConfirmedPayrollMonthsParams {
+  sessionClient: SessionSupabaseClient;
+  actorAuthUserId: string;
+  storeId: string;
+  role: UserRole;
+}
+
+/**
+ * 급여를 확정한 달(`YYYY-MM`) 목록. 사장·매니저 화면의 `급여 확정 잠금` 표시에 쓴다
+ * (GitHub Issue #64 · ADR-0027).
+ *
+ * `payroll_runs` 의 RLS 는 사장 전용이라 매니저 세션이 직접 읽으면 오류 없이 0행이 돌아온다.
+ * 그래서 서버 전용 조회가 실패했을 때 세션 조회로 대체하는 것은 사장뿐이다. 매니저는
+ * 대체하지 않고 실패로 돌려준다. 크루 화면은 이 값을 쓰지 않으므로 조회하지 않는다.
+ */
+export async function loadConfirmedPayrollMonths({
+  sessionClient,
+  actorAuthUserId,
+  storeId,
+  role,
+}: LoadConfirmedPayrollMonthsParams): Promise<ConfirmedPayrollMonthsResult> {
+  if (role !== "OWNER" && role !== "MANAGER") return { ok: true, months: [] };
+
+  const rows = await callServerLookup<{ year_month: unknown }>(
+    "get_confirmed_payroll_months",
+    { p_actor_auth_user_id: actorAuthUserId },
+  );
+  if (rows) {
+    const months: string[] = [];
+    for (const row of rows) {
+      if (typeof row?.year_month !== "string") return { ok: false };
+      months.push(row.year_month);
+    }
+    return { ok: true, months };
+  }
+
+  if (role !== "OWNER") return { ok: false };
+
+  const { data, error } = await sessionClient
+    .from("payroll_runs")
+    .select("year_month")
+    .eq("store_id", storeId);
+  if (error || !data) return { ok: false };
+  return {
+    ok: true,
+    months: (data as { year_month: string }[]).map((r) => r.year_month),
+  };
 }
