@@ -20,7 +20,7 @@
 | 4 | Day-0 `OWNER` 부트스트랩 (매장이 아직 없을 때) | Supabase SQL Editor | [3절](#3-day-0-owner-부트스트랩) |
 | 5 | 친구 첫 로그인 뒤 매장 자료 입력 | 앱 관리자 화면 | [5절](#5-자료를-받은-뒤-넣는-순서) |
 
-인계 날짜는 고정하지 않습니다. [#16](https://github.com/k-haechan/bulkuk/issues/16)의 매장 현장 검증과 [#63](https://github.com/k-haechan/bulkuk/issues/63)의 운영 설정 확인을 마치면 바로 인계합니다. 선물 코드 유효 일수는 발급 전에 정합니다. 실제 영업 기록이나 확정 급여가 있으면 초기화하지 않습니다([4.5절](#45-급여-스냅샷-불변성-트리거)).
+인계 날짜는 고정하지 않습니다. [#16](https://github.com/k-haechan/bulkuk/issues/16)의 매장 현장 검증과 [#63](https://github.com/k-haechan/bulkuk/issues/63)의 운영 설정 확인을 마치면 바로 인계합니다. 선물 코드 유효 일수는 7일입니다(GitHub Issue #63 결정 12, 2026-12-13). 인계 직전에 발급합니다. 실제 영업 기록이나 확정 급여가 있으면 초기화하지 않습니다([4.5절](#45-급여-스냅샷-불변성-트리거)).
 
 ---
 
@@ -116,7 +116,7 @@ ORDER BY s.created_at, p.created_at;
 | `<매장명>` | `stores.name` | 공백만으로는 불가, 글자 수 상한 없음 | **불가** (매장 설정 화면은 좌표·반경과 기본 근무 시간을 다룸) |
 | `<임시 위도>` · `<임시 경도>` | `stores.latitude` · `longitude` | `NOT NULL`, 위도 -90~90 · 경도 -180~180 | 가능 (`/admin?tab=settings`) |
 | `<사장님 표시 이름>` | `profiles.name` | 1~20자 | **불가** (직원 수정 창은 매니저·크루 이름만 고침) |
-| `<유효 일수>` | `invite_codes.expires_at` | 선물 당일까지 남아 있어야 함 | 화면으로는 재발급 불가 → 3.3절 |
+| 유효 일수 (7일 고정) | `invite_codes.expires_at` | 발급 후 7일. 선물 당일까지 남아 있어야 함 | 화면으로는 재발급 불가 → 3.3절 |
 
 - 좌표는 비워 둘 수 없어 임시 값을 넣습니다. 실제 좌표는 인계 당일 매장에서 측정해 화면으로 저장합니다([5절](#5-자료를-받은-뒤-넣는-순서) 3단계). `seed.sql`의 좌표는 실제 매장 위치와 허용 반경(최대 50m)보다 멀리 떨어져 있으므로 쓰지 않습니다.
 - `allowed_radius_m`(기본 40)과 `timezone`(기본 `Asia/Seoul`)은 스키마 기본값을 씁니다.
@@ -140,7 +140,7 @@ new_owner AS (
   RETURNING id, store_id
 )
 INSERT INTO public.invite_codes (store_id, profile_id, code, expires_at, created_by)
-SELECT store_id, id, public._generate_invite_code(), now() + interval '<유효 일수> days', NULL
+SELECT store_id, id, public._generate_invite_code(), now() + interval '7 days', NULL
 FROM new_owner
 RETURNING code, expires_at;
 ```
@@ -177,7 +177,7 @@ expired AS (
   RETURNING ic.id
 )
 INSERT INTO public.invite_codes (store_id, profile_id, code, expires_at, created_by)
-SELECT o.store_id, o.id, public._generate_invite_code(), now() + interval '<유효 일수> days', NULL
+SELECT o.store_id, o.id, public._generate_invite_code(), now() + interval '7 days', NULL
 FROM owner_profile AS o
 RETURNING code, expires_at;
 ```
@@ -410,9 +410,9 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 **운영 환경 확인**
 
 - [ ] `20261217000220` 적용 전에는 [#87](https://github.com/k-haechan/bulkuk/pull/87)의 앱 변경을 먼저 배포합니다. 기존 앱이 보내는 퇴사일 인자 2개를 새 DB 함수가 받지 않아 직원 수정이 일시적으로 실패할 수 있습니다. `main`에 아직 앱 변경이 없다면 해당 앱 변경만 먼저 반영하고 `bulkuk-prod` 배포 성공을 확인한 뒤 DB 변경을 포함한 릴리스를 진행합니다([ADR-0026](../adr/0026-퇴사일은-퇴사-처리에서만-기록.md)).
-- [ ] **`bulkuk-prod`에 `NEXT_PUBLIC_APP_URL` 등록.** Cloudflare Dashboard → `bulkuk-prod` → Settings의 **Runtime Variables와 Build variables 양쪽**에 `prod` 앱 주소를 넣습니다. `NEXT_PUBLIC_*`는 빌드할 때 번들에 고정되므로 머지 **전에** 등록합니다. 머지 뒤에 등록했다면 `bulkuk-prod`를 다시 빌드·배포해야 반영됩니다([`cloudflare.md` 2.3절](cloudflare.md#23-런타임-환경-변수-및-secrets-등록)).
+- [x] **`bulkuk-prod`에 `NEXT_PUBLIC_APP_URL` 등록.** 2026-12-13에 Runtime Variables와 Build variables 양쪽에 `prod` 앱 주소를 등록했습니다(GitHub Issue #63). 주소를 바꿀 때는 양쪽을 함께 고치고 `bulkuk-prod`를 다시 빌드·배포합니다. Build variables에 값이 있으면 빌드할 때 번들에 고정되기 때문입니다. 이 값은 서버 코드에서만 읽으므로 Build variables에 없을 때는 Runtime Variables 값을 실행 시점에 읽습니다([`cloudflare.md` 2.3절](cloudflare.md#23-런타임-환경-변수-및-secrets-등록)).
 - [ ] `bulkuk-prod`의 나머지 9종이 `prod` 값으로 들어 있는지 확인합니다([`README.md` 4.1절](README.md#41-cloudflare-workers-런타임-변수--secrets-m1-기준-10종)). `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_ANON_KEY`도 Build variables에 있어야 합니다.
-- [ ] 그중 `SESSION_FORWARD_SECRET`은 `bulkuk-dev`와 다른 새 값으로 등록합니다([`cloudflare.md` 2.3절](cloudflare.md#23-런타임-환경-변수-및-secrets-등록)). 등록하지 않아도 앱은 동작하지만 화면 이동이 느려집니다(페이지마다 세션을 직접 확인).
+- [x] 그중 `SESSION_FORWARD_SECRET`은 `bulkuk-dev`와 다른 새 값으로 등록했습니다(2026-12-13, GitHub Issue #47). 다시 등록할 때도 `bulkuk-dev`와 다른 값을 씁니다([`cloudflare.md` 2.3절](cloudflare.md#23-런타임-환경-변수-및-secrets-등록)). 등록하지 않아도 앱은 동작하지만 화면 이동이 느려집니다(페이지마다 세션을 직접 확인).
 - [ ] `DISCORD_WEBHOOK_ATTENDANCE`·`OPERATIONS`·`SUPPORT`가 `DEV 테스트` 채널이 아니라 운영 채널(`#출퇴근-근무표`·`#오픈-마감`·`#개발자-문의`)의 웹훅인지 확인합니다. Secret은 등록 뒤 값을 다시 볼 수 없으므로, 확신이 없으면 운영 채널에서 웹훅을 새로 발급해 덮어씁니다([`integrations.md` 3.2절](integrations.md#32-webhook-발급-및-개발자-멘션-id-확인)).
 - [ ] `DISCORD_DEVELOPER_USER_ID`가 긴급 문의 때 멘션받을 사람의 ID인지 확인합니다.
 - [ ] 카카오 디벨로퍼스 콘솔에서 동의 화면에 보이는 **앱 이름·앱 아이콘**을 확인합니다. 친구와 직원이 첫 로그인 때 보는 화면입니다. `prod` Supabase의 Callback URL이 Redirect URI에 등록돼 있는지도 함께 봅니다([`integrations.md` 2절](integrations.md#2-kakao-developers-oauth-인증)).
