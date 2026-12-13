@@ -15,9 +15,9 @@
 --   C. daily_operations  크루에게 보이는 행이 정확히 어느 영업일인지
 --   D. 퇴사 처리 즉시 차단, 시도 제한 테이블, profiles 에 민감 컬럼 없음
 --
--- Supabase 는 public 테이블에 authenticated 기본 권한을 주지만 이 CI 부트스트랩은 주지 않는다.
--- 그래서 이 파일 안에서 조회 권한만 테이블을 지정해 준다(ROLLBACK 으로 되돌아간다).
--- invite_code_attempts 는 마이그레이션이 권한을 회수한 테이블이라 일부러 주지 않는다.
+-- 조회 권한은 따로 주지 않는다. CI 부트스트랩이 Supabase 와 같은 기본 권한을 걸어 두므로
+-- authenticated 에 남아 있는 권한은 마이그레이션이 회수하지 않은 것뿐이다.
+-- invite_code_attempts 는 마이그레이션이 권한을 회수한 테이블이라 읽을 수 없어야 한다(D2).
 --
 -- 날짜는 전부 kst_business_date(now()) 기준 상대값으로 만든다(CI 는 아무 시각에나 돈다).
 -- ============================================================================
@@ -25,13 +25,6 @@
 \set ON_ERROR_STOP on
 
 BEGIN;
-
-GRANT SELECT ON
-  public.stores, public.profiles, public.employee_pay_profiles, public.employee_pay_terms,
-  public.invite_codes, public.shifts, public.daily_operations, public.attendance_logs,
-  public.payroll_runs, public.payroll_snapshots, public.support_inquiries, public.recipes,
-  public.operation_manuals, public.supply_requests
-TO authenticated;
 
 DO $$
 DECLARE

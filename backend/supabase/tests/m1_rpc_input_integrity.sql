@@ -992,9 +992,8 @@ END;
 $$;
 
 -- H. 필요 물품: 로그인 세션(RLS + 트리거)으로 구매 완료 건의 내용 수정 권한을 확인한다.
---    Supabase 는 public 테이블에 authenticated 기본 권한을 주므로 여기서도 같은 권한을 준다
---    (ROLLBACK 으로 되돌아간다). 행을 걸러 내는 것은 RLS, 열 변경을 막는 것은 트리거다.
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.supply_requests TO authenticated;
+--    테이블 권한은 CI 부트스트랩의 Supabase 기본 권한 그대로다.
+--    행을 걸러 내는 것은 RLS, 열 변경을 막는 것은 트리거다.
 
 DO $$
 DECLARE

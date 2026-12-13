@@ -9,16 +9,12 @@
 --   D. 슬라이더는 출근 시각도 자정 뒤(익일 06:00 전)로 보낼 수 있다. 그런 일정과 변경 요청은
 --      화면이 고른 영업일에 그대로 저장되고, 그 시각은 06:00 KST 경계로도 같은 영업일이다
 --
--- Supabase 는 public 테이블에 authenticated 기본 권한을 주지만 이 CI 부트스트랩은 주지 않는다.
--- 그래서 이 파일 안에서 stores 의 조회·수정 권한만 준다(ROLLBACK 으로 되돌아간다).
+-- stores 의 조회·수정 권한은 CI 부트스트랩의 Supabase 기본 권한 그대로다.
 -- ============================================================================
 
 \set ON_ERROR_STOP on
 
 BEGIN;
-
-GRANT SELECT, UPDATE ON public.stores TO authenticated;
-GRANT SELECT ON public.profiles TO authenticated;
 
 DO $$
 DECLARE
