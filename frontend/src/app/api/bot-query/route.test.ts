@@ -146,9 +146,66 @@ describe("POST /api/bot-query", () => {
       p_category: "BUG",
       p_status: "OPEN",
       p_keyword: "GPS",
-      p_limit: 5,
+      // 뒤에 더 있는지 알려 주려고 봇이 요청한 건수보다 한 건 더 읽는다.
+      p_limit: 6,
     });
     expect(mockAbortSignal).toHaveBeenCalledWith(expect.any(AbortSignal));
+  });
+
+  it("returns at most `limit` rows and says when more were cut off", async () => {
+    const seven = Array.from({ length: 7 }, (_, i) => ({ id: `inq-${i}` }));
+
+    mockAbortSignal.mockResolvedValueOnce({ data: seven.slice(0, 6), error: null });
+    const cut = await post({ action: "support.list_inquiries", params: { limit: 5 } });
+    const cutBody = await cut.json();
+    expect(cutBody).toMatchObject({ count: 5, has_more: true, applied: { limit: 5 } });
+    expect(cutBody.rows.map((row: { id: string }) => row.id)).toEqual([
+      "inq-0",
+      "inq-1",
+      "inq-2",
+      "inq-3",
+      "inq-4",
+    ]);
+
+    mockAbortSignal.mockResolvedValueOnce({ data: seven.slice(0, 5), error: null });
+    const whole = await post({ action: "support.list_inquiries", params: { limit: 5 } });
+    expect(await whole.json()).toMatchObject({ count: 5, has_more: false });
+
+    // 최대 건수(100)에서도 확인용 한 건을 더 읽는다.
+    await post({ action: "support.list_inquiries", params: { limit: 100 } });
+    expect(mockRpc.mock.lastCall?.[1]).toMatchObject({ p_limit: 101 });
+
+    // 건수 제한이 없는 액션은 항상 false 다.
+    mockAbortSignal.mockResolvedValueOnce({ data: [{ status: "OPENED" }], error: null });
+    const diagnostics = await post({ action: "support.get_diagnostics" });
+    expect(await diagnostics.json()).toMatchObject({ count: 1, has_more: false });
+    expect(mockRpc.mock.lastCall?.[1]).toEqual({ p_store_id: STORE_ID });
+  });
+
+  it("anchors the default window on the date basis the read function filters by", async () => {
+    // 12월 15일 00:30 KST: 달력 날짜는 15일, 영업일은 아직 14일(06:00 경계 전).
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-14T15:30:00Z") });
+    try {
+      await post({ action: "support.list_inquiries" });
+      expect(mockRpc.mock.lastCall?.[1]).toMatchObject({
+        p_from: "2026-09-17",
+        p_to: "2026-12-15",
+      });
+
+      await post({ action: "operations.list_daily" }, TOKENS.OPERATIONS);
+      expect(mockRpc.mock.lastCall?.[1]).toMatchObject({
+        p_from: "2026-12-08",
+        p_to: "2026-12-14",
+      });
+
+      await post({ action: "attendance.list_shifts" }, TOKENS.ATTENDANCE);
+      expect(mockRpc.mock.lastCall?.[1]).toMatchObject({
+        p_from: "2026-12-08",
+        p_to: "2026-12-21",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("rejects a store id, SQL or any other extra field from the request", async () => {

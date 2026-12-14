@@ -7,7 +7,10 @@ import {
 import { readBotQueryConfig, resolveBotScope } from "@/lib/bot-query/auth";
 import { parseBotParams } from "@/lib/bot-query/params";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getKstBusinessDate } from "@/lib/time/business-date";
+import {
+  getKstBusinessDate,
+  getKstCalendarDate,
+} from "@/lib/time/business-date";
 
 /**
  * M1.5 Bot Add-on: read-only query API for the resident Discord bots
@@ -110,18 +113,29 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
   const definition = BOT_ACTION_DEFINITIONS[action];
 
-  const parsed = parseBotParams(definition, params, getKstBusinessDate());
+  // The default window is anchored on the same "today" the read function filters by.
+  const today =
+    definition.dateBasis === "KST_CALENDAR_DATE"
+      ? getKstCalendarDate()
+      : getKstBusinessDate();
+  const parsed = parseBotParams(definition, params, today);
   if (!parsed.ok) {
     return errorResponse(400, "INVALID_PARAMS", {
       field: parsed.field.slice(0, 40),
     });
   }
 
+  // Ask for one row more than the bot's limit, so the response can say whether
+  // rows were cut off instead of leaving the bot to guess from the count.
+  const limit = typeof parsed.applied.limit === "number" ? parsed.applied.limit : null;
+  const rpcArgs =
+    limit === null ? parsed.rpcArgs : { ...parsed.rpcArgs, p_limit: limit + 1 };
+
   let rows: unknown;
   try {
     const supabase = createSupabaseAdminClient();
     const { data, error } = await supabase
-      .rpc(definition.rpc, { p_store_id: config.storeId, ...parsed.rpcArgs })
+      .rpc(definition.rpc, { p_store_id: config.storeId, ...rpcArgs })
       .abortSignal(AbortSignal.timeout(RPC_ABORT_MS));
 
     if (error) {
@@ -147,7 +161,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     return errorResponse(502, "QUERY_FAILED");
   }
 
-  const picked = rows.map((row) => pickBotColumns(definition, row));
+  const hasMore = limit !== null && rows.length > limit;
+  const picked = (hasMore ? rows.slice(0, limit) : rows).map((row) =>
+    pickBotColumns(definition, row),
+  );
 
   return NextResponse.json(
     {
@@ -157,6 +174,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       source: definition.view,
       applied: parsed.applied,
       count: picked.length,
+      has_more: hasMore,
       rows: picked,
       untrusted_text_fields: definition.untrustedTextColumns,
     },

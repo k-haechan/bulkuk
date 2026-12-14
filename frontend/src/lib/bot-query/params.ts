@@ -59,12 +59,12 @@ function fail(field: string): BotParamsResult {
 }
 
 /**
- * @param todayBusinessDate KST 06:00-boundary business date (`YYYY-MM-DD`) from the server clock.
+ * @param todayDate Server-clock "today" (`YYYY-MM-DD`) in the action's `dateBasis`.
  */
 export function parseBotParams(
   definition: BotActionDefinition,
   rawParams: unknown,
-  todayBusinessDate: string,
+  todayDate: string,
 ): BotParamsResult {
   if (rawParams === undefined || rawParams === null) {
     rawParams = {};
@@ -85,7 +85,7 @@ export function parseBotParams(
   const applied: Record<string, string | number> = {};
 
   if (definition.defaultWindow) {
-    const today = toEpochDay(todayBusinessDate);
+    const today = toEpochDay(todayDate);
     if (today === null) return fail("from_date");
 
     let from: number | null;

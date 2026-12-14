@@ -110,6 +110,7 @@ interface BotResponse {
     ok: boolean;
     code?: string;
     count?: number;
+    has_more?: boolean;
     rows?: Array<Record<string, unknown>>;
     applied?: Record<string, unknown>;
   };
@@ -328,9 +329,14 @@ describe.skipIf(!enabled)("POST /api/bot-query — route → PostgREST → Postg
     const byDefault = await call("SUPPORT", "support.list_inquiries");
     expect(byDefault.json.count).toBe(20);
     expect(byDefault.json.applied).toMatchObject({ limit: 20 });
+    // 20건에서 잘렸다는 것을 응답이 알려 준다.
+    expect(byDefault.json.has_more).toBe(true);
 
     const max = await call("SUPPORT", "support.list_inquiries", { limit: 100 });
     expect(max.json.count).toBe(100);
+
+    const one = await call("SUPPORT", "support.get_diagnostics");
+    expect(one.json.has_more).toBe(false);
 
     const over = await call("SUPPORT", "support.list_inquiries", { limit: 101 });
     expect(over.status).toBe(400);

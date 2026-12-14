@@ -146,6 +146,10 @@ BEGIN
       true, '무단 미근무. 주민번호 900101-1234567 확인', 'NONE', NULL, NULL, NULL, NULL
     ),
     (
+      v_store_id, v_mgr_id, v_today + 5, now() + interval '116 hours', now() + interval '122 hours', false,
+      false, NULL, 'NONE', NULL, NULL, NULL, NULL
+    ),
+    (
       v_other_store_id, v_other_crew_id, v_today, now(), now() + interval '6 hours', false,
       false, NULL, 'PENDING', NULL, '타매장 근무 변경 메모', NULL, NULL
     );
@@ -472,6 +476,18 @@ BEGIN
   ASSERT v_shift.request_note = '대타 부탁드려요. 수고비는 국민 [가림:숫자] 로 보낼게요',
     format('Test 6f failed: request_note %s', v_shift.request_note);
 
+  -- 오늘 영업일에 가까운 근무 일정이 먼저 온다. 같은 거리(어제 · 내일)면 다가올 날짜가 먼저다.
+  -- 최신순이면 5일 뒤 일정이 먼저 와서, 건수 제한에 오늘 근처 일정이 잘린다.
+  SELECT array_agg(t.business_date - v_today ORDER BY t.ord)::text INTO v_text
+  FROM public.bot_attendance_list_shifts(v_store_id, v_today - 6, v_today + 7, 100)
+    WITH ORDINALITY AS t(
+      store_id, business_date, staff_name, staff_role, scheduled_start_at, scheduled_end_at,
+      is_open_shift, is_absent, absent_note, request_status, requested_substitute_name,
+      request_note, reviewed_by_name, reviewed_at, ord
+    );
+  ASSERT v_text = '{1,-1,5}',
+    format('Test 6f-2 failed: shifts must be ordered nearest business day first, got %s', v_text);
+
   -- 퇴사자의 과거 근무 일정도 남는다. 이름 칸에 적힌 연락처와 미근무 메모는 가린다.
   SELECT * INTO v_shift
   FROM public.bot_attendance_list_shifts(v_store_id, v_today - 6, v_today - 1, 100) AS t;
@@ -497,19 +513,35 @@ BEGIN
       = '거래처 김과장 [가림:연락처] 로 케그 주문. 크루 시급 [가림:금액] 인상 얘기 있었음. 계좌 [가림:계좌]',
     format('Test 6m failed: closing_handover_memo %s', v_op.closing_handover_memo);
 
+  -- 마감 체크 요약은 마감한 영업일에만 있다. 아직 열려 있는 영업일은 NULL 이고,
+  -- 체크 항목 없이 마감한 영업일은 0건 · 완료다.
+  SELECT * INTO v_op
+  FROM public.bot_operations_list_daily(v_store_id, v_today, v_today, 10) AS t;
+  ASSERT v_op.status = 'OPENED' AND v_op.close_checklist_total IS NULL
+      AND v_op.close_checklist_checked IS NULL AND v_op.close_checklist_completed IS NULL,
+    format('Test 6m-2 failed: an open business day must not report a close checklist %s', row_to_json(v_op)::text);
+  ASSERT v_op.open_checklist_total = 0 AND v_op.open_checklist_completed,
+    format('Test 6m-3 failed: open checklist summary of an open day %s', row_to_json(v_op)::text);
+
+  SELECT * INTO v_op
+  FROM public.bot_operations_list_daily(v_store_id, v_today - 2, v_today - 2, 10) AS t;
+  ASSERT v_op.status = 'CLOSED' AND v_op.close_checklist_total = 0
+      AND v_op.close_checklist_checked = 0 AND v_op.close_checklist_completed,
+    format('Test 6m-4 failed: a closed day without checklist items is complete %s', row_to_json(v_op)::text);
+
   -- 첫 행은 가장 최근 영업일 (정렬 고정)
   SELECT t.business_date = v_today INTO v_bool
   FROM public.bot_operations_list_daily(v_store_id, v_today - 6, v_today, 1) AS t;
   ASSERT v_bool, 'Test 6n failed: list_daily must return the latest business day first';
 
-  -- 행 수 상한: 기본 20, 최소 1, 최대 100
+  -- 행 수 상한: 기본 20, 최소 1, 최대 101 (API 상한 100 + 뒤에 더 있는지 확인하는 1건)
   SELECT COUNT(*) INTO v_count
   FROM public.bot_support_list_inquiries(v_store_id, v_today - 1, v_today + 1);
   ASSERT v_count = 20, format('Test 6o failed: default limit must be 20, got %s', v_count);
 
   SELECT COUNT(*) INTO v_count
   FROM public.bot_support_list_inquiries(v_store_id, v_today - 1, v_today + 1, NULL, NULL, NULL, 100000);
-  ASSERT v_count = 100, format('Test 6p failed: limit must cap at 100, got %s', v_count);
+  ASSERT v_count = 101, format('Test 6p failed: limit must cap at 101, got %s', v_count);
 
   SELECT COUNT(*) INTO v_count
   FROM public.bot_support_list_inquiries(v_store_id, v_today - 1, v_today + 1, NULL, NULL, NULL, -5);

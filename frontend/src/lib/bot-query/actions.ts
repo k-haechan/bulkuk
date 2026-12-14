@@ -35,6 +35,8 @@ export const BOT_QUERY_DEFAULT_LIMIT = 20;
 export const BOT_QUERY_MAX_RANGE_DAYS = 92;
 export const BOT_QUERY_MAX_KEYWORD_LENGTH = 50;
 
+export type BotDateBasis = "BUSINESS_DATE" | "KST_CALENDAR_DATE";
+
 export interface BotActionDefinition {
   scope: BotScope;
   /** PostgreSQL read function (STABLE, service_role only, statement_timeout 3s). */
@@ -42,8 +44,14 @@ export interface BotActionDefinition {
   /** Read model behind the function, for the response and the docs. */
   view: string;
   params: ReadonlyArray<BotParamName>;
-  /** Default window when the bot sends no dates: [today - back, today + ahead] in business days. */
+  /** Default window when the bot sends no dates: [today - back, today + ahead] in days of `dateBasis`. */
   defaultWindow: { back: number; ahead: number } | null;
+  /**
+   * Which "today" anchors the default window. It must match how the read function
+   * filters dates: `BUSINESS_DATE` rolls over at 06:00 KST (`business_date`
+   * columns), `KST_CALENDAR_DATE` at midnight KST (a timestamp's Korean date).
+   */
+  dateBasis: BotDateBasis;
   /** Columns copied to the response. `store_id` is never one of them. */
   columns: ReadonlyArray<string>;
   /**
@@ -85,6 +93,7 @@ export const BOT_ACTION_DEFINITIONS: Record<BotAction, BotActionDefinition> = {
     view: "v_bot_attendance_logs",
     params: ["from_date", "to_date", "limit"],
     defaultWindow: { back: 6, ahead: 0 },
+    dateBasis: "BUSINESS_DATE",
     columns: [
       "business_date",
       "staff_name",
@@ -105,6 +114,7 @@ export const BOT_ACTION_DEFINITIONS: Record<BotAction, BotActionDefinition> = {
     view: "v_bot_shifts",
     params: ["from_date", "to_date", "limit"],
     defaultWindow: { back: 6, ahead: 7 },
+    dateBasis: "BUSINESS_DATE",
     columns: [
       "business_date",
       "staff_name",
@@ -134,6 +144,7 @@ export const BOT_ACTION_DEFINITIONS: Record<BotAction, BotActionDefinition> = {
     view: "v_bot_daily_operations",
     params: ["from_date", "to_date", "limit"],
     defaultWindow: { back: 6, ahead: 0 },
+    dateBasis: "BUSINESS_DATE",
     columns: OPERATION_COLUMNS,
     untrustedTextColumns: OPERATION_UNTRUSTED,
   },
@@ -143,6 +154,7 @@ export const BOT_ACTION_DEFINITIONS: Record<BotAction, BotActionDefinition> = {
     view: "v_bot_daily_operations",
     params: ["from_date", "to_date", "keyword", "limit"],
     defaultWindow: { back: 89, ahead: 0 },
+    dateBasis: "BUSINESS_DATE",
     columns: OPERATION_COLUMNS,
     untrustedTextColumns: OPERATION_UNTRUSTED,
   },
@@ -152,6 +164,7 @@ export const BOT_ACTION_DEFINITIONS: Record<BotAction, BotActionDefinition> = {
     view: "v_bot_support_inquiries",
     params: ["from_date", "to_date", "category", "status", "keyword", "limit"],
     defaultWindow: { back: 89, ahead: 0 },
+    dateBasis: "KST_CALENDAR_DATE",
     columns: [
       "id",
       "category",
@@ -180,6 +193,7 @@ export const BOT_ACTION_DEFINITIONS: Record<BotAction, BotActionDefinition> = {
     view: "v_bot_store_diagnostics",
     params: [],
     defaultWindow: null,
+    dateBasis: "BUSINESS_DATE",
     columns: [
       "today_business_date",
       "business_date",

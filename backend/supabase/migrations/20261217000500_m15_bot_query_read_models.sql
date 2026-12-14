@@ -204,6 +204,8 @@ LEFT JOIN public.profiles AS rev ON rev.id = s.reviewed_by;
 
 -- 2.3 영업일 1건
 --     체크리스트는 항목 제목을 싣지 않고 건수와 필수 항목 완료 여부만 싣는다.
+--     마감 체크 요약은 마감한 영업일에만 싣는다. 마감 스냅샷은 close_store 가 마감할 때
+--     한 번 채우므로, 그 전의 빈 배열을 "필수 항목 모두 완료"로 읽으면 안 된다.
 CREATE OR REPLACE VIEW public.v_bot_daily_operations
 WITH (security_invoker = true) AS
 SELECT
@@ -218,9 +220,9 @@ SELECT
   oc.total AS open_checklist_total,
   oc.checked AS open_checklist_checked,
   oc.completed AS open_checklist_completed,
-  cc.total AS close_checklist_total,
-  cc.checked AS close_checklist_checked,
-  cc.completed AS close_checklist_completed,
+  CASE WHEN o.status = 'CLOSED' THEN cc.total END AS close_checklist_total,
+  CASE WHEN o.status = 'CLOSED' THEN cc.checked END AS close_checklist_checked,
+  CASE WHEN o.status = 'CLOSED' THEN cc.completed END AS close_checklist_completed,
   public.bot_redact_free_text(o.closing_handover_memo) AS closing_handover_memo,
   o.no_handover_issue,
   adj.adjusted_attendance_count
@@ -381,14 +383,16 @@ BEGIN
 END;
 $$;
 
--- 반환 행 수를 1~100 으로 고정한다.
+-- 반환 행 수를 1~101 로 고정한다.
+--   API 가 받는 limit 은 1~100 이다. API 는 뒤에 더 있는지 알려 주려고(has_more) 한 건을
+--   더 요청한 뒤 잘라 내므로, 함수 상한은 100 + 확인용 1건이다.
 CREATE OR REPLACE FUNCTION public._bot_limit(p_limit integer)
 RETURNS integer
 LANGUAGE sql
 IMMUTABLE
 SET search_path = public
 AS $$
-  SELECT LEAST(GREATEST(COALESCE(p_limit, 20), 1), 100);
+  SELECT LEAST(GREATEST(COALESCE(p_limit, 20), 1), 101);
 $$;
 
 -- ILIKE 검색어의 와일드카드 문자를 글자 그대로 찾도록 바꾼다.
@@ -443,6 +447,8 @@ END;
 $$;
 
 -- attendance.list_shifts
+--   오늘 영업일에 가까운 날짜부터 싣는다. 같은 거리면 다가올 날짜가 먼저다.
+--   기본 기간이 과거 6일 + 앞으로 7일이라, 최신순으로 자르면 오늘 근무 예정자가 먼저 빠진다.
 CREATE OR REPLACE FUNCTION public.bot_attendance_list_shifts(
   p_store_id uuid,
   p_from date,
@@ -464,7 +470,11 @@ BEGIN
   FROM public.v_bot_shifts AS v
   WHERE v.store_id = p_store_id
     AND v.business_date BETWEEN p_from AND p_to
-  ORDER BY v.business_date DESC, v.scheduled_start_at DESC, v.staff_name
+  ORDER BY
+    abs(v.business_date - public.kst_business_date(now())),
+    v.business_date DESC,
+    v.scheduled_start_at,
+    v.staff_name
   LIMIT public._bot_limit(p_limit);
 END;
 $$;
