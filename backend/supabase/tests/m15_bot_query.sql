@@ -353,6 +353,30 @@ BEGIN
   ASSERT v_text = 'jwt [가림:토큰] hook [가림:웹훅] key [가림:토큰] raw [가림:토큰] pw 비밀번호 [가림:비밀번호]',
     format('Test 4f failed: tokens, got %s', v_text);
 
+  -- 구분 기호를 바꿔 적은 전화번호(/ ~ ·)와 전각 숫자도 가린다.
+  v_text := public.bot_redact_free_text(
+    '사장님 번호 010/1234/5678, 010~1234~5678, 010·1234·5678, 02/345/6789, ０１０－１２３４－５６７８, ０１０１２３４５６７８, ０１０／１２３４／５６７８');
+  ASSERT v_text = '사장님 번호 [가림:연락처], [가림:연락처], [가림:연락처], [가림:연락처], [가림:연락처], [가림:연락처], [가림:연락처]',
+    format('Test 4h failed: phone numbers with other separators or full-width digits, got %s', v_text);
+
+  v_text := public.bot_redact_free_text('계좌 １１０－２３４－５６７８９０ / 국민 １２３４５６－０１－２３４５６７ / 시급 １２，０００원');
+  ASSERT v_text = '계좌 [가림:계좌] / 국민 [가림:숫자] / 시급 [가림:금액]',
+    format('Test 4i failed: full-width account / pay amount, got %s', v_text);
+
+  -- 날짜 범위와 날짜·시각은 새 구분 기호 때문에 가려지지 않는다.
+  v_text := '2026/12/01~2026/12/07 근무 변경, 12/05~12/07 휴무, 01/10~01/17 휴가, 10/10 17:30~23:00 대타';
+  ASSERT public.bot_redact_free_text(v_text) = v_text,
+    format('Test 4j failed: a date range was masked: %s', public.bot_redact_free_text(v_text));
+
+  -- 평범한 문구의 전각 숫자는 반각으로 바뀌어 나간다 (가림 전 정규화의 부수 효과).
+  ASSERT public.bot_redact_free_text('케그 ３통 입고') = '케그 3통 입고',
+    'Test 4k failed: full-width digits must be normalised';
+
+  -- 알려진 한계: 급여·계좌 낱말 없이 / 로 끊어 적은 계좌는 가리지 못한다 (README 2.3절).
+  v_text := '국민 110/234/567890';
+  ASSERT public.bot_redact_free_text(v_text) = v_text,
+    format('Test 4l failed: documented limitation changed, got %s', public.bot_redact_free_text(v_text));
+
   -- 운영에 필요한 일반 문구는 그대로 둔다.
   v_text := '12/05 17:30 CO2 교체, 케그 3통 입고. 시급 문의 3건, 매출 350,000원, 2026-12-05 영업일 비밀번호 재설정 안내';
   ASSERT public.bot_redact_free_text(v_text) = v_text,

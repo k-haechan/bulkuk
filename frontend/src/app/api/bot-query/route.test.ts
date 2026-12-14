@@ -255,6 +255,64 @@ describe("POST /api/bot-query", () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
+  it("stops reading a body without Content-Length as soon as it passes the limit", async () => {
+    const chunk = new TextEncoder().encode("x".repeat(1024));
+    let pulled = 0;
+    let canceled = false;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        if (pulled > 1000) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        canceled = true;
+      },
+    });
+    const res = await POST(
+      new Request(URL, {
+        method: "POST",
+        headers: { "x-bot-query-token": TOKENS.SUPPORT },
+        body: endless,
+        duplex: "half",
+      } as RequestInit),
+    );
+    expect(res.status).toBe(413);
+    expect((await res.json()).code).toBe("PAYLOAD_TOO_LARGE");
+    // 1,000개 조각을 다 읽지 않고 4,096바이트를 넘긴 직후 멈춘다.
+    expect(canceled).toBe(true);
+    expect(pulled).toBeLessThan(20);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("still accepts a small streamed body and a multi-byte body split across chunks", async () => {
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ action: "support.list_inquiries", params: { keyword: "출근 체크" } }),
+    );
+    const split = new ReadableStream<Uint8Array>({
+      start(controller) {
+        // 한글 한 글자(3바이트)의 중간에서 끊는다.
+        const cut = bytes.indexOf(0xec) + 1;
+        controller.enqueue(bytes.slice(0, cut));
+        controller.enqueue(bytes.slice(cut));
+        controller.close();
+      },
+    });
+    const res = await POST(
+      new Request(URL, {
+        method: "POST",
+        headers: { "x-bot-query-token": TOKENS.SUPPORT },
+        body: split,
+        duplex: "half",
+      } as RequestInit),
+    );
+    expect(res.status).toBe(200);
+    expect(mockRpc.mock.lastCall?.[1]).toMatchObject({ p_keyword: "출근 체크" });
+  });
+
   it("returns only allowlisted columns, never store_id or an unexpected column", async () => {
     mockAbortSignal.mockResolvedValueOnce({
       data: [
@@ -294,6 +352,13 @@ describe("POST /api/bot-query", () => {
       BOT_ACTION_DEFINITIONS["attendance.list_logs"].columns,
     );
     expect(JSON.stringify(json)).not.toMatch(/store_id|hourly_wage|phone|clock_in_lat|11111111/);
+    // 시각은 한국 시간(+09:00)으로 바꿔 내보낸다. 빈 값은 그대로 null 이다.
+    expect(json.rows[0]).toMatchObject({
+      business_date: "2026-12-12",
+      clock_in_at: "2026-12-12T17:00:00+09:00",
+      clock_out_at: null,
+      adjusted_at: "2026-12-13T00:00:00+09:00",
+    });
   });
 
   it("maps a canceled statement to 504 and other failures to 502 without leaking details", async () => {

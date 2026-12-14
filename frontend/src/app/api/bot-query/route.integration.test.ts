@@ -250,6 +250,10 @@ describe.skipIf(!enabled)("POST /api/bot-query — route → PostgREST → Postg
       category: "BUG",
     });
     expect(inquiries.json.count).toBe(1);
+    // PostgREST 가 보낸 실제 시각(UTC, 마이크로초)이 한국 시간(+09:00, 초 단위)으로 바뀌어 나온다.
+    expect(inquiries.json.rows?.[0]?.created_at).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/,
+    );
     expect(inquiries.json.rows?.[0]).toMatchObject({
       category: "BUG",
       status: "RESOLVED",

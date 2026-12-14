@@ -61,6 +61,37 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
+const BODY_TOO_LARGE = Symbol("BODY_TOO_LARGE");
+const BODY_UNREADABLE = Symbol("BODY_UNREADABLE");
+
+/** Reads the request body as UTF-8 text without ever buffering more than `maxBytes` (+ one chunk). */
+async function readBodyWithinLimit(
+  request: Request,
+  maxBytes: number,
+): Promise<string | typeof BODY_TOO_LARGE | typeof BODY_UNREADABLE> {
+  if (!request.body) return "";
+
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let received = 0;
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      if (received > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return BODY_TOO_LARGE;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } catch {
+    return BODY_UNREADABLE;
+  }
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
   const config = readBotQueryConfig();
   if (!config.ok) {
@@ -82,14 +113,14 @@ export async function POST(request: Request): Promise<NextResponse> {
     return errorResponse(413, "PAYLOAD_TOO_LARGE");
   }
 
-  let rawBody: string;
-  try {
-    rawBody = await request.text();
-  } catch {
-    return errorResponse(400, "INVALID_JSON");
-  }
-  if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+  // Content-Length can be absent (chunked) or wrong, so the bytes are counted
+  // while reading and the read stops as soon as the limit is passed.
+  const rawBody = await readBodyWithinLimit(request, MAX_BODY_BYTES);
+  if (rawBody === BODY_TOO_LARGE) {
     return errorResponse(413, "PAYLOAD_TOO_LARGE");
+  }
+  if (rawBody === BODY_UNREADABLE) {
+    return errorResponse(400, "INVALID_JSON");
   }
 
   let body: unknown;

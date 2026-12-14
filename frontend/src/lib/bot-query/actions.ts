@@ -1,4 +1,5 @@
 import type { BotScope } from "@/lib/bot-query/auth";
+import { toKstIsoString } from "@/lib/time/format";
 
 /**
  * M1.5 Bot Add-on: the action allowlist of `POST /api/bot-query`.
@@ -216,7 +217,19 @@ export function isBotAction(value: unknown): value is BotAction {
   );
 }
 
-/** Copies only the allowlisted columns, so a widened view cannot widen the response. */
+/**
+ * Every `*_at` column of the read models is a `timestamptz`, which PostgREST
+ * sends in UTC. The bots answer in Korean time, so the server does the shift
+ * instead of leaving date arithmetic to a language model.
+ */
+function isTimestampColumn(column: string): boolean {
+  return column.endsWith("_at");
+}
+
+/**
+ * Copies only the allowlisted columns, so a widened view cannot widen the
+ * response. Timestamps are rewritten as Korean time (`+09:00`).
+ */
 export function pickBotColumns(
   definition: BotActionDefinition,
   row: unknown,
@@ -227,7 +240,11 @@ export function pickBotColumns(
       : {};
   const picked: Record<string, unknown> = {};
   for (const column of definition.columns) {
-    picked[column] = source[column] ?? null;
+    const value = source[column] ?? null;
+    picked[column] =
+      typeof value === "string" && isTimestampColumn(column)
+        ? (toKstIsoString(value) ?? value)
+        : value;
   }
   return picked;
 }

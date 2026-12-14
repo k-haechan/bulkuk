@@ -95,3 +95,16 @@ export function extractKstTimeParts(
     nextDay: calDate > businessDate,
   };
 }
+
+/**
+ * Rewrites a timestamp as Korean wall-clock time with an explicit offset:
+ * `2026-12-14T08:02:00+00:00` → `2026-12-14T17:02:00+09:00` (seconds precision).
+ * For machine readers (the bot-query API) that must not do the +9h shift themselves.
+ * Returns `null` when the value is not a timestamp.
+ */
+export function toKstIsoString(iso: string): string | null {
+  const ms = new Date(iso).getTime();
+  if (Number.isNaN(ms)) return null;
+  const shifted = new Date(ms + 9 * 60 * 60 * 1000);
+  return `${shifted.toISOString().slice(0, 19)}+09:00`;
+}

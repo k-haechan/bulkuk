@@ -53,7 +53,9 @@ export function readBotQueryConfig(env: EnvSource = process.env): BotQueryConfig
 
   const tokens: Array<{ scope: BotScope; token: string }> = [];
   for (const scope of BOT_SCOPES) {
-    const token = env[BOT_TOKEN_ENV[scope]];
+    // A secret pasted with a trailing newline can never equal the header value
+    // (HTTP strips it), so surrounding whitespace is dropped like for the store id.
+    const token = env[BOT_TOKEN_ENV[scope]]?.trim();
     if (!token) continue;
     if (token.length < MIN_BOT_TOKEN_LENGTH) {
       return { ok: false, reason: "TOKEN_TOO_SHORT" };

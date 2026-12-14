@@ -39,6 +39,34 @@ describe("readBotQueryConfig", () => {
     ]);
   });
 
+  it("ignores whitespace pasted around a token (a trailing newline must not lock the bot out)", () => {
+    const config = readBotQueryConfig(
+      env({
+        BOT_QUERY_TOKEN_ATTENDANCE: `${ATTENDANCE}\n`,
+        BOT_QUERY_TOKEN_OPERATIONS: `  ${OPERATIONS}\t`,
+        BOT_QUERY_TOKEN_SUPPORT: " \n ",
+      }),
+    );
+    expect(config).toEqual({
+      ok: true,
+      storeId: STORE_ID,
+      tokens: [
+        { scope: "ATTENDANCE", token: ATTENDANCE },
+        { scope: "OPERATIONS", token: OPERATIONS },
+      ],
+    });
+    // 헤더로 온 원래 토큰과 맞아야 한다.
+    expect(resolveBotScope(ATTENDANCE, config.ok ? config.tokens : [])).toBe("ATTENDANCE");
+
+    // 공백을 뺀 길이와 값으로 검사한다.
+    expect(
+      readBotQueryConfig(env({ BOT_QUERY_TOKEN_SUPPORT: `too-short${" ".repeat(40)}` })),
+    ).toEqual({ ok: false, reason: "TOKEN_TOO_SHORT" });
+    expect(
+      readBotQueryConfig(env({ BOT_QUERY_TOKEN_SUPPORT: `${ATTENDANCE}\n` })),
+    ).toEqual({ ok: false, reason: "TOKEN_SHARED_BETWEEN_SCOPES" });
+  });
+
   it("fails closed on a missing or malformed store id", () => {
     expect(readBotQueryConfig(env({ BOT_QUERY_STORE_ID: undefined }))).toEqual({
       ok: false,
