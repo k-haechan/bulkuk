@@ -100,9 +100,13 @@ flowchart LR
 | `DISCORD_WEBHOOK_OPERATIONS` | **Secret (서버 전용)** | `dev` 테스트 / `prod` `#오픈-마감` | 매장 오픈·마감·긴급 필요 물품 알림 |
 | `DISCORD_WEBHOOK_SUPPORT` | **Secret (서버 전용)** | `dev` 테스트 / `prod` `#개발자-문의` | 앱 내 개발자 문의 접수 알림 |
 | `DISCORD_DEVELOPER_USER_ID` | Plaintext 또는 Secret (서버 전용) | 공통 또는 환경별 | `URGENT` 개발자 문의 시 `<@USER_ID>` 멘션 대상 |
+| `BOT_QUERY_TOKEN_ATTENDANCE` | **Secret (서버 전용)** · M1.5 선택 | 환경별 랜덤 문자열 (32자 이상) | `POST /api/bot-query`의 `ATTENDANCE` 스코프(`벌컥 근태봇`) 토큰 |
+| `BOT_QUERY_TOKEN_OPERATIONS` | **Secret (서버 전용)** · M1.5 선택 | 환경별 랜덤 문자열 (32자 이상) | `OPERATIONS` 스코프(`벌컥 운영봇`) 토큰 |
+| `BOT_QUERY_TOKEN_SUPPORT` | **Secret (서버 전용)** · M1.5 선택 | 환경별 랜덤 문자열 (32자 이상) | `SUPPORT` 스코프(`벌컥 서포트봇`) 토큰 |
+| `BOT_QUERY_STORE_ID` | Plaintext 또는 Secret (서버 전용) · M1.5 선택 | 환경별 `stores.id` (UUID) | 봇 조회를 묶을 매장. 없거나 형식이 틀리면 `/api/bot-query`가 `503`으로 닫힘 |
 
 > **향후 마일스톤 예약 Secrets (M1 미등록):**
-> - **M1.5 Bot Add-on:** `BOT_QUERY_TOKEN_ATTENDANCE`, `BOT_QUERY_TOKEN_OPERATIONS`, `BOT_QUERY_TOKEN_SUPPORT`
+> - **M1.5 Bot Add-on:** 위 표의 `BOT_QUERY_*` 4종은 상주 AI 봇을 연결할 때만 등록합니다. 등록하지 않으면 `/api/bot-query`는 `503`으로 닫혀 있고 앱의 다른 기능에는 영향이 없습니다. 세 토큰은 서로 달라야 하며, 봇 호스트에는 해당 봇의 토큰 1개만 둡니다([`docs/bots/README.md` 4절](../bots/README.md#4-orca-bot--openclaw-세팅-체크리스트-m15)).
 > - **M3 발주·매입:** `DISCORD_WEBHOOK_ORDERS`, `BOT_QUERY_TOKEN_ORDERS` *(선택: `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`)*
 > - **M4 경영·세무:** `DISCORD_WEBHOOK_TAX`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`
 

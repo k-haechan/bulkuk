@@ -101,7 +101,7 @@ M1에서는 별도 상시 봇 호스팅 없이 **월 0원 Layer 1 Webhook**으�
 - **입력 텍스트 멘션 차단:** 모든 Webhook 발송은 `allowed_mentions: { "parse": [] }`로 멘션 파싱을 끄고, `URGENT` 문의의 `DISCORD_DEVELOPER_USER_ID` 한 명만 `users`로 허용합니다. 직원이 입력한 `@everyone`·역할 멘션은 텍스트로만 표시됩니다.
 - **비동기 장애 격리 (Non-Blocking):** 모든 발송은 서버 전용 모듈(`frontend/src/lib/discord/notify.ts`, `import "server-only"`)을 통해 DB 커밋 완료 후 Next.js `after()`(Cloudflare `ctx.waitUntil`) 내부에서 **최대 3초 타임아웃**으로 실행합니다. 디스코드 API 장애·429 Rate Limit 시에도 출퇴근·오픈·마감 저장은 정상 완료됩니다.
 - **소유권 이관:** 선물 시점에 친구 계정을 벌컥 서버에 초대하고 **서버 소유권 이전(Transfer Ownership)**을 실행합니다(Webhook URL 무변경).
-- **Layer 2 상주 AI 봇 (M1.5+):** Orca Bot / OpenClaw 연동 및 `POST /api/bot-query` 경량 CQRS 설정은 [`docs/bots/README.md`](../bots/README.md)를 참조합니다.
+- **Layer 2 상주 AI 봇 (M1.5+):** Orca Bot / OpenClaw 연동 및 `POST /api/bot-query` 경량 CQRS 설정은 [`docs/bots/README.md`](../bots/README.md)를 참조합니다. 앱 서버 쪽 구현(View 5종·읽기 함수 6종·API)은 완료되어 있고, 토큰 발급과 봇 호스트 연결만 남아 있습니다. 연결 전 로컬 확인은 `bash backend/supabase/tests/run_bot_query_integration.sh`(Docker, 일회용 DB)로 합니다.
 
 ---
 
