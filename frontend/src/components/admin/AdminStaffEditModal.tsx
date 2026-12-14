@@ -247,9 +247,9 @@ function AdminStaffEditModalInner({
       role="dialog"
       aria-modal="true"
       aria-labelledby="staff-edit-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#070907bb] backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="sheet-overlay z-50 flex items-end justify-center bg-[#070907bb] backdrop-blur-[2px] sm:items-center sm:p-4"
     >
-      <div className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
+      <div className="flex max-h-[88%] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
         <div className="flex items-center justify-between border-b border-border-line px-5 py-4">
           <h2
             id="staff-edit-modal-title"
@@ -268,7 +268,7 @@ function AdminStaffEditModalInner({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 py-5 pb-[max(20px,env(safe-area-inset-bottom))]">
+        <div className="sheet-scroll overflow-y-auto px-5 py-5 pb-[max(20px,env(safe-area-inset-bottom))]">
           {errorMsg && (
             <div
               role="alert"
@@ -508,13 +508,15 @@ function AdminStaffEditModalInner({
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={isPending}
-              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] disabled:opacity-45"
-            >
-              {isPending ? "저장 중…" : "직원 정보 저장"}
-            </button>
+            <div className="sheet-actions">
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] disabled:opacity-45"
+              >
+                {isPending ? "저장 중…" : "직원 정보 저장"}
+              </button>
+            </div>
           </form>
 
           {/* Danger Zone: Deactivate Staff */}

@@ -151,3 +151,106 @@ describe("직원 등록 폼의 급여 금액 (Issue #63 결정 10)", () => {
     );
   });
 });
+
+describe("직원 등록 폼의 이름 검증 (Issue #92 O-05)", () => {
+  it("이름에 공백만 넣고 저장하면 이름 칸 아래에 안내를 띄우고 등록하지 않는다", () => {
+    openCreateForm();
+    fireEvent.change(screen.getByLabelText(/이름/), {
+      target: { value: "   " },
+    });
+    fireEvent.change(screen.getByLabelText(/기본 시급/), {
+      target: { value: "10000" },
+    });
+
+    fireEvent.click(submitButton());
+
+    const nameInput = screen.getByLabelText(/이름/);
+    expect(describedBy(nameInput)).toBe("직원 이름은 1~20자로 입력해 주세요.");
+    expect(nameInput.getAttribute("aria-invalid")).toBe("true");
+    expect(actions.createStaffProfileAction).not.toHaveBeenCalled();
+  });
+
+  it("이름과 금액을 함께 비우면 두 칸의 안내를 함께 띄운다", () => {
+    openCreateForm();
+    fireEvent.change(screen.getByLabelText(/이름/), { target: { value: "" } });
+
+    fireEvent.click(submitButton());
+
+    expect(describedBy(screen.getByLabelText(/이름/))).toBe(
+      "직원 이름은 1~20자로 입력해 주세요.",
+    );
+    expect(describedBy(screen.getByLabelText(/기본 시급/))).toBe(
+      "시급을 입력해 주세요.",
+    );
+    expect(actions.createStaffProfileAction).not.toHaveBeenCalled();
+  });
+
+  it("이름을 다시 입력하면 안내가 사라진다", () => {
+    openCreateForm();
+    fireEvent.change(screen.getByLabelText(/이름/), { target: { value: " " } });
+    fireEvent.click(submitButton());
+
+    fireEvent.change(screen.getByLabelText(/이름/), {
+      target: { value: "새직원" },
+    });
+
+    expect(screen.getByLabelText(/이름/).getAttribute("aria-invalid")).toBeNull();
+  });
+});
+
+describe("급여 조정 금액 입력란 (Issue #92)", () => {
+  it("조정한 적이 없으면 0 대신 빈칸으로 연다", () => {
+    render(
+      <AdminPanelClient
+        actorProfileId="p-owner"
+        storeName="테스트 매장"
+        staff={[]}
+        defaultStartedOn="2026-12-14"
+        initialTab="pay"
+        payrollData={{
+          status: "LOADED",
+          selectedMonth: "2026-11",
+          availableMonths: ["2026-11"],
+          isConfirmable: false,
+          isConfirmed: false,
+          confirmedAt: null,
+          rows: [
+            {
+              profileId: "p-crew",
+              name: "김크루",
+              role: "CREW",
+              isActive: true,
+              employmentStartedOn: "2026-10-01",
+              employmentEndedOn: null,
+              payType: "HOURLY",
+              totalWorkMinutes: 600,
+              workedDays: 2,
+              adjustedCount: 0,
+              basePay: 100000,
+              confirmedAdjustmentAmount: 0,
+              confirmedAdjustmentNote: null,
+              confirmedTotalPay: null,
+              missingPayTerm: false,
+            },
+          ],
+        }}
+        storeSettings={{
+          status: "LOADED",
+          settings: { latitude: 37.5, longitude: 127.1, allowedRadiusM: 40 },
+        }}
+        shiftDefaults={{
+          status: "LOADED",
+          defaults: {
+            weekday: { startMin: 1020, endMin: 1380 },
+            weekend: { startMin: 1020, endMin: 1500 },
+          },
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /조정 \(\+\/-\)/ }));
+
+    const amount = screen.getByLabelText(/조정 금액/) as HTMLInputElement;
+    expect(amount.value).toBe("");
+  });
+});
