@@ -93,7 +93,8 @@ BEGIN
       '[{"manual_id":"m1","title":"비밀 체크 항목","is_required":"true","checked":"true"},
         {"manual_id":"m2","title":"선택 항목","is_required":false,"checked":false}]'::jsonb,
       now() - interval '22 hours',
-      '[{"manual_id":"m3","title":"마감 필수 항목","is_required":true,"checked":false}]'::jsonb,
+      '[{"manual_id":"m3","title":"마감 필수 항목","is_required":true,"checked":null},
+        {"manual_id":"m4","title":"마감 선택 항목","is_required":false,"checked":false}]'::jsonb,
       '거래처 김과장 010-5555-1234 로 케그 주문. 크루 시급 12,340원 인상 얘기 있었음. 계좌 110-234-567890',
       false, v_mgr_id, now() - interval '22 hours'
     );
@@ -536,7 +537,8 @@ BEGIN
   -- 초기 RPC 가 저장한 스냅샷에는 checked · is_required 가 문자열 "true" 로 남아 있을 수 있다.
   ASSERT v_op.open_checklist_total = 2 AND v_op.open_checklist_checked = 1 AND v_op.open_checklist_completed,
     format('Test 6j failed: open checklist summary %s', row_to_json(v_op)::text);
-  ASSERT v_op.close_checklist_total = 1 AND v_op.close_checklist_checked = 0 AND NOT v_op.close_checklist_completed,
+  -- 필수 항목의 checked 가 null 인 과거 스냅샷은 미확인이다. 완료로 세면 안 된다.
+  ASSERT v_op.close_checklist_total = 2 AND v_op.close_checklist_checked = 0 AND NOT v_op.close_checklist_completed,
     format('Test 6k failed: close checklist summary %s', row_to_json(v_op)::text);
   ASSERT v_op.adjusted_attendance_count = 1,
     format('Test 6l failed: adjusted_attendance_count %s', v_op.adjusted_attendance_count);

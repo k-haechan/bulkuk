@@ -225,7 +225,8 @@ LEFT JOIN public.profiles AS rev ON rev.id = s.reviewed_by;
 -- 2.3 영업일 1건
 --     체크리스트는 항목 제목을 싣지 않고 건수와 필수 항목 완료 여부만 싣는다.
 --     checked · is_required 는 글자 값으로 비교한다. 초기 RPC 가 저장한 스냅샷에는
---     불리언 true 대신 문자열 "true" 가 남아 있을 수 있다.
+--     불리언 true 대신 문자열 "true" 가 남아 있을 수 있다. 필수 항목의 checked 가
+--     null 이거나 없으면 미확인으로 센다 (bool_and 는 NULL 을 건너뛰므로 false 로 묶는다).
 --     마감 체크 요약은 마감한 영업일에만 싣는다. 마감 스냅샷은 close_store 가 마감할 때
 --     한 번 채우므로, 그 전의 빈 배열을 "필수 항목 모두 완료"로 읽으면 안 된다.
 CREATE OR REPLACE VIEW public.v_bot_daily_operations
@@ -256,7 +257,7 @@ CROSS JOIN LATERAL (
     COUNT(*)::integer AS total,
     (COUNT(*) FILTER (WHERE e ->> 'checked' = 'true'))::integer AS checked,
     COALESCE(
-      bool_and(e ->> 'checked' = 'true')
+      bool_and(COALESCE(e ->> 'checked' = 'true', false))
         FILTER (WHERE e ->> 'is_required' = 'true'),
       true
     ) AS completed
@@ -267,7 +268,7 @@ CROSS JOIN LATERAL (
     COUNT(*)::integer AS total,
     (COUNT(*) FILTER (WHERE e ->> 'checked' = 'true'))::integer AS checked,
     COALESCE(
-      bool_and(e ->> 'checked' = 'true')
+      bool_and(COALESCE(e ->> 'checked' = 'true', false))
         FILTER (WHERE e ->> 'is_required' = 'true'),
       true
     ) AS completed
