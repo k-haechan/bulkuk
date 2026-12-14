@@ -26,6 +26,20 @@
 --    직원 이름도 사장이 직접 적는 칸이라 같은 함수를 거친다.
 --    패턴으로 잡히는 값만 가리며, 사람 이름이나 풀어 쓴 문장은 가리지 못한다.
 -- ----------------------------------------------------------------------------
+-- 전각 숫자와 전각 구분 기호를 반각으로 바꾼다. 가림 함수와 검색어가 함께 쓴다.
+-- 저장된 문구는 이 정규화를 거쳐 나가므로, 검색어도 같은 정규화를 거쳐야 적힌 그대로 찾는다.
+CREATE OR REPLACE FUNCTION public._bot_normalize_width(p_text text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT translate(p_text, '０１２３４５６７８９－／～，ㆍ', '0123456789-/~,·');
+$$;
+
+REVOKE ALL ON FUNCTION public._bot_normalize_width(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public._bot_normalize_width(text) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.bot_redact_free_text(p_text text)
 RETURNS text
 LANGUAGE plpgsql
@@ -41,7 +55,7 @@ BEGIN
 
   -- 전각 숫자와 전각 구분 기호를 반각으로 바꾼 뒤 가린다 ("０１０－１２３４－５６７８").
   -- 가릴 것이 없는 문구의 전각 숫자도 반각으로 나간다.
-  v := translate(v, '０１２３４５６７８９－／～，', '0123456789-/~,');
+  v := public._bot_normalize_width(v);
 
   -- 디스코드 Webhook 주소
   v := regexp_replace(
@@ -73,9 +87,9 @@ BEGIN
   -- 유선 전화 (괄호 표기 포함)
   v := regexp_replace(
     v, '(?<!\d)\(?0\d{1,2}(?:\)\s*|[\s./~·-])\d{3,4}[\s./~·-]\d{4}(?!\d)', '[가림:연락처]', 'g');
-  -- 계좌·통장 뒤에 오는 숫자
+  -- 계좌·통장 뒤에 오는 숫자. 낱말이 앞에 있으므로 구분 기호를 넓게(띄어쓰기 - / ~ ·) 받는다.
   v := regexp_replace(
-    v, '(계좌\s*번호|계좌|통장)([^\d\n]{0,12})\d[\d -]{4,}\d', '\1\2[가림:계좌]', 'g');
+    v, '(계좌\s*번호|계좌|통장)([^\d\n]{0,12})\d[\d /~·-]{4,}\d', '\1\2[가림:계좌]', 'g');
   -- 급여 낱말 뒤에 오는 금액 (단위가 붙었거나("1만 2천원" 포함), 쉼표가 있거나, 4자리 이상).
   -- 날짜 · 시각의 일부인 숫자(앞뒤가 - / : . 이거나 뒤가 년 · 월 · 일 · 시 · 분)는 금액으로 보지 않는다.
   v := regexp_replace(
@@ -210,6 +224,8 @@ LEFT JOIN public.profiles AS rev ON rev.id = s.reviewed_by;
 
 -- 2.3 영업일 1건
 --     체크리스트는 항목 제목을 싣지 않고 건수와 필수 항목 완료 여부만 싣는다.
+--     checked · is_required 는 글자 값으로 비교한다. 초기 RPC 가 저장한 스냅샷에는
+--     불리언 true 대신 문자열 "true" 가 남아 있을 수 있다.
 --     마감 체크 요약은 마감한 영업일에만 싣는다. 마감 스냅샷은 close_store 가 마감할 때
 --     한 번 채우므로, 그 전의 빈 배열을 "필수 항목 모두 완료"로 읽으면 안 된다.
 CREATE OR REPLACE VIEW public.v_bot_daily_operations
@@ -238,10 +254,10 @@ LEFT JOIN public.profiles AS cb ON cb.id = o.closed_by
 CROSS JOIN LATERAL (
   SELECT
     COUNT(*)::integer AS total,
-    (COUNT(*) FILTER (WHERE e -> 'checked' = 'true'::jsonb))::integer AS checked,
+    (COUNT(*) FILTER (WHERE e ->> 'checked' = 'true'))::integer AS checked,
     COALESCE(
-      bool_and(e -> 'checked' = 'true'::jsonb)
-        FILTER (WHERE e -> 'is_required' = 'true'::jsonb),
+      bool_and(e ->> 'checked' = 'true')
+        FILTER (WHERE e ->> 'is_required' = 'true'),
       true
     ) AS completed
   FROM jsonb_array_elements(o.open_checklist_snapshot) AS e
@@ -249,10 +265,10 @@ CROSS JOIN LATERAL (
 CROSS JOIN LATERAL (
   SELECT
     COUNT(*)::integer AS total,
-    (COUNT(*) FILTER (WHERE e -> 'checked' = 'true'::jsonb))::integer AS checked,
+    (COUNT(*) FILTER (WHERE e ->> 'checked' = 'true'))::integer AS checked,
     COALESCE(
-      bool_and(e -> 'checked' = 'true'::jsonb)
-        FILTER (WHERE e -> 'is_required' = 'true'::jsonb),
+      bool_and(e ->> 'checked' = 'true')
+        FILTER (WHERE e ->> 'is_required' = 'true'),
       true
     ) AS completed
   FROM jsonb_array_elements(o.close_checklist_snapshot) AS e
@@ -402,6 +418,7 @@ AS $$
 $$;
 
 -- ILIKE 검색어의 와일드카드 문자를 글자 그대로 찾도록 바꾼다.
+-- 검색어의 전각 문자는 저장 문구와 같은 방식으로 반각으로 바꾼다 (가림은 적용하지 않는다).
 CREATE OR REPLACE FUNCTION public._bot_like_pattern(p_keyword text)
 RETURNS text
 LANGUAGE sql
@@ -410,7 +427,8 @@ SET search_path = public
 AS $$
   SELECT CASE
     WHEN p_keyword IS NULL OR btrim(p_keyword) = '' THEN NULL
-    ELSE '%' || replace(replace(replace(btrim(p_keyword), '\', '\\'), '%', '\%'), '_', '\_') || '%'
+    ELSE '%' || replace(replace(replace(
+      public._bot_normalize_width(btrim(p_keyword)), '\', '\\'), '%', '\%'), '_', '\_') || '%'
   END;
 $$;
 

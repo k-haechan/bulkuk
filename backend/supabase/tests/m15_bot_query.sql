@@ -86,11 +86,11 @@ BEGIN
     (
       v_store_id, v_today - 2, 'CLOSED', v_mgr_id, now() - interval '54 hours', now() - interval '54 hours',
       '[]'::jsonb, now() - interval '46 hours', '[]'::jsonb,
-      'CO2 100% 교체 완료. 냉각기_필터 점검 필요', false, v_owner_id, now() - interval '46 hours'
+      'CO2 100% 교체 완료. 냉각기_필터 점검 필요. 냉각기X점검 예정. 케그 ３통 입고', false, v_owner_id, now() - interval '46 hours'
     ),
     (
       v_store_id, v_today - 1, 'CLOSED', v_crew_id, now() - interval '30 hours', now() - interval '30 hours',
-      '[{"manual_id":"m1","title":"비밀 체크 항목","is_required":true,"checked":true},
+      '[{"manual_id":"m1","title":"비밀 체크 항목","is_required":"true","checked":"true"},
         {"manual_id":"m2","title":"선택 항목","is_required":false,"checked":false}]'::jsonb,
       now() - interval '22 hours',
       '[{"manual_id":"m3","title":"마감 필수 항목","is_required":true,"checked":false}]'::jsonb,
@@ -372,6 +372,12 @@ BEGIN
   ASSERT public.bot_redact_free_text('케그 ３통 입고') = '케그 3통 입고',
     'Test 4k failed: full-width digits must be normalised';
 
+  -- 계좌 · 통장 낱말 뒤에서는 / ~ · ㆍ 로 끊어 적은 번호도 가린다.
+  v_text := public.bot_redact_free_text(
+    '계좌 110/234/567890 / 통장 110~234~567890 / 계좌번호 110·234·567890 / 계좌 110ㆍ234ㆍ567890 / 계좌는 국민 １１０／２３４／５６７８９０');
+  ASSERT v_text = '계좌 [가림:계좌] / 통장 [가림:계좌] / 계좌번호 [가림:계좌] / 계좌 [가림:계좌] / 계좌는 국민 [가림:계좌]',
+    format('Test 4m failed: labelled account with other separators, got %s', v_text);
+
   -- 알려진 한계: 급여·계좌 낱말 없이 / 로 끊어 적은 계좌는 가리지 못한다 (README 2.3절).
   v_text := '국민 110/234/567890';
   ASSERT public.bot_redact_free_text(v_text) = v_text,
@@ -527,6 +533,7 @@ BEGIN
   FROM public.bot_operations_list_daily(v_store_id, v_today - 1, v_today - 1, 10) AS t;
   ASSERT v_op.status = 'CLOSED' AND v_op.opened_by_name = '봇크루' AND v_op.closed_by_name = '봇매니저',
     format('Test 6i failed: unexpected operation %s', row_to_json(v_op)::text);
+  -- 초기 RPC 가 저장한 스냅샷에는 checked · is_required 가 문자열 "true" 로 남아 있을 수 있다.
   ASSERT v_op.open_checklist_total = 2 AND v_op.open_checklist_checked = 1 AND v_op.open_checklist_completed,
     format('Test 6j failed: open checklist summary %s', row_to_json(v_op)::text);
   ASSERT v_op.close_checklist_total = 1 AND v_op.close_checklist_checked = 0 AND NOT v_op.close_checklist_completed,
@@ -666,6 +673,16 @@ BEGIN
   SELECT COUNT(*) INTO v_count
   FROM public.bot_operations_search_handovers(v_store_id, v_today - 30, v_today, '냉각기_점검', 100);
   ASSERT v_count = 0, format('Test 7f failed: _ must not act as a wildcard, got %s', v_count);
+
+  -- 저장된 문구의 전각 숫자는 반각으로 바뀌어 나가므로, 검색어도 같은 정규화를 거친다.
+  -- 적힌 그대로(전각) 검색해도, 반각으로 검색해도 찾는다.
+  SELECT COUNT(*) INTO v_count
+  FROM public.bot_operations_search_handovers(v_store_id, v_today - 30, v_today, '케그 ３통', 100);
+  ASSERT v_count = 1, format('Test 7f-2 failed: full-width keyword, got %s', v_count);
+
+  SELECT COUNT(*) INTO v_count
+  FROM public.bot_operations_search_handovers(v_store_id, v_today - 30, v_today, '케그 3통', 100);
+  ASSERT v_count = 1, format('Test 7f-3 failed: half-width keyword, got %s', v_count);
 
   -- 가려진 값은 검색어로도 확인할 수 없다.
   SELECT COUNT(*) INTO v_count
