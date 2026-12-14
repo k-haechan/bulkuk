@@ -213,7 +213,7 @@ function PayrollMonthPanel({
   const [editingRow, setEditingRow] = useState<AdminPayrollTargetRow | null>(
     null,
   );
-  const [adjAmountInput, setAdjAmountInput] = useState<string>("0");
+  const [adjAmountInput, setAdjAmountInput] = useState<string>("");
   const [adjNoteInput, setAdjNoteInput] = useState<string>("");
   const [unresolvedIssues, setUnresolvedIssues] = useState<
     PayrollUnresolvedIssue[]
@@ -282,7 +282,10 @@ function PayrollMonthPanel({
   function openAdjustmentModal(row: AdminPayrollTargetRow) {
     const existing = adjustments[row.profileId];
     setEditingRow(row);
-    setAdjAmountInput(String(existing?.adjustment_amount ?? 0));
+    // 조정한 적이 없으면 빈칸으로 시작한다. `0`을 채우면 지워지지 않아 `010000`처럼 보인다. (#92)
+    setAdjAmountInput(
+      existing?.adjustment_amount ? String(existing.adjustment_amount) : "",
+    );
     setAdjNoteInput(existing?.adjustment_note ?? "");
   }
 
@@ -614,9 +617,9 @@ function PayrollMonthPanel({
           role="dialog"
           aria-modal="true"
           aria-labelledby="payroll-adjust-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
+          className="sheet-overlay z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
         >
-          <div className="max-h-[88dvh] w-full max-w-[440px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+          <div className="max-h-[88%] w-full max-w-[440px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
             <div className="flex items-center justify-between gap-2">
               <h3
                 id="payroll-adjust-title"
@@ -662,6 +665,8 @@ function PayrollMonthPanel({
                   step={1000}
                   value={adjAmountInput}
                   onChange={(e) => setAdjAmountInput(e.target.value)}
+                  placeholder="0"
+                  inputMode="numeric"
                   className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm tabular-nums text-ink-primary focus:border-accent-amber focus:outline-none"
                 />
               </label>
@@ -685,12 +690,14 @@ function PayrollMonthPanel({
                 />
               </label>
 
-              <button
-                type="submit"
-                className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81]"
-              >
-                조정 금액 적용 (확정 전 임시 반영)
-              </button>
+              <div className="sheet-actions sheet-actions-end">
+                <button
+                  type="submit"
+                  className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81]"
+                >
+                  조정 금액 적용 (확정 전 임시 반영)
+                </button>
+              </div>
             </form>
           </div>
         </div>

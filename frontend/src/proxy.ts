@@ -8,7 +8,7 @@ import {
   resolveSessionForwardSecret,
   stripForwardedSessionHeaders,
 } from "@/lib/auth/forwarded-session";
-import { resolveRouteRedirect } from "@/lib/auth/guards";
+import { isAuthPath, resolveRouteRedirect } from "@/lib/auth/guards";
 import type { AuthRouteState, AuthSessionState, UserRole } from "@/types/auth";
 
 interface ProxyProfileRow {
@@ -263,11 +263,21 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return buildNextResponse();
   }
 
-  const redirectTarget = resolveRouteRedirect(
-    request.nextUrl.pathname,
-    resolved.routeState,
-    request.nextUrl.search,
-  );
+  // 연결된 계정이 `/auth` 화면에서 보낸 서버 액션은 홈으로 돌려보내지 않는다. 돌려보내면 액션이 실행되지
+  // 않아 `AUTH_USER_ALREADY_LINKED` 같은 결과 대신 네트워크 오류 문구가 뜬다. (#92 G-07)
+  const isActiveAuthPageAction =
+    request.method === "POST" &&
+    request.headers.has("next-action") &&
+    resolved.routeState.status === "active" &&
+    isAuthPath(request.nextUrl.pathname);
+
+  const redirectTarget = isActiveAuthPageAction
+    ? null
+    : resolveRouteRedirect(
+        request.nextUrl.pathname,
+        resolved.routeState,
+        request.nextUrl.search,
+      );
 
   if (redirectTarget) {
     const redirectUrl = new URL(redirectTarget, request.url);

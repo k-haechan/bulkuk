@@ -336,7 +336,6 @@ export function ShiftsClient({
           ? "근무 일정을 수정했어요."
           : "새 근무 일정을 등록했어요.",
       );
-      router.refresh();
     });
   }
 
@@ -356,7 +355,6 @@ export function ShiftsClient({
         return;
       }
       setToast(`${shift.staffName}님의 근무 일정을 삭제했어요.`);
-      router.refresh();
     });
   }
 
@@ -411,7 +409,6 @@ export function ShiftsClient({
 
       setShowRequestModal(false);
       setToast("대타·근무 변경 요청을 접수했어요.");
-      router.refresh();
     });
   }
 
@@ -435,7 +432,6 @@ export function ShiftsClient({
           ? `${shift.staffName}님의 변경 요청을 승인했어요.`
           : `${shift.staffName}님의 변경 요청을 반려했어요.`,
       );
-      router.refresh();
     });
   }
 
@@ -734,9 +730,9 @@ export function ShiftsClient({
           role="dialog"
           aria-modal="true"
           aria-labelledby="shift-editor-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
+          className="sheet-overlay z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
         >
-          <div className="max-h-[88dvh] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+          <div className="max-h-[88%] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="shift-editor-title"
@@ -844,17 +840,19 @@ export function ShiftsClient({
                 </label>
               )}
 
-              <button
-                type="submit"
-                disabled={isPending || !canSaveAssignee}
-                className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] disabled:opacity-45"
-              >
-                {isPending
-                  ? "저장 중…"
-                  : editorMode === "edit"
-                    ? "근무 일정 저장"
-                    : "근무 일정 등록"}
-              </button>
+              <div className="sheet-actions sheet-actions-end">
+                <button
+                  type="submit"
+                  disabled={isPending || !canSaveAssignee}
+                  className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] disabled:opacity-45"
+                >
+                  {isPending
+                    ? "저장 중…"
+                    : editorMode === "edit"
+                      ? "근무 일정 저장"
+                      : "근무 일정 등록"}
+                </button>
+              </div>
             </form>
           </div>
         </div>
@@ -866,9 +864,9 @@ export function ShiftsClient({
           role="dialog"
           aria-modal="true"
           aria-labelledby="shift-request-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
+          className="sheet-overlay z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
         >
-          <div className="max-h-[88dvh] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+          <div className="max-h-[88%] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="shift-request-title"
@@ -887,7 +885,7 @@ export function ShiftsClient({
             </div>
 
             {myEligibleShifts.length === 0 ? (
-              <div className="mt-4 rounded-[11px] border border-border-line bg-bg-surface p-4 text-center text-xs leading-relaxed text-ink-muted">
+              <div className="mb-[calc(1.25rem+env(safe-area-inset-bottom))] mt-4 rounded-[11px] border border-border-line bg-bg-surface p-4 text-center text-xs leading-relaxed md:mb-5 text-ink-muted">
                 변경 요청 가능한 본인 예정 근무(당일 미마감·미출근 및 미래 일정)가
                 없습니다.
               </div>
@@ -984,13 +982,15 @@ export function ShiftsClient({
                   />
                 </label>
 
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] disabled:opacity-45"
-                >
-                  {isPending ? "요청 전송 중…" : "변경 요청 접수하기"}
-                </button>
+                <div className="sheet-actions sheet-actions-end">
+                  <button
+                    type="submit"
+                    disabled={isPending}
+                    className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] disabled:opacity-45"
+                  >
+                    {isPending ? "요청 전송 중…" : "변경 요청 접수하기"}
+                  </button>
+                </div>
               </form>
             )}
           </div>

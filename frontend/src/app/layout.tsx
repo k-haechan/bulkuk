@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { VisualViewportSync } from "@/components/shell/VisualViewportSync";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -32,8 +33,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  // Android Chrome: 키보드가 올라오면 레이아웃 높이를 줄여 하단 시트의 저장 버튼이 키보드 위에 남게 한다.
-  // iOS Safari는 이 값을 무시한다.
+  // Android Chrome: 키보드가 올라오면 레이아웃 높이를 줄인다.
+  // iOS Safari는 이 값을 무시하므로 `VisualViewportSync`가 보이는 영역의 높이를 CSS 변수로 내보낸다.
   interactiveWidget: "resizes-content",
 };
 
@@ -45,6 +46,7 @@ export default function RootLayout({
   return (
     <html lang="ko" className="dark">
       <body className="min-h-dvh bg-bg-base text-ink-primary antialiased">
+        <VisualViewportSync />
         {children}
       </body>
     </html>
