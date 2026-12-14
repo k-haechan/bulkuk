@@ -210,4 +210,4 @@ Remove-Item Env:NEXT_PUBLIC_SUPABASE_URL, Env:NEXT_PUBLIC_SUPABASE_ANON_KEY, Env
   - Next.js 서버가 요청을 받으면 404 응답도 11~12ms이고, 화면 전체는 15~28ms입니다. 새 인스턴스의 첫 요청은 100~250ms입니다.
   - 24시간 호출 약 6,300건 중 66건이 CPU 시간 초과로 끊겼습니다. 한도를 넘어도 끊기지 않는 때가 대부분이고, 끊기는 구간의 조건은 확인하지 못했습니다.
 - **확인 방법:** 대시보드 **Workers & Pages → Worker → Metrics**의 `Errors by invocation status`에서 `Exceeded CPU Time Limits` 건수를, **Observability**에서 호출별 CPU 시간을 봅니다. 무료 티어의 로그 보관 기간과 하루 수집량에는 한도가 있습니다.
-- **원칙:** 앱 코드로는 10ms 아래로 내릴 수 없습니다. 유료 플랜 전환이나 호스팅 변경은 제로 코스트 원칙과 관련된 결정이므로 [#92](https://github.com/k-haechan/bulkuk/issues/92)에서 정합니다.
+- **원칙:** 앱 코드로는 10ms 아래로 내릴 수 없습니다. M1은 무료 플랜을 유지한 채 인계하고 이 중단을 알려진 위험으로 둡니다([ADR-0028](../adr/0028-workers-무료-플랜-cpu-한도-위험-수용.md)). 인계 뒤 `bulkuk-prod` 지표에서 실제 매장 사용 중 CPU 시간 초과가 나타나면 유료 플랜 전환이나 호스팅 변경을 다시 정합니다.
