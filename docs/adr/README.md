@@ -40,6 +40,8 @@
 | [ADR-0024](0024-근무-일정-유니크-인덱스와-중복-시-중단.md) | 같은 직원·같은 영업일 근무 일정 유니크 인덱스 (중복이 있으면 바꾸지 않고 중단) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`infra/supabase.md`](../infra/supabase.md) |
 | [ADR-0026](0026-퇴사일은-퇴사-처리에서만-기록.md) | 퇴사일은 퇴사 처리에서만 기록 (급여 프로필 수정의 퇴사일 인자 제거) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |
 | [ADR-0027](0027-매니저-급여-확정-월-잠금-표시-서버-전용-조회.md) | 매니저의 급여 확정 월 잠금 표시 (`service_role` 전용 `get_confirmed_payroll_months`) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) · [`context.md`](../context.md) · [`infra/supabase.md`](../infra/supabase.md) |
+| [ADR-0028](0028-workers-무료-플랜-cpu-한도-위험-수용.md) | Workers 무료 플랜의 요청당 CPU 한도를 알려진 위험으로 두고 인계 | Accepted | 2026-12-14 | [`infra/cloudflare.md`](../infra/cloudflare.md) · [`intent.md`](../intent.md) |
+| [ADR-0029](0029-디스코드-알림-자유-문구-현행-유지.md) | 디스코드 알림의 자유 문구는 M1에서 가리지 않고 싣는다 | Accepted | 2026-12-14 | [`context.md`](../context.md) · [M1 PRD](../milestones/m1/prd.md) · [`infra/integrations.md`](../infra/integrations.md) |
 
 ---
 
