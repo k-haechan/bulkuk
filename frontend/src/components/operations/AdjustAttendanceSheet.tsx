@@ -238,12 +238,12 @@ function AdjustAttendanceSheetInner({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
+      className="sheet-overlay z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="adjust-attendance-title"
     >
-      <div className="max-h-[88dvh] w-full max-w-[480px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+      <div className="sheet-scroll max-h-[88%] w-full max-w-[480px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
         <div className="flex items-start justify-between gap-3">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-md bg-[#33362f] px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
@@ -460,19 +460,21 @@ function AdjustAttendanceSheetInner({
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={isPending || reason.trim().length === 0}
-            className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] hover:bg-accent-amber-hover disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {isPending
-              ? "저장 중…"
-              : isRecovery
-                ? "실제 근무로 복구하기"
-                : isNoOpen && resolution === "VOID"
-                  ? "미근무(무효)로 확정하기"
-                  : "보정 기록 저장하기"}
-          </button>
+          <div className="sheet-actions sheet-actions-end">
+            <button
+              type="submit"
+              disabled={isPending || reason.trim().length === 0}
+              className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] hover:bg-accent-amber-hover disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {isPending
+                ? "저장 중…"
+                : isRecovery
+                  ? "실제 근무로 복구하기"
+                  : isNoOpen && resolution === "VOID"
+                    ? "미근무(무효)로 확정하기"
+                    : "보정 기록 저장하기"}
+            </button>
+          </div>
         </form>
       </div>
     </div>

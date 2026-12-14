@@ -21,7 +21,7 @@
 | [ADR-0002](0002-2단계-클라우드-환경-및-소유권-이관-경계.md) | 2단계 클라우드 환경(`dev`/`prod`) 분리 및 무중단 소유권 이관 경계 | Accepted | 2026-12-01 | [`intent.md`](../intent.md) · [`context.md`](../context.md) |
 | [ADR-0003](0003-profiles-pii-분리-및-퇴사자-rls-차단.md) | 직원 공용 신원(`profiles`)·PII(`employee_pay_profiles`) 분리 및 퇴사자 RLS 차단 | Superseded by [ADR-0010](0010-m1-영업일-급여-쓰기-권한.md) *(쓰기 경로만. PII 분리·퇴사자 차단·읽기 범위 유지)* | 2026-12-01 | [`context.md`](../context.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
 | [ADR-0004](0004-자정-경과-영업일-통합-및-원자적-오픈마감.md) | 자정 경과 영업일(`business_date`) 통합 및 원자적 오픈·마감 트랜잭션 | Superseded by [ADR-0010](0010-m1-영업일-급여-쓰기-권한.md) | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
-| [ADR-0005](0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md) | 디스코드 2계층(Layer 1 무서버 / Layer 2 M1.5 상주 봇) 및 경량 CQRS 읽기 격리 | Accepted | 2026-12-01 | [`bots/README.md`](../bots/README.md) · [`context.md`](../context.md) |
+| [ADR-0005](0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md) | 디스코드 2계층(Layer 1 무서버 / Layer 2 M1.5 상주 봇) 및 경량 CQRS 읽기 격리 | Accepted *([후속 메모](#본문과-달라진-서술-본문은-고치지-않음))* | 2026-12-01 | [`bots/README.md`](../bots/README.md) · [`context.md`](../context.md) |
 | [ADR-0006](0006-클라이언트-직통-storage-업로드-및-고유-uuid-경로.md) | 클라이언트 리사이즈·Storage 직통 업로드 및 고유 파일 UUID 경로 규칙 | Accepted | 2026-12-01 | [`m1/trd.md`](../milestones/m1/trd.md) |
 | [ADR-0007](0007-모바일-5탭-상한-및-매장-허브-통합-ia.md) | 모바일 하단 5탭 상한 유지 및 `[매장]` 허브 통합 IA | Accepted | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) |
 | [ADR-0008](0008-시급제-월급제-혼합-정산-및-불변-급여-스냅샷.md) | 시급제(`HOURLY`)·월급제(`MONTHLY`) 혼합 정산 및 불변 급여 스냅샷 | Superseded by [ADR-0010](0010-m1-영업일-급여-쓰기-권한.md) | 2026-12-01 | [`m1/prd.md`](../milestones/m1/prd.md) · [`m1/trd.md`](../milestones/m1/trd.md) |
@@ -40,6 +40,8 @@
 | [ADR-0024](0024-근무-일정-유니크-인덱스와-중복-시-중단.md) | 같은 직원·같은 영업일 근무 일정 유니크 인덱스 (중복이 있으면 바꾸지 않고 중단) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`infra/supabase.md`](../infra/supabase.md) |
 | [ADR-0026](0026-퇴사일은-퇴사-처리에서만-기록.md) | 퇴사일은 퇴사 처리에서만 기록 (급여 프로필 수정의 퇴사일 인자 제거) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) |
 | [ADR-0027](0027-매니저-급여-확정-월-잠금-표시-서버-전용-조회.md) | 매니저의 급여 확정 월 잠금 표시 (`service_role` 전용 `get_confirmed_payroll_months`) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) · [`context.md`](../context.md) · [`infra/supabase.md`](../infra/supabase.md) |
+| [ADR-0028](0028-workers-무료-플랜-cpu-한도-위험-수용.md) | Workers 무료 플랜의 요청당 CPU 한도를 알려진 위험으로 두고 인계 | Accepted | 2026-12-14 | [`infra/cloudflare.md`](../infra/cloudflare.md) · [`intent.md`](../intent.md) |
+| [ADR-0029](0029-디스코드-알림-자유-문구-현행-유지.md) | 디스코드 알림의 자유 문구는 M1에서 가리지 않고 싣는다 | Accepted | 2026-12-14 | [`context.md`](../context.md) · [M1 PRD](../milestones/m1/prd.md) · [`infra/integrations.md`](../infra/integrations.md) |
 
 ---
 
@@ -51,3 +53,4 @@
 | :--- | :--- | :--- | :--- | :--- |
 | [ADR-0013](0013-초대-코드-계정당-시도-제한.md) | 결과 및 트레이드오프: "프런트가 마이그레이션보다 먼저 배포된 동안에는 `lookup_invite_code`가 없으므로 미리보기가 이전 조회 경로로 동작한다. 이 동안 미리보기에는 시도 제한이 없다." | 이전 조회 경로(테이블 직접 조회)는 없다. `lookup_invite_code`가 없거나 호출이 실패하면 미리보기는 재시도 안내만 돌려준다. 시도 제한을 거치지 않는 미리보기 경로가 남지 않는다. | PR #66 (2026-12-10) | [M1 TRD `서버 전용 읽기 조회` 항목](../milestones/m1/trd.md) · [`context.md` 초대 코드 시도 제한](../context.md) |
 | [ADR-0011](0011-m1-서버-전용-읽기-조회.md) | 결정 6: "함수 호출이 실패하면 … 페이지는 기존 RLS 세션 조회로 대체한다. 어떤 역할도 이전보다 적게 보지 않는다." | 세션 조회 대체는 그대로다. 다만 `CREW`의 내 급여(`/payroll`)는 대체된 결과로 금액을 계산하지 않고 재시도 안내를 보여 준다. 대체된 결과에는 `CREW`가 읽을 수 없는 마감 영업일이 빠져 있어 금액이 `0원`이나 일부 합계로 나오기 때문이다. `MANAGER`와 금액을 보여 주지 않는 화면은 본문대로다. | Issue #64 후속 (2026-12-13) | [M1 TRD `서버 전용 읽기 조회` 항목](../milestones/m1/trd.md) · [`screen-spec.md` `M1-S07`](../milestones/m1/screen-spec.md) |
+| [ADR-0005](0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md) | 결정 3: "시급·월급·계좌·연락처·JWT 토큰은 어떤 채널에도 전송하지 않습니다." | 앱이 급여·연락처 필드에서 읽어 알림에 싣는 값은 없다. 다만 문의 본문·보정 사유·대타 사유·마감 전달사항처럼 사람이 직접 적는 문구는 가리지 않고 실리므로, 거기에 적힌 연락처·계좌는 채널에 올라간다. | M1 최초 구현부터 (2026-12-14 [ADR-0029](0029-디스코드-알림-자유-문구-현행-유지.md)로 명시) | [`context.md` 디스코드 PII 및 환경 격리](../context.md) · [M1 PRD](../milestones/m1/prd.md) |

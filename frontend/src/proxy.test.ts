@@ -353,6 +353,38 @@ describe("proxy session cookie & cache-prevention headers", () => {
     );
   });
 
+  it("does not redirect an active user's Server Action POST on /auth, so the action result reaches the screen (#92 G-07)", async () => {
+    mockOwnerPageRead();
+
+    const request = new NextRequest(
+      "https://bulkuk.example.com/auth?step=invite",
+      { method: "POST", headers: { "next-action": "action-id" } },
+    );
+    const response = await proxy(request);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("still redirects an active user's plain GET and non-action POST on /auth to home (#92 G-07)", async () => {
+    mockOwnerPageRead();
+    const getResponse = await proxy(
+      new NextRequest("https://bulkuk.example.com/auth?step=invite"),
+    );
+    expect(getResponse.status).toBe(307);
+    expect(getResponse.headers.get("location")).toBe(
+      "https://bulkuk.example.com/",
+    );
+
+    mockOwnerPageRead();
+    const postResponse = await proxy(
+      new NextRequest("https://bulkuk.example.com/auth?step=invite", {
+        method: "POST",
+      }),
+    );
+    expect(postResponse.status).toBe(307);
+  });
+
   it("strips forged forwarded session headers and does not forward sessions on POST Server Action requests", async () => {
     mockCreateServerClient.mockImplementation(() => ({
       auth: {

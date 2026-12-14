@@ -40,6 +40,7 @@ import {
 } from "@/lib/admin/pay-input";
 import { ROLE_LABELS } from "@/lib/auth/guards";
 import { buildKakaoInviteShareText } from "@/lib/auth/invite";
+import { STAFF_NAME_MAX_LENGTH, parseStaffName } from "@/lib/auth/staff";
 import { formatAvatarInitials } from "@/lib/format/avatar";
 import type { AdminStaffItem } from "@/lib/admin/staff-list";
 import type { PayType, UserRole } from "@/types/auth";
@@ -47,6 +48,7 @@ import type { PayType, UserRole } from "@/types/auth";
 export type AdminTabKey = "staff" | "pay" | "settings";
 
 const PAY_AMOUNT_ERROR_ID = "create-staff-pay-amount-error";
+const NAME_ERROR_ID = "create-staff-name-error";
 
 interface AdminPanelClientProps {
   actorProfileId: string;
@@ -130,6 +132,7 @@ export function AdminPanelClient({
   const [hourlyWage, setHourlyWage] = useState("");
   const [monthlySalary, setMonthlySalary] = useState("");
   const [payAmountError, setPayAmountError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [roundingUnit, setRoundingUnit] = useState<"10" | "1">("10");
   const [defaultBreakMinutes, setDefaultBreakMinutes] = useState("0");
   const [employmentStartedOn, setEmploymentStartedOn] =
@@ -165,6 +168,7 @@ export function AdminPanelClient({
 
   function openCreateModal() {
     setName("");
+    setNameError(null);
     setRole("CREW");
     setPayType("HOURLY");
     setHourlyWage("");
@@ -226,16 +230,20 @@ export function AdminPanelClient({
     if (isCreating) return;
     setFormError(null);
 
+    // 이름과 금액을 함께 검사해 각 칸 아래에 안내를 띄운다. (#92 O-05)
+    const parsedName = parseStaffName(name);
+    setNameError(parsedName.ok ? null : parsedName.message);
     const missingAmount = missingPayAmountMessage(
       payType,
       payType === "HOURLY" ? hourlyWage : monthlySalary,
     );
     setPayAmountError(missingAmount);
-    if (missingAmount) return;
+    if (!parsedName.ok || missingAmount) return;
+    const staffName = parsedName.name;
 
     startCreateTransition(async () => {
       const res = await runAction(() => createStaffProfileAction({
-        name,
+        name: staffName,
         role,
         payType,
         hourlyWage: payType === "HOURLY" ? Number(hourlyWage) : null,
@@ -255,7 +263,7 @@ export function AdminPanelClient({
       }
 
       setCreatedResult({
-        staffName: name.trim(),
+        staffName,
         role,
         inviteCode: res.inviteCode,
         expiresAt: res.expiresAt,
@@ -599,9 +607,9 @@ export function AdminPanelClient({
           role="dialog"
           aria-modal="true"
           aria-labelledby="create-staff-modal-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#070907bb] backdrop-blur-[2px] sm:items-center sm:p-4"
+          className="sheet-overlay z-50 flex items-end justify-center bg-[#070907bb] backdrop-blur-[2px] sm:items-center sm:p-4"
         >
-          <div className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
+          <div className="flex max-h-[88%] w-full flex-col overflow-hidden rounded-t-[18px] border border-[#42473d] bg-[#22251f] shadow-2xl sm:max-w-[500px] sm:rounded-[17px]">
             <div className="flex items-center justify-between border-b border-border-line px-5 py-4">
               <h2
                 id="create-staff-modal-title"
@@ -621,7 +629,7 @@ export function AdminPanelClient({
               </button>
             </div>
 
-            <div className="overflow-y-auto px-5 py-5 pb-[max(20px,env(safe-area-inset-bottom))]">
+            <div className="sheet-scroll overflow-y-auto px-5 py-5 pb-[max(20px,env(safe-area-inset-bottom))]">
               {createdResult ? (
                 <div className="space-y-4">
                   <div className="rounded-[12px] border border-[#354738] bg-[#1f2720] p-4 text-center">
@@ -679,21 +687,37 @@ export function AdminPanelClient({
                   )}
 
                   {/* Name */}
-                  <label className="block">
-                    <span className="text-sm font-semibold text-ink-primary">
-                      이름 <span className="text-status-rose">*</span>
-                    </span>
-                    <input
-                      type="text"
-                      name="name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      required
-                      maxLength={20}
-                      placeholder="예: 김크루"
-                      className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#4a4f45] bg-[#1a1d19] px-3 text-[15px] text-ink-primary focus:border-accent-amber focus:outline-none"
-                    />
-                  </label>
+                  <div className="space-y-1.5">
+                    <label className="block">
+                      <span className="text-sm font-semibold text-ink-primary">
+                        이름 <span className="text-status-rose">*</span>
+                      </span>
+                      <input
+                        type="text"
+                        name="name"
+                        value={name}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          setNameError(null);
+                        }}
+                        aria-required="true"
+                        aria-invalid={nameError ? true : undefined}
+                        aria-describedby={nameError ? NAME_ERROR_ID : undefined}
+                        maxLength={STAFF_NAME_MAX_LENGTH}
+                        placeholder="예: 김크루"
+                        className="mt-1.5 min-h-[44px] w-full rounded-[8px] border border-[#4a4f45] bg-[#1a1d19] px-3 text-[15px] text-ink-primary focus:border-accent-amber focus:outline-none"
+                      />
+                    </label>
+                    {nameError && (
+                      <p
+                        id={NAME_ERROR_ID}
+                        role="alert"
+                        className="text-xs font-semibold text-status-rose"
+                      >
+                        {nameError}
+                      </p>
+                    )}
+                  </div>
 
                   {/* Role & Start Date */}
                   <div className="grid grid-cols-2 gap-3">
@@ -938,15 +962,17 @@ export function AdminPanelClient({
                     </div>
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={isCreating}
-                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] transition-colors hover:bg-accent-amber-hover disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {isCreating
-                      ? "직원 등록 및 초대 코드 발급 중…"
-                      : "직원 등록 및 6자리 코드 발급"}
-                  </button>
+                  <div className="sheet-actions">
+                    <button
+                      type="submit"
+                      disabled={isCreating}
+                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] transition-colors hover:bg-accent-amber-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isCreating
+                        ? "직원 등록 및 초대 코드 발급 중…"
+                        : "직원 등록 및 6자리 코드 발급"}
+                    </button>
+                  </div>
                 </form>
               )}
             </div>

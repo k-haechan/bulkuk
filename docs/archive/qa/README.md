@@ -8,4 +8,5 @@
 
 | 날짜 | 마일스톤 | 대상 환경 | 문서 | 핵심 결과 |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-13 | **M1** | `bulkuk-dev` (Cloudflare Workers + Supabase `dev`) | [M1 E2E 실행 요약](2026-12-13-m1-e2e-report.md) · [웹](2026-12-13-m1-e2e-web.md) · [에뮬레이터](2026-12-13-m1-e2e-emulator.md) | 역할별 E2E 95건: 웹 통과 90 · 실패 2 · 미실행 3, iOS·Android `P0`와 기기 항목 50건 실행, 이슈 6건(중간 2 · 낮음 4) |
 | 2026-12-07 | **M1** | `bulkuk-dev` (Cloudflare Workers + Supabase `dev`) | [M1 `dev` 실기기 · E2E QA 검증 보고서](2026-12-07-m1-dev-qa-report.md) | 7대 핵심 시나리오 · Discord Layer 1 알림 12항목 · 모바일(`393×852`) 반응형 및 전환 성능 최적화 검증 완료 |

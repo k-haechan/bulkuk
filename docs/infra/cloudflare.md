@@ -24,6 +24,12 @@
   "keep_vars": true,
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": {
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true
+    }
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
@@ -53,6 +59,11 @@
 - **`compatibility_flags`:**
   - `nodejs_compat`: Next.js 서버 코드 및 `@supabase/ssr` 실행에 필수.
   - `global_fetch_strictly_public`: Cloudflare OpenNext 권장 보안 플래그.
+- **`observability`:** 호출별 로그(Workers Logs)를 켭니다. 요청마다 주소, 응답 상태, CPU 시간, 종료 사유가 남아 `Error 1102` 같은 한도 초과를 추적할 수 있습니다([4.6](#46-요청당-cpu-시간-10ms-제한과-error-1102)).
+  - 최상단에만 두며 `env.dev`도 이 값을 물려받습니다.
+  - 대시보드에서만 켜면 다음 Wrangler 배포가 설정 파일 값으로 덮어써 꺼질 수 있습니다. 켜고 끄는 것은 이 파일에서 합니다.
+  - `redact_query_string: true`: 로그에 남는 요청 주소에서 쿼리 문자열을 지웁니다. 카카오 로그인 콜백의 인가 코드처럼 주소에 실리는 값이 로그에 남지 않게 합니다.
+  - 추적(Traces)은 켜지 않습니다.
 - **`WORKER_SELF_REFERENCE`:** OpenNext 내부 라우팅·ISR/재검증 자기 호출에 필요하며, `prod`(`bulkuk-prod`)와 `env.dev`(`bulkuk-dev`) 각각 **자기 Worker 이름과 일치**해야 합니다.
 
 #### [`frontend/open-next.config.ts`](../../frontend/open-next.config.ts) & [`frontend/next.config.ts`](../../frontend/next.config.ts)
@@ -191,3 +202,12 @@ Remove-Item Env:NEXT_PUBLIC_SUPABASE_URL, Env:NEXT_PUBLIC_SUPABASE_ANON_KEY, Env
 ### 4.5 `NEXT_PUBLIC_SUPABASE_*` Build variables 누락 시 브라우저 클라이언트 실패
 - **현상:** `bulkuk-dev` / `bulkuk-prod`의 **Runtime Variables and Secrets**에만 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_ANON_KEY`를 등록하고 **Builds → Build variables**를 비워 두면, 서버 SSR은 정상 응답하지만 Next.js 클라이언트 번들에 `process.env.NEXT_PUBLIC_SUPABASE_*`가 빌드 타임에 인라인되지 않습니다. 그 결과 브라우저에서 카카오 로그인이나 Storage 직통 업로드 시 `Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY.` 에러로 즉시 실패합니다.
 - **원칙:** `bulkuk-dev`와 `bulkuk-prod` 모두 **Runtime Variables**와 **Build variables** 양쪽에 해당 환경의 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`(Plaintext)를 동일하게 등록하고, 등록·변경 후에는 반드시 재빌드·배포해 클라이언트 번들에 올바른 Supabase 프로젝트 URL이 인라인되었는지 검증합니다.
+
+### 4.6 요청당 CPU 시간 10ms 제한과 `Error 1102`
+- **현상:** Workers 무료 티어는 요청 1건이 쓸 수 있는 CPU 시간이 **10ms**입니다. 넘긴 요청은 Cloudflare가 중간에 끊을 수 있고, 화면에는 Cloudflare 기본 오류 페이지 `Error 1102 Worker exceeded resource limits`가 뜹니다. 저장 요청이 끊기면 저장은 됐는데 화면만 오류로 바뀔 수 있습니다.
+- **측정값(`bulkuk-dev`, 2026-12-13~14, [#92](https://github.com/k-haechan/bulkuk/issues/92)):**
+  - 프록시가 리다이렉트로 끝내는 요청은 2~3ms입니다.
+  - Next.js 서버가 요청을 받으면 404 응답도 11~12ms이고, 화면 전체는 15~28ms입니다. 새 인스턴스의 첫 요청은 100~250ms입니다.
+  - 24시간 호출 약 6,300건 중 66건이 CPU 시간 초과로 끊겼습니다. 한도를 넘어도 끊기지 않는 때가 대부분이고, 끊기는 구간의 조건은 확인하지 못했습니다.
+- **확인 방법:** 대시보드 **Workers & Pages → Worker → Metrics**의 `Errors by invocation status`에서 `Exceeded CPU Time Limits` 건수를, **Observability**에서 호출별 CPU 시간을 봅니다. 무료 티어의 로그 보관 기간과 하루 수집량에는 한도가 있습니다.
+- **원칙:** 앱 코드로는 10ms 아래로 내릴 수 없습니다. M1은 무료 플랜을 유지한 채 인계하고 이 중단을 알려진 위험으로 둡니다([ADR-0028](../adr/0028-workers-무료-플랜-cpu-한도-위험-수용.md)). 인계 뒤 `bulkuk-prod` 지표에서 실제 매장 사용 중 CPU 시간 초과가 나타나면 유료 플랜 전환이나 호스팅 변경을 다시 정합니다.

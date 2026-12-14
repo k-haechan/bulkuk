@@ -187,9 +187,9 @@ function RecipeEditorSheetInner({
       role="dialog"
       aria-modal="true"
       aria-labelledby="recipe-editor-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
+      className="sheet-overlay z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
     >
-      <div className="max-h-[88dvh] w-full max-w-[520px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-[17px] md:pb-5">
+      <div className="sheet-scroll max-h-[88%] w-full max-w-[520px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
         <div className="flex items-center justify-between gap-2">
           <h2
             id="recipe-editor-title"
@@ -370,17 +370,19 @@ function RecipeEditorSheetInner({
             />
           </label>
 
-          <button
-            type="submit"
-            disabled={isPending || uploading}
-            className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] disabled:opacity-45"
-          >
-            {isPending
-              ? "저장 중…"
-              : editingRecipe
-                ? "레시피 수정 저장"
-                : "레시피 등록"}
-          </button>
+          <div className="sheet-actions sheet-actions-end">
+            <button
+              type="submit"
+              disabled={isPending || uploading}
+              className="inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] bg-accent-amber px-4 text-sm font-bold text-accent-amber-ink shadow-[inset_0_1px_0_#ffcf81] disabled:opacity-45"
+            >
+              {isPending
+                ? "저장 중…"
+                : editingRecipe
+                  ? "레시피 수정 저장"
+                  : "레시피 등록"}
+            </button>
+          </div>
         </form>
       </div>
     </div>

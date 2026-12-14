@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit PR 자동 리뷰 설정. 운영 방법은 docs/infra/integrations.md 4절 참조.
+# 리뷰 기준의 단일 원본은 AGENTS.md이며, CodeRabbit이 기본으로 읽습니다.
+language: ko-KR
+tone_instructions: "간결한 한국어 존댓말로 쓰고, 문제와 근거와 고칠 방법만 적습니다. 칭찬과 인사말은 생략합니다."
+
+reviews:
+  profile: chill
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+    # 기본 브랜치(main) 외에 피처 브랜치 PR이 향하는 dev도 리뷰합니다.
+    base_branches:
+      - dev
+  path_filters:
+    - "!frontend/package-lock.json"
+    - "!design/**"
+  path_instructions:
+    - path: "backend/supabase/migrations/**"
+      instructions: |
+        - 새 도메인 테이블에 ENABLE ROW LEVEL SECURITY와 역할·store_id 기반 정책이 함께 있는지 확인합니다.
+        - RLS 헬퍼 함수는 SECURITY DEFINER STABLE SET search_path = public 이고 is_active = true 조건을 포함해야 합니다.
+        - 새 테이블과 SECURITY DEFINER 함수는 PUBLIC·anon 권한을 회수(REVOKE)해야 합니다.
+        - 서버 전용 테이블 쓰기와 서버 전용 함수는 authenticated 권한도 회수해야 합니다. 로그인 세션이 직접 부르는 RPC는 명세(trd.md)가 허용한 authenticated 실행 권한을 유지합니다.
+        - profiles에 연락처·계좌·급여 같은 민감정보 열을 추가하면 안 됩니다. 민감정보는 employee_pay_profiles에 둡니다.
+        - payroll_snapshots를 수정하거나 삭제하는 경로가 생기면 안 됩니다.
+        - 시간 기록은 now() 기준이어야 하고, 영업일은 daily_operations.business_date에 귀속됩니다.
+        - 스키마·RLS·RPC를 바꾸면 backend/supabase/tests/에 회귀 테스트가 함께 있어야 합니다.
+    - path: "frontend/src/**"
+      instructions: |
+        - any 남용을 지적합니다.
+        - 시간 기록에 클라이언트 시계를 쓰면 안 됩니다. 서버 시각을 씁니다.
+        - GPS 거리 계산과 허용 반경 검증은 서버에서만 수행합니다.
+        - 화면에서 쓰지 않는 민감 필드(연락처·계좌·시급·급여액)가 클라이언트 RSC payload나 API 응답에 실려 나가지 않는지 확인합니다. 화면에 필요한 급여 정보는 역할과 본인 범위를 서버에서 검사한 경우에만 허용합니다.
+        - 연락처·계좌·시급·급여액은 어떤 경우에도 디스코드 메시지에 넣지 않습니다.
+        - 디스코드 알림은 lib/discord/notify.ts의 notifyDiscord만 거치고, DB 커밋 뒤 after()로 호출해 실패해도 저장 흐름을 막지 않아야 합니다.
+        - OWNER·MANAGER·CREW 권한과 퇴사자 차단이 UI 분기뿐 아니라 서버에서도 강제되는지 확인합니다.
+        - UI 문구에 `타각`, `시프트` 표현을 쓰지 않습니다. `출퇴근 체크`, `근무표`, `근무 일정`을 씁니다. `오픈 권한`과 `오픈 담당`을 섞어 쓰지 않습니다.
+    - path: ".github/workflows/**"
+      instructions: |
+        - 시크릿 값이 로그나 파일에 노출되지 않는지 확인합니다.
+        - prod DB에 반영하는 잡은 main 브랜치와 prod Environment 조건을 유지해야 합니다.
+    - path: "docs/**"
+      instructions: |
+        - 코드·스키마 변경과 문서 내용이 어긋나는지만 확인합니다. 문체와 표현은 지적하지 않습니다.
