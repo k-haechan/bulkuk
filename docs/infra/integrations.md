@@ -32,12 +32,13 @@
 | :--- | :--- | :--- |
 | `frontend-verify` | GitHub Actions ([`ci.yml`](../../.github/workflows/ci.yml)) | 타입 검사 · ESLint · 단위 테스트 · 빌드 통과 |
 | `db-verify` | GitHub Actions ([`ci.yml`](../../.github/workflows/ci.yml)) | 마이그레이션 적용 + SQL 회귀 테스트 통과 |
-| `CodeRabbit` *(앱 설치 후 추가 예정)* | CodeRabbit GitHub App ([4절](#4-coderabbit-pr-자동-리뷰)) | 리뷰가 끝났음. 지적 사항 유무와는 무관 |
+| `CodeRabbit` | CodeRabbit GitHub App ([4절](#4-coderabbit-pr-자동-리뷰)) | 리뷰가 끝났음. 지적 사항 유무와는 무관 |
 
 - **최신 브랜치 강제 없음:** 대상 브랜치의 최신 커밋을 반영하지 않은 PR도 머지할 수 있습니다(`strict: false`).
 - **강제 푸시·브랜치 삭제 차단:** 보호 규칙의 기본값에 따라 `main`·`dev`에 대한 강제 푸시와 브랜치 삭제가 막힙니다.
 - **관리자 우회 허용:** 저장소 관리자는 체크가 통과하지 않아도 머지할 수 있습니다(`enforce_admins: false`). 외부 서비스 장애로 체크가 올라오지 않을 때 쓰는 비상 수단이며, 평소에는 쓰지 않습니다.
-- **`CodeRabbit` 체크는 아직 필수가 아닙니다.** GitHub는 필수 체크를 이름으로만 맞추므로, 한 번도 보고된 적 없는 이름을 걸면 열려 있는 모든 PR이 대기 상태로 멈춥니다. CodeRabbit 앱을 설치하고 실제 PR에서 `CodeRabbit` 체크가 올라온 것을 확인한 뒤 추가합니다.
+- **필수 체크는 이름으로 맞춥니다.** 한 번도 보고된 적 없는 이름을 걸면 열려 있는 모든 PR이 대기 상태로 멈춥니다. 새 체크를 필수로 걸 때는 실제 PR에서 그 이름의 체크가 올라온 것을 먼저 확인합니다. `CodeRabbit`은 2026-12-14에 PR #95에서 확인한 뒤 추가했습니다.
+- **`.coderabbit.yaml`이 없는 오래된 브랜치:** CodeRabbit은 PR 브랜치의 설정 파일을 쓰므로, 이 파일이 들어오기 전에 만든 브랜치의 `dev` 대상 PR은 리뷰가 실행되지 않아 `CodeRabbit` 체크가 대기 상태로 남을 수 있습니다. `dev`를 브랜치에 반영한 뒤 `@coderabbitai review` 댓글로 리뷰를 실행합니다.
 - **규칙 확인·변경:** GitHub → **Settings → Branches**에서 하거나 아래 명령으로 확인합니다.
   ```bash
   gh api repos/k-haechan/bulkuk/branches/dev/protection/required_status_checks
@@ -133,5 +134,5 @@ PR이 열리거나 새 커밋이 올라오면 CodeRabbit GitHub App이 변경 �
 ### 4.3 PR에서 쓰는 방법
 - 리뷰를 다시 받으려면 PR 댓글에 `@coderabbitai review`를 적습니다.
 - 지적이 맞지 않으면 그 댓글에 답글로 이유를 적습니다. CodeRabbit이 답하고, 이후 리뷰에 반영합니다.
-- **머지 조건:** `CodeRabbit` 체크는 앱 설치를 확인한 뒤 `main`·`dev`의 필수 체크로 추가합니다([1.3절](#13-브랜치-보호-머지-필수-체크)). 이 체크는 리뷰가 끝나면 통과하고, 지적 사항이 남아 있어도 통과합니다. 한도 초과나 건너뜀도 통과로 처리됩니다. 지적 사항을 반영했는지는 사람이 확인합니다.
+- **머지 조건:** `CodeRabbit` 체크는 `main`·`dev`의 필수 체크입니다([1.3절](#13-브랜치-보호-머지-필수-체크)). 이 체크는 리뷰가 끝나면 통과하고, 지적 사항이 남아 있어도 통과합니다. 한도 초과나 건너뜀도 통과로 처리됩니다. 지적 사항을 반영했는지는 사람이 확인합니다.
 - **체크가 올라오지 않을 때:** 앱이 삭제됐거나 서비스 장애로 `CodeRabbit` 체크가 보고되지 않으면 필수 체크가 대기 상태로 남습니다. 이때는 관리자 우회로 머지하거나 필수 체크에서 `CodeRabbit`을 뺍니다.
