@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  revealFocusedSheetField,
   syncVisualViewportVars,
   VISUAL_VIEWPORT_HEIGHT_VAR,
   VISUAL_VIEWPORT_OFFSET_TOP_VAR,
@@ -96,5 +97,54 @@ describe("syncVisualViewportVars (Issue #92 D-03)", () => {
     cleanup();
 
     expect(target.props.size).toBe(0);
+  });
+});
+
+describe("visual viewport resize callback (Issue #92 D-03)", () => {
+  it("calls onResize after a resize, not on the first write or on scroll", () => {
+    const target = makeTarget();
+    const viewport = makeViewport(812, 0);
+    let calls = 0;
+    let heightSeen = "";
+    syncVisualViewportVars(viewport, target, () => {
+      calls += 1;
+      heightSeen = target.props.get(VISUAL_VIEWPORT_HEIGHT_VAR) ?? "";
+    });
+    expect(calls).toBe(0);
+
+    viewport.emit("scroll");
+    expect(calls).toBe(0);
+
+    viewport.height = 476;
+    viewport.emit("resize");
+    expect(calls).toBe(1);
+    expect(heightSeen).toBe("476px");
+  });
+});
+
+describe("revealFocusedSheetField (Issue #92 D-03)", () => {
+  function makeField(insideSheet: boolean) {
+    const calls: Array<{ block: string }> = [];
+    return {
+      calls,
+      closest: (selector: string) =>
+        insideSheet && selector === ".sheet-scroll" ? {} : null,
+      scrollIntoView: (options: { block: "nearest" }) => {
+        calls.push(options);
+      },
+    };
+  }
+
+  it("scrolls a focused field inside a sheet into view", () => {
+    const field = makeField(true);
+    revealFocusedSheetField(field);
+    expect(field.calls).toEqual([{ block: "nearest" }]);
+  });
+
+  it("leaves fields outside a sheet and a missing focus alone", () => {
+    const field = makeField(false);
+    revealFocusedSheetField(field);
+    revealFocusedSheetField(null);
+    expect(field.calls).toEqual([]);
   });
 });

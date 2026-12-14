@@ -629,7 +629,7 @@ export function AdminPanelClient({
               </button>
             </div>
 
-            <div className="overflow-y-auto px-5 py-5 pb-[max(20px,env(safe-area-inset-bottom))]">
+            <div className="sheet-scroll overflow-y-auto px-5 py-5 pb-[max(20px,env(safe-area-inset-bottom))]">
               {createdResult ? (
                 <div className="space-y-4">
                   <div className="rounded-[12px] border border-[#354738] bg-[#1f2720] p-4 text-center">

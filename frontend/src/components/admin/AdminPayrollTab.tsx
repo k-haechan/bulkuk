@@ -619,7 +619,7 @@ function PayrollMonthPanel({
           aria-labelledby="payroll-adjust-title"
           className="sheet-overlay z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
         >
-          <div className="max-h-[88%] w-full max-w-[440px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
+          <div className="sheet-scroll max-h-[88%] w-full max-w-[440px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
             <div className="flex items-center justify-between gap-2">
               <h3
                 id="payroll-adjust-title"
@@ -666,7 +666,6 @@ function PayrollMonthPanel({
                   value={adjAmountInput}
                   onChange={(e) => setAdjAmountInput(e.target.value)}
                   placeholder="0"
-                  inputMode="numeric"
                   className="min-h-[44px] w-full rounded-[9px] border border-[#454a40] bg-[#1a1d19] px-3 text-sm tabular-nums text-ink-primary focus:border-accent-amber focus:outline-none"
                 />
               </label>

@@ -732,7 +732,7 @@ export function ShiftsClient({
           aria-labelledby="shift-editor-title"
           className="sheet-overlay z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
         >
-          <div className="max-h-[88%] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
+          <div className="sheet-scroll max-h-[88%] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="shift-editor-title"
@@ -866,7 +866,7 @@ export function ShiftsClient({
           aria-labelledby="shift-request-title"
           className="sheet-overlay z-50 flex items-end justify-center bg-black/75 p-0 md:items-center md:p-4"
         >
-          <div className="max-h-[88%] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
+          <div className="sheet-scroll max-h-[88%] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="shift-request-title"

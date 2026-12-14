@@ -76,7 +76,7 @@ export function MarkAbsentSheet({
       aria-modal="true"
       aria-labelledby="mark-absent-title"
     >
-      <div className="max-h-[88%] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
+      <div className="sheet-scroll max-h-[88%] w-full max-w-[460px] overflow-y-auto rounded-t-[18px] border border-[#42473d] bg-[#22251f] p-5 pb-0 shadow-2xl md:rounded-[17px]">
         <div className="flex items-start justify-between gap-3">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-md bg-[#46332f] px-2 py-0.5 text-[11px] font-semibold text-status-rose">

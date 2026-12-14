@@ -268,7 +268,7 @@ function AdminStaffEditModalInner({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 py-5 pb-[max(20px,env(safe-area-inset-bottom))]">
+        <div className="sheet-scroll overflow-y-auto px-5 py-5 pb-[max(20px,env(safe-area-inset-bottom))]">
           {errorMsg && (
             <div
               role="alert"
