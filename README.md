@@ -52,7 +52,7 @@
 
 ## 로컬 개발
 
-Node.js 22(CI와 같은 버전)가 필요합니다. DB 회귀 테스트에는 버려도 되는 빈 PostgreSQL 17 DB와 `psql`이 필요합니다(접속 정보는 `PG*` 환경 변수나 `DATABASE_URL`, 로컬에 없으면 `postgres:17` 컨테이너로 대신할 수 있습니다). 환경 변수는 [`frontend/.env.example`](frontend/.env.example)을 `frontend/.env.local`로 복사해 `dev` 값으로 채웁니다([`docs/infra/README.md` 4.3절](docs/infra/README.md)). `.env.local`은 커밋하지 않습니다.
+Node.js 22(CI와 같은 버전)가 필요합니다. DB 회귀 테스트에는 버려도 되는 빈 PostgreSQL 17 DB와 `psql`이 필요하고, **슈퍼유저로 접속**해야 합니다. 테스트 준비 단계(`ci_bootstrap.sql`)가 `BYPASSRLS` 속성의 `service_role` 역할을 만들기 때문입니다. 접속 정보는 `PG*` 환경 변수나 `DATABASE_URL`로 넘깁니다. 로컬에 PostgreSQL이 없으면 기본 사용자 `postgres`가 슈퍼유저인 `postgres:17` 컨테이너로 대신할 수 있습니다(CI와 같은 방식). 환경 변수는 [`frontend/.env.example`](frontend/.env.example)을 `frontend/.env.local`로 복사해 `dev` 값으로 채웁니다([`docs/infra/README.md` 4.3절](docs/infra/README.md)). `.env.local`은 커밋하지 않습니다.
 
 ```bash
 npm --prefix frontend ci                  # 의존성 설치 (CI와 같은 방식)
@@ -84,7 +84,7 @@ bash backend/supabase/tests/run_db_tests.sh   # 빈 PostgreSQL 17 DB에 마이�
 
 ### 2. 검증 · 트러블슈팅 아카이브 (`docs/archive/`)
 - [`docs/milestones/m1/e2e-test-list.md`](docs/milestones/m1/e2e-test-list.md) — **M1 역할별 E2E 테스트 목록** (95건, `P0` 43건)
-- [`docs/archive/qa/2026-12-13-m1-e2e-report.md`](docs/archive/qa/2026-12-13-m1-e2e-report.md) — **M1 E2E 실행 요약** (웹 95건 중 90건 통과, iOS·Android 에뮬레이터 각 50건, 이슈 6건은 [#92](https://github.com/k-haechan/bulkuk/issues/92)에서 처리)
+- [`docs/archive/qa/2026-12-13-m1-e2e-report.md`](docs/archive/qa/2026-12-13-m1-e2e-report.md) — **M1 E2E 실행 요약** (웹 95건 중 90건 통과, iOS·Android 에뮬레이터는 대상 각 50건 중 iOS 39건·Android 41건 실행(나머지는 웹 결과를 따르거나 미실행), 이슈 6건은 [#92](https://github.com/k-haechan/bulkuk/issues/92)에서 처리)
 - [`docs/archive/qa/2026-12-07-m1-dev-qa-report.md`](docs/archive/qa/2026-12-07-m1-dev-qa-report.md) — **M1 dev 실기기 · E2E QA 검증 보고서** (모바일 `393×852` 실배포 스크린샷 7종 · 시나리오 7종 · Discord 알림 12항목)
 - [`docs/archive/troubleshooting/2026-12-07-m1-dev-qa-and-nav-perf-rca.md`](docs/archive/troubleshooting/2026-12-07-m1-dev-qa-and-nav-perf-rca.md) — **M1 트러블슈팅 & 모바일 전환 성능 최적화 RCA** (원인 분석 · 대안 비교 · Before/After 정량 실측치)
 
