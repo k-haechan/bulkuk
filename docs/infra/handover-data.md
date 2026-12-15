@@ -308,7 +308,7 @@ COMMIT;
 SQL로 지우지 않고 대시보드에서 지웁니다.
 
 - **Storage 파일:** Dashboard → **Storage** → `inquiry-screenshots` · `recipe-images` · `manual-images` 버킷에서 파일을 골라 삭제합니다. `storage.objects`를 SQL로 지우면 실제 파일이 남을 수 있어 쓰지 않습니다. 초기화 A 뒤에는 매장 id가 새로 발급되므로, 이전 매장 id 폴더의 파일은 앱에서 더는 보이지 않습니다. 버킷 3개는 지우지 않습니다.
-- **로그인 계정(`auth.users`):** Dashboard → **Authentication** → **Users**에서 테스트에 쓴 카카오 계정을 삭제합니다. `profiles.auth_user_id`가 이 계정을 참조하는 동안에는 삭제가 거부되므로, 프로필을 먼저 지운 뒤(초기화 A 또는 C) 삭제합니다.
+- **로그인 계정(`auth.users`):** Dashboard → **Authentication** → **Users**에서 테스트에 쓴 카카오 계정을 삭제합니다. `[확인 2]`의 건수로는 누구 계정인지 알 수 없으므로, 가입 시각과 계정 정보로 테스트 계정인지 확인한 뒤 지웁니다. `profiles.auth_user_id`가 이 계정을 참조하는 동안에는 삭제가 거부되므로, 프로필을 먼저 지운 뒤(초기화 A 또는 C) 삭제합니다.
 
 ### 4.5 급여 스냅샷 불변성 트리거
 
