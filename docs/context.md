@@ -301,7 +301,7 @@ auth.users (Supabase Auth 로그인 계정)
 2. **카카오 디벨로퍼스:** [팀 관리]에서 친구 초대 → `Owner` 이양 → 본인은 `Editor` 잔류. (REST API Key·Redirect URI 무변경)
 3. **디스코드:** 친구 계정을 벌컥 서버에 초대 → 서버 소유권 이전(Transfer Ownership) 실행. 추후 Developer Portal Team에 봇이 연결된 경우 Team `Owner` 1회 이양(본인 `Developer` 유지). (Webhook URL 무변경)
 4. **구글 시트 (M4 시점):** 친구 구글 드라이브(또는 공유 폴더) 소유권 설정 및 서비스 계정 편집 권한 부여.
-5. **Day-0 친구 온보딩 및 인계 검증:** 친구 폰에서 카카오 로그인 → 선물 6자리 초대 코드 입력으로 `OWNER` 즉시 바인딩 → 프로젝트 Ref, API URL, Anon Key, 카카오 Redirect URI, 디스코드 Webhook 무변경 및 실서비스 GPS 출근 체크·디스코드 알림 수신 정상 동작 점검.
+5. **Day-0 친구 온보딩 및 인계 검증:** 친구 폰에서 카카오 로그인 → 선물 6자리 초대 코드 입력으로 `OWNER` 즉시 바인딩 → 프로젝트 Ref, API URL, Anon Key, 카카오 Redirect URI, 디스코드 Webhook 무변경 및 실서비스 GPS 출근 체크·디스코드 알림 수신 정상 동작 점검. 매장 현장 검증은 인계 뒤 첫 주 운영으로 대신합니다([ADR-0030](adr/0030-매장-현장-검증을-인계-후-prod-첫-주-운영으로-대신.md)). AI 에이전트가 단계별로 안내할 때는 [`infra/handover-agent-runbook.md`](infra/handover-agent-runbook.md)를 씁니다.
 
 ---
 
