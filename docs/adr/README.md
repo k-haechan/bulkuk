@@ -42,6 +42,7 @@
 | [ADR-0027](0027-매니저-급여-확정-월-잠금-표시-서버-전용-조회.md) | 매니저의 급여 확정 월 잠금 표시 (`service_role` 전용 `get_confirmed_payroll_months`) | Accepted | 2026-12-13 | [M1 TRD](../milestones/m1/trd.md) · [`screen-spec.md`](../milestones/m1/screen-spec.md) · [`context.md`](../context.md) · [`infra/supabase.md`](../infra/supabase.md) |
 | [ADR-0028](0028-workers-무료-플랜-cpu-한도-위험-수용.md) | Workers 무료 플랜의 요청당 CPU 한도를 알려진 위험으로 두고 인계 | Accepted | 2026-12-14 | [`infra/cloudflare.md`](../infra/cloudflare.md) · [`intent.md`](../intent.md) |
 | [ADR-0029](0029-디스코드-알림-자유-문구-현행-유지.md) | 디스코드 알림의 자유 문구는 M1에서 가리지 않고 싣는다 | Accepted | 2026-12-14 | [`context.md`](../context.md) · [M1 PRD](../milestones/m1/prd.md) · [`infra/integrations.md`](../infra/integrations.md) |
+| [ADR-0030](0030-매장-현장-검증을-인계-후-prod-첫-주-운영으로-대신.md) | 매장 현장 검증을 인계 후 `prod` 첫 주 운영으로 대신한다 | Accepted | 2026-12-15 | [`infra/handover-data.md`](../infra/handover-data.md) · [`infra/handover-agent-runbook.md`](../infra/handover-agent-runbook.md) |
 
 ---
 
