@@ -430,7 +430,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 - [ ] Cloudflare → `bulkuk-prod` → Deployments에서 `main` 빌드가 성공했는지 확인합니다.
 - [ ] `[확인 1]`을 다시 실행해 `main`의 마이그레이션이 모두 들어갔는지 봅니다.
 - [ ] `prod` 앱의 `/auth`가 열리는지 확인합니다.
-- [ ] Actions에서 `Daily Maintenance Sync`를 수동 실행해 `{"ok":true,"mode":"keep_alive"}`가 나오는지 확인합니다([`integrations.md` 1.2절](integrations.md#12-저장소-secrets-및-운영-수칙)).
+- [ ] Actions에서 `Maintenance Keep-Alive (every 4h)`를 수동 실행해 `{"ok":true,"mode":"keep_alive"}`가 나오는지 확인합니다([`integrations.md` 1.2절](integrations.md#12-저장소-secrets-및-운영-수칙)).
 
 디스코드 웹훅과 문의 알림의 상세 링크는 실제 이벤트가 있어야 발송되므로, 인계 당일 첫 출근 체크·오픈에서 확인합니다([`docs/context.md` 8절](../context.md#선물-및-소유권-인계-시점) 5번).
 
