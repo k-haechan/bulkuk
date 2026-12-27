@@ -459,7 +459,7 @@
 
 ### 3.4 `POST /api/cron/daily-sync` (정기 배치 · Keep-Alive Route Handler)
 * **인증:** 요청 헤더 `X-Cron-Secret`과 Cloudflare 런타임 시크릿 `CRON_SECRET`을 상수 시간 비교(timing-safe compare) 검증 (`401` 차단).
-* **M1 동작:** Supabase `prod`에 경량 읽기 쿼리(`SELECT id FROM stores LIMIT 1`)를 실행해 무료 플랜 7일 미사용 휴면을 원천 방지하고 `{ "ok": true, "mode": "keep_alive" }` 반환. (M4에서 구글 시트 단방향 덮어쓰기 동기화 통합)
+* **M1 동작:** Supabase `prod`에 경량 읽기 쿼리(`SELECT id FROM stores LIMIT 1`)를 실행해 무료 플랜 7일 미사용 휴면을 막고 `{ "ok": true, "mode": "keep_alive" }` 반환. (M4에서 구글 시트 단방향 덮어쓰기 동기화 통합)
 
 ---
 
@@ -478,7 +478,7 @@
 * `ci.yml` (PR 및 `main`·`dev` 푸시): `frontend-verify`(`typecheck` → `lint` → `test` → `build`)와 `db-verify`(PostgreSQL 17에서 `backend/supabase/tests/run_db_tests.sh` — 마이그레이션 적용 + SQL 회귀·동시성·권한 테스트).
 * `deploy-dev.yml` (`dev` 브랜치 푸시, 마이그레이션 변경 시): `supabase --workdir backend link` 후 `db push --remote --yes` (`dev` 프로젝트 대상 DB 마이그레이션 동기화).
 * `deploy-prod.yml` (`main` 브랜치 머지, 마이그레이션 변경 시): `supabase --workdir backend link` 후 `db push --remote --yes` (`prod` 프로젝트 대상 DB 마이그레이션 동기화).
-* `daily-maintenance-sync.yml` (`cron: '0 21 * * *'` UTC = **매일 06:00 KST**): `POST https://<prod-domain>/api/cron/daily-sync` (`X-Cron-Secret` 헤더 포함) 호출로 Supabase `prod` 7일 휴면 원천 방지.
+* `daily-maintenance-sync.yml` (`cron: '23 */4 * * *'` UTC = **4시간마다, 하루 6번**): `POST https://<prod-domain>/api/cron/daily-sync` (`X-Cron-Secret` 헤더 포함) 호출로 Supabase `prod` 7일 휴면을 막는다. 하루 1번(06:00 KST) 호출로는 2026-12-27에 정지 예고를 받아 횟수를 늘렸다([`infra/supabase.md` 5절](../../infra/supabase.md#5-무료-플랜-7일-휴면-방지-keep-alive)).
 
 ---
 
@@ -491,7 +491,7 @@
   * 관리자 근태 보정 시 `status = 'ADJUSTED'`, `adjusted_by`, `adjusted_at`, `adjustment_reason` 필수 기록. 휴게 분만 고친 경우는 `status`를 유지하고 나머지 세 값을 기록.
   * 월말 급여 확정(`payroll_runs`, `payroll_snapshots`)은 불변 레코드로 영구 보존(DB 트리거로 `UPDATE`·`DELETE`·`TRUNCATE` 차단).
   * 디스코드 알림에 넣는 직원 이름·영업일은 브라우저가 보낸 값이 아니라 RPC 반환값 또는 서버 조회 값만 사용.
-* **가용성:** 매일 06:00 KST `/api/cron/daily-sync` 실패 시 GitHub Actions 이메일 알림 수신.
+* **가용성:** 4시간마다 도는 `/api/cron/daily-sync` 호출이 실패하면 GitHub Actions 이메일 알림 수신.
 
 ### 5.1 영업일·급여·쓰기 권한 인수 시나리오
 

@@ -1,9 +1,12 @@
-name: Daily Maintenance Sync (06:00 KST Keep-Alive)
+name: Maintenance Keep-Alive (every 4h)
 
 on:
   schedule:
-    # 21:00 UTC == 06:00 KST (Supabase free-tier 7-day pause prevention & future M4 Sheets sync)
-    - cron: "0 21 * * *"
+    # 4시간마다, 정각을 피해 23분(UTC 00:23·04:23·…·20:23 = KST 09:23·13:23·…·05:23).
+    # Supabase 무료 플랜은 하루에 몇 번씩 DB 요청이 있어야 7일 정지 대상에서 빠진다.
+    # 하루 1번 호출로는 2026-12-27에 정지 예고 메일을 받았다. 정각은 GitHub 부하로 실행이 늦어진다.
+    # M4 시트 동기화를 이 엔드포인트에 붙이면 하루 1번만 돌도록 따로 구분해야 한다.
+    - cron: "23 */4 * * *"
   workflow_dispatch:
 
 jobs:

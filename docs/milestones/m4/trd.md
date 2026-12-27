@@ -31,7 +31,7 @@
 
 ### 2.2 구글 시트 단방향 동기화 (`POST /api/cron/daily-sync` & `syncTaxSheets` Server Action)
 * **실행 시점:**
-  1. 매일 새벽 1회 자동 배치 (GitHub Actions `daily-maintenance-sync.yml`, 매일 06:00 KST → `POST /api/cron/daily-sync` 호출, M1 Keep-Alive와 통합)
+  1. 매일 새벽 1회 자동 배치 (GitHub Actions `daily-maintenance-sync.yml` → `POST /api/cron/daily-sync` 호출, M1 Keep-Alive와 통합). M1 Keep-Alive는 2026-12-27부터 4시간마다 이 엔드포인트를 부르므로, 시트 동기화가 하루 1번만 실행되도록 별도 스케줄이나 요청 구분값을 둔다.
   2. 앱 대시보드 내 `[세무 시트 최신화]` 버튼 수동 즉시 실행 (`OWNER` 세션 검증, `syncTaxSheets` Server Action)
   3. 선택적 일일 마감 확정 후 비동기 트리거 (`after()`)
 * **구현 경량화 (Cloudflare Workers 무료 티어 3MB 번들 제한 준수):** 무거운 `googleapis` npm SDK를 설치하지 않고 Web Crypto(`crypto.subtle`) 기반 Service Account JWT 서명 + Google Sheets REST API v4 경량 `fetch()` 호출로 구현한다.

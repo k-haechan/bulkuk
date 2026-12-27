@@ -283,7 +283,7 @@
 | 퇴사자(`is_active = false`) 재접속 및 사장 본인 비활성화 방지 | DB RLS 및 Next.js 세션 가드에서 과거 급여 명세·매장 허브(레시피·매뉴얼·필요 물품) 포함 앱 전체 접근 차단 및 `/auth/inactive` 안내 화면 표시. `OWNER` 본인 계정 비활성화(자폭)는 서버에서 차단 |
 | 디스코드 API 장애 · 429 · Webhook 만료 | 핵심 DB 저장 트랜잭션(`support_inquiries`, 긴급 `supply_requests` 포함)을 차단하지 않고 정상 응답(`200`) 반환. 디스코드 발송 실패 내역만 서버 로그로 기록 |
 | 문의 스크린샷 / 레시피·매뉴얼 이미지 업로드 실패 · 용량 초과 | 1280px 리사이즈 결과 기준 최대 5MB 제한(줄일 수 없는 파일은 원본 5MB 이하만 허용) 안내, 이미지 없이 텍스트만이라도 정상 저장 가능하도록 허용 |
-| Supabase 무료 플랜 7일 미사용 정지 | GitHub Actions 매일 06:00 KST 정기 Cron이 `/api/cron/daily-sync` Keep-Alive 쿼리를 수행하여 휴면 진입 원천 방지 |
+| Supabase 무료 플랜 7일 미사용 정지 | GitHub Actions 정기 Cron이 4시간마다 `/api/cron/daily-sync` Keep-Alive 쿼리를 수행하여 휴면 진입을 막음 |
 
 ---
 
