@@ -387,7 +387,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 | 자동 | Cloudflare가 `main`을 빌드해 `bulkuk-prod`에 배포 | Cloudflare Workers GitHub 연동 ([`cloudflare.md` 2.1절](cloudflare.md#21-bulkuk-prod-main-브랜치)) |
 | 자동 | `prod` DB에 미적용 마이그레이션 적용. **머지에 `backend/supabase/migrations/**`·`config.toml`·워크플로 파일 변경이 들어 있을 때만** 실행됨. 잡은 `main`만 허용하는 `prod` Environment로 실행됨 | [`deploy-prod.yml`](../../.github/workflows/deploy-prod.yml) |
 | 자동 | PR·푸시 검증(`frontend-verify`, `db-verify`) | [`ci.yml`](../../.github/workflows/ci.yml) |
-| 자동 | 매일 06:00 KST Keep-Alive 호출 | [`daily-maintenance-sync.yml`](../../.github/workflows/daily-maintenance-sync.yml) |
+| 자동 | 4시간마다 Keep-Alive 호출(공개 저장소에 60일 동안 커밋이 없으면 GitHub이 끔, [`supabase.md` 5절](supabase.md#5-무료-플랜-7일-휴면-방지-keep-alive)) | [`daily-maintenance-sync.yml`](../../.github/workflows/daily-maintenance-sync.yml) |
 | 사람 | Cloudflare 런타임·빌드 변수와 Secrets 등록 | 저장소에 값이 없음 |
 | 사람 | Supabase Auth URL 설정, 카카오 콘솔, 디스코드 웹훅 발급 | 대시보드에서만 가능 |
 | 사람 | Day-0 부트스트랩, 테스트 기록 초기화 | `db push`는 스키마만 옮기고 행 데이터는 넣지 않음 |
@@ -430,7 +430,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 - [ ] Cloudflare → `bulkuk-prod` → Deployments에서 `main` 빌드가 성공했는지 확인합니다.
 - [ ] `[확인 1]`을 다시 실행해 `main`의 마이그레이션이 모두 들어갔는지 봅니다.
 - [ ] `prod` 앱의 `/auth`가 열리는지 확인합니다.
-- [ ] Actions에서 `Daily Maintenance Sync`를 수동 실행해 `{"ok":true,"mode":"keep_alive"}`가 나오는지 확인합니다([`integrations.md` 1.2절](integrations.md#12-저장소-secrets-및-운영-수칙)).
+- [ ] Actions에서 `Maintenance Keep-Alive (every 4h)`를 수동 실행해 `{"ok":true,"mode":"keep_alive"}`가 나오는지 확인합니다([`integrations.md` 1.2절](integrations.md#12-저장소-secrets-및-운영-수칙)).
 
 디스코드 웹훅과 문의 알림의 상세 링크는 실제 이벤트가 있어야 발송되므로, 인계 당일 첫 출근 체크·오픈에서 확인합니다([`docs/context.md` 8절](../context.md#선물-및-소유권-인계-시점) 5번).
 

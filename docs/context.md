@@ -64,7 +64,7 @@
       └─ GitHub Actions
           ├─ CI (PR·push: frontend-verify 타입·린트·테스트·빌드, db-verify PostgreSQL 17 마이그레이션·SQL 회귀)
           ├─ DB Deploy Pipelines (dev -> dev DB push, main -> prod DB push; App은 Cloudflare Git 연동 배포)
-          └─ Daily Cron Job (06:00 KST -> POST /api/cron/daily-sync: Keep-Alive + M4 Sheet Sync)
+          └─ Cron Job (4시간마다 -> POST /api/cron/daily-sync: Keep-Alive, M4 Sheet Sync는 하루 1번)
 ```
 
 ---
@@ -82,7 +82,7 @@
 | Notification / Ops Bot | Discord Webhook (M1, 내부 `notifyDiscord` 모듈) + HTTP Interactions (M3~M4) + 선택형 상주 AI 봇(M1.5+) | iOS PWA 웹 푸시 제약 보완(월 0원) 및 경량 CQRS Read Model 격리 ([ADR-0005](adr/0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md)) |
 | OCR / AI (M4) | Gemini API 무료 티어 (착수 시점 최신 Gemini Flash / Flash-Lite 모델) | 영수증 인식 + JSON 구조화 + 계정과목 추천 (429/오류 시 수동 입력 폴백) |
 | Tax Bridge (M4) | Google Sheets REST API v4 (`fetch` + Web Crypto JWT) + Google Sheets MCP | 운영 DB와 세무 에이전트 물리 격리, Workers 3MB 번들 제한 준수 ([ADR-0001](adr/0001-nextjs-단일-런타임-및-cloudflare-채택.md) · [ADR-0005](adr/0005-디스코드-2계층-알림-및-경량-cqrs-봇-격리.md)) |
-| CI/CD & Batch | GitHub Actions | 스키마 마이그레이션 자동 배포(`db push`) 및 매일 06:00 KST `/api/cron/daily-sync` 실행 |
+| CI/CD & Batch | GitHub Actions | 스키마 마이그레이션 자동 배포(`db push`) 및 4시간마다 `/api/cron/daily-sync` 실행 |
 
 ---
 
@@ -309,7 +309,7 @@ auth.users (Supabase Auth 로그인 계정)
 
 * **성능:** GPS 출퇴근 체크 및 오픈·마감 저장 API 응답 **1.5초 이내**, 앱 경영 대시보드 초기 로딩 **2초 이내**(M4).
 * **외부 알림 장애 격리 (Non-Blocking):** 디스코드 발송 요청은 Next.js `after()`(Cloudflare `ctx.waitUntil`) 내부에서 최대 **3초 타임아웃**으로 비동기(Best-Effort) 실행하며, 디스코드 API 장애·429 Rate Limit·Webhook 만료 시에도 핵심 업무 저장 API는 실패하지 않고 정상 응답(`200`)을 반환한다.
-* **가용성 및 휴면 방지:** 매일 06:00 KST GitHub Actions Cron(`/api/cron/daily-sync`) 실행 성공 여부 모니터링(실패 시 GitHub 이메일 알림)으로 Supabase 무료 플랜 7일 미사용 정지를 원천 방지.
+* **가용성 및 휴면 방지:** 4시간마다 도는 GitHub Actions Cron(`/api/cron/daily-sync`) 실행 성공 여부 모니터링(실패 시 GitHub 이메일 알림)으로 Supabase 무료 플랜 7일 미사용 정지를 막는다. 공개 저장소에 60일 동안 커밋이 없으면 GitHub이 이 Cron을 끄므로 커밋이 뜸한 기간에는 켜져 있는지 확인한다([`infra/supabase.md` 5절](infra/supabase.md#5-무료-플랜-7일-휴면-방지-keep-alive)).
 * **데이터 백업 및 감사 추적:**
   1. 월말 급여 확정 데이터 불변 스냅샷(`payroll_snapshots`) 보관
   2. 관리자 근태 보정 시 보정자·사유·시각 감사 로그 영구 보존
