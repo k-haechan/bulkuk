@@ -63,6 +63,7 @@ flowchart LR
     mainBranch -->|"CF 자동 배포"| cfProd
     mainBranch -->|"deploy-prod.yml db push"| sbProd
     cron -->|"POST /api/cron/daily-sync"| cfProd
+    cron -->|"POST /api/cron/daily-sync"| cfDev
     cfDev --> sbDev
     cfDev -.->|"Non-Blocking after()"| dcDev
     cfProd --> sbProd
