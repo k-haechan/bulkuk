@@ -309,7 +309,7 @@ auth.users (Supabase Auth 로그인 계정)
 
 * **성능:** GPS 출퇴근 체크 및 오픈·마감 저장 API 응답 **1.5초 이내**, 앱 경영 대시보드 초기 로딩 **2초 이내**(M4).
 * **외부 알림 장애 격리 (Non-Blocking):** 디스코드 발송 요청은 Next.js `after()`(Cloudflare `ctx.waitUntil`) 내부에서 최대 **3초 타임아웃**으로 비동기(Best-Effort) 실행하며, 디스코드 API 장애·429 Rate Limit·Webhook 만료 시에도 핵심 업무 저장 API는 실패하지 않고 정상 응답(`200`)을 반환한다.
-* **가용성 및 휴면 방지:** 4시간마다 도는 GitHub Actions Cron(`/api/cron/daily-sync`) 실행 성공 여부 모니터링(실패 시 GitHub 이메일 알림)으로 Supabase 무료 플랜 7일 미사용 정지를 막는다. 공개 저장소에 60일 동안 커밋이 없으면 GitHub이 이 Cron을 끄므로 커밋이 뜸한 기간에는 켜져 있는지 확인한다([`infra/supabase.md` 5절](infra/supabase.md#5-무료-플랜-7일-휴면-방지-keep-alive)).
+* **가용성 및 휴면 방지:** 4시간마다 도는 GitHub Actions Cron(`/api/cron/daily-sync`) 실행 성공 여부 모니터링(실패 시 GitHub 이메일 알림)으로 Supabase 무료 플랜 7일 미사용 정지를 `prod`·`dev` 각각 막는다. 공개 저장소에 60일 동안 커밋이 없으면 GitHub이 이 Cron을 끄므로 커밋이 뜸한 기간에는 켜져 있는지 확인한다([`infra/supabase.md` 5절](infra/supabase.md#5-무료-플랜-7일-휴면-방지-keep-alive)).
 * **데이터 백업 및 감사 추적:**
   1. 월말 급여 확정 데이터 불변 스냅샷(`payroll_snapshots`) 보관
   2. 관리자 근태 보정 시 보정자·사유·시각 감사 로그 영구 보존

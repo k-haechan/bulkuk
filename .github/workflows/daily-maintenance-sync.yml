@@ -4,25 +4,40 @@ on:
   schedule:
     # 4시간마다, 정각을 피해 23분(UTC 00:23·04:23·…·20:23 = KST 09:23·13:23·…·05:23).
     # Supabase 무료 플랜은 하루에 몇 번씩 DB 요청이 있어야 7일 정지 대상에서 빠진다.
-    # 하루 1번 호출로는 2026-12-27에 정지 예고 메일을 받았다. 정각은 GitHub 부하로 실행이 늦어진다.
+    # 하루 1번 호출로는 2026-12-27에 prod 정지 예고 메일을 받았다. 정각은 GitHub 부하로 실행이 늦어진다.
+    # dev는 호출 대상이 아니어서 2026-12-30에 정지 예고 메일을 받았고, 그때부터 함께 부른다.
     # M4 시트 동기화를 이 엔드포인트에 붙이면 하루 1번만 돌도록 따로 구분해야 한다.
     - cron: "23 */4 * * *"
   workflow_dispatch:
 
 jobs:
   daily-sync:
+    name: Keep-Alive (${{ matrix.target }})
     runs-on: ubuntu-latest
+    strategy:
+      # 한쪽 호출이 실패해도 다른 쪽은 끝까지 부른다.
+      fail-fast: false
+      matrix:
+        include:
+          - target: prod
+            url_secret: PROD_APP_URL
+            cron_secret: CRON_SECRET
+          - target: dev
+            url_secret: DEV_APP_URL
+            cron_secret: DEV_CRON_SECRET
     env:
-      PROD_APP_URL: ${{ secrets.PROD_APP_URL }}
-      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      APP_URL: ${{ secrets[matrix.url_secret] }}
+      CRON_SECRET: ${{ secrets[matrix.cron_secret] }}
+      URL_SECRET_NAME: ${{ matrix.url_secret }}
+      CRON_SECRET_NAME: ${{ matrix.cron_secret }}
     steps:
       - name: Trigger POST /api/cron/daily-sync
         run: |
-          if [ -z "$PROD_APP_URL" ] || [ -z "$CRON_SECRET" ]; then
-            echo "Missing PROD_APP_URL or CRON_SECRET"
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Missing ${URL_SECRET_NAME} or ${CRON_SECRET_NAME}"
             exit 1
           fi
-          response=$(curl -fsS --max-time 20 -X POST "${PROD_APP_URL%/}/api/cron/daily-sync" \
+          response=$(curl -fsS --max-time 20 -X POST "${APP_URL%/}/api/cron/daily-sync" \
             -H "X-Cron-Secret: ${CRON_SECRET}" \
             -H "Content-Type: application/json")
           echo "Keep-Alive response: $response"

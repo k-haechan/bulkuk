@@ -478,7 +478,7 @@
 * `ci.yml` (PR 및 `main`·`dev` 푸시): `frontend-verify`(`typecheck` → `lint` → `test` → `build`)와 `db-verify`(PostgreSQL 17에서 `backend/supabase/tests/run_db_tests.sh` — 마이그레이션 적용 + SQL 회귀·동시성·권한 테스트).
 * `deploy-dev.yml` (`dev` 브랜치 푸시, 마이그레이션 변경 시): `supabase --workdir backend link` 후 `db push --remote --yes` (`dev` 프로젝트 대상 DB 마이그레이션 동기화).
 * `deploy-prod.yml` (`main` 브랜치 머지, 마이그레이션 변경 시): `supabase --workdir backend link` 후 `db push --remote --yes` (`prod` 프로젝트 대상 DB 마이그레이션 동기화).
-* `daily-maintenance-sync.yml` (`cron: '23 */4 * * *'` UTC = **4시간마다, 하루 6번**): `POST https://<prod-domain>/api/cron/daily-sync` (`X-Cron-Secret` 헤더 포함) 호출로 Supabase `prod` 7일 휴면을 막는다. 하루 1번(06:00 KST) 호출로는 2026-12-27에 정지 예고를 받아 횟수를 늘렸다([`infra/supabase.md` 5절](../../infra/supabase.md#5-무료-플랜-7일-휴면-방지-keep-alive)).
+* `daily-maintenance-sync.yml` (`cron: '23 */4 * * *'` UTC = **4시간마다, 하루 6번**): `POST https://<prod-domain>/api/cron/daily-sync` (`X-Cron-Secret` 헤더 포함) 호출로 Supabase `prod` 7일 휴면을 막는다. 하루 1번(06:00 KST) 호출로는 2026-12-27에 정지 예고를 받아 횟수를 늘렸다. 2026-12-30부터 같은 방식으로 `https://<dev-domain>/api/cron/daily-sync`도 따로 호출해 `dev` 휴면도 막는다([`infra/supabase.md` 5절](../../infra/supabase.md#5-무료-플랜-7일-휴면-방지-keep-alive)).
 
 ---
 
