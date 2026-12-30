@@ -163,10 +163,10 @@ Supabase Dashboard → **Authentication**에서 환경별로 아래 항목을 �
 
 Supabase 무료 플랜은 7일 동안 DB 요청이 적으면 프로젝트를 자동 일시정지(Pause)합니다. [Supabase 문서](https://supabase.com/docs/guides/platform/free-project-pausing)는 지난 1주일 동안 하루에 몇 번씩 사용자 DB 요청이 있으면 대개 정지되지 않는다고 설명합니다. 정지 약 1주일 전에 경고 메일이 오고, 정지된 뒤에도 1년 안에는 대시보드에서 되살릴 수 있습니다.
 
-- **유지 메커니즘:** GitHub Actions [`daily-maintenance-sync.yml`](../../.github/workflows/daily-maintenance-sync.yml)이 **4시간마다 23분에(KST 01:23·05:23·09:23·13:23·17:23·21:23, 하루 6번)** `POST ${PROD_APP_URL}/api/cron/daily-sync`를 `X-Cron-Secret` 헤더와 함께 호출합니다. 2026-12-27까지는 하루 1번(06:00 KST)이었는데, 매장이 1주일 동안 앱을 쓰지 않자 정지 예고 메일이 와서 횟수를 늘렸습니다. 매장이 매일 앱을 쓰면 그 요청만으로 충분하고, 이 호출은 휴무 기간을 위한 안전장치입니다.
+- **유지 메커니즘:** GitHub Actions [`daily-maintenance-sync.yml`](../../.github/workflows/daily-maintenance-sync.yml)이 **4시간마다 23분에(KST 01:23·05:23·09:23·13:23·17:23·21:23, 하루 6번)** `prod`와 `dev` 앱의 `POST /api/cron/daily-sync`를 각각 `X-Cron-Secret` 헤더와 함께 호출합니다(`prod`는 `PROD_APP_URL`·`CRON_SECRET`, `dev`는 `DEV_APP_URL`·`DEV_CRON_SECRET`). 두 호출은 따로 돌아서 한쪽이 실패해도 다른 쪽은 호출됩니다. 2026-12-27까지는 `prod`만 하루 1번(06:00 KST) 불렀는데, 매장이 1주일 동안 앱을 쓰지 않자 정지 예고 메일이 와서 횟수를 늘렸습니다. 2026-12-30에는 호출 대상이 아니던 `dev`에도 정지 예고 메일이 와서 함께 부르게 했습니다. 매장이 매일 앱을 쓰고 개발이 이어지면 그 요청만으로 충분하고, 이 호출은 휴무 기간과 개발이 쉬는 기간을 위한 안전장치입니다.
 - **서버 동작 ([`frontend/src/app/api/cron/daily-sync/route.ts`](../../frontend/src/app/api/cron/daily-sync/route.ts)):** `CRON_SECRET` 상수 시간 검증 후 `createSupabaseAdminClient()`로 `stores` 테이블 `SELECT id LIMIT 1` 경량 쿼리를 실행해 DB 활성을 유지합니다(M4에서 구글 시트 동기화 통합 예정. 시트 동기화는 하루 1번만 돌도록 따로 구분해야 합니다).
 - **GitHub 60일 규칙:** 공개 저장소에 60일 동안 커밋 같은 활동이 없으면 GitHub이 예약 실행(`schedule`) 워크플로를 자동으로 끕니다([GitHub 문서](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)). 꺼지면 Keep-Alive도 멈추므로, 커밋이 뜸한 기간에는 GitHub → **Actions** 탭에서 이 워크플로가 꺼져 있지 않은지 확인하고, 꺼져 있으면 **Enable workflow**로 다시 켭니다(`gh workflow enable daily-maintenance-sync.yml`).
-- **정지 예고 메일을 받으면:** Actions 탭에서 최근 실행이 성공했는지 보고, 로그의 `Keep-Alive response`가 `{"ok":true,...}`인지 확인합니다. 대시보드 접속도 활동으로 잡힙니다. 이미 정지됐다면 대시보드에서 **Resume project**로 되살립니다.
+- **정지 예고 메일을 받으면:** 메일에 적힌 프로젝트(`bulkuk-prod` 또는 `bulkuk-dev`)에 맞는 작업(`Keep-Alive (prod)` 또는 `Keep-Alive (dev)`)이 Actions 탭에서 최근에 성공했는지 보고, 로그의 `Keep-Alive response`가 `{"ok":true,...}`인지 확인합니다. 대시보드 접속도 활동으로 잡힙니다. 이미 정지됐다면 대시보드에서 **Resume project**로 되살립니다.
 
 ---
 

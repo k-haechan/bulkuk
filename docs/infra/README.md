@@ -96,7 +96,7 @@ flowchart LR
 | `NEXT_PUBLIC_APP_URL` | Plaintext (클라이언트 공개 가능) | 환경별 앱 베이스 URL (`bulkuk-dev` / `bulkuk-prod` Worker 도메인, 로컬은 `http://localhost:3000`) | 앱 밖으로 나가는 절대 링크의 유일한 기준(`INQUIRY_CREATED` 디스코드 상세 링크). `http(s)` origin만 허용하며, 요청 헤더(`Host`/`X-Forwarded-Host`) 폴백은 없음. 미설정·오류 시 문의 저장은 정상 완료되고 링크만 상대 경로(`/support/<id>`)로 내려감 |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Secret (서버 전용)** | 환경별 Service Role Key | `createSupabaseAdminClient()`, 서버 전용 원자적 RPC·Keep-Alive |
 | `SESSION_FORWARD_SECRET` | **Secret (서버 전용)** | 환경별 랜덤 문자열 (32자 이상, 예: `openssl rand -base64 48`. `SUPABASE_SERVICE_ROLE_KEY`와 다른 값) | `proxy.ts`가 확인한 세션을 페이지로 넘길 때 쓰는 HMAC 서명 키([ADR-0022](../adr/0022-세션-포워딩-전용-서명-키.md)). 서명에만 씀. **미설정·32자 미만·service role 키와 같은 값이면 포워딩이 꺼지고** 페이지가 세션을 직접 확인함(화면 이동이 느려질 뿐 로그인·권한 동작은 같음) |
-| `CRON_SECRET` | **Secret (서버 전용)** | 환경별 랜덤 문자열 (`prod`는 GH Secret 일치) | `POST /api/cron/daily-sync`의 `X-Cron-Secret` 상수 시간 검증 |
+| `CRON_SECRET` | **Secret (서버 전용)** | 환경별 랜덤 문자열 (`bulkuk-prod`는 GH `CRON_SECRET`, `bulkuk-dev`는 GH `DEV_CRON_SECRET`과 같은 값) | `POST /api/cron/daily-sync`의 `X-Cron-Secret` 상수 시간 검증 |
 | `DISCORD_WEBHOOK_ATTENDANCE` | **Secret (서버 전용)** | `dev` 테스트 / `prod` `#출퇴근-근무표` | 출퇴근 체크·보정·대타 요청/결재 알림 |
 | `DISCORD_WEBHOOK_OPERATIONS` | **Secret (서버 전용)** | `dev` 테스트 / `prod` `#오픈-마감` | 매장 오픈·마감·긴급 필요 물품 알림 |
 | `DISCORD_WEBHOOK_SUPPORT` | **Secret (서버 전용)** | `dev` 테스트 / `prod` `#개발자-문의` | 앱 내 개발자 문의 접수 알림 |
@@ -107,9 +107,9 @@ flowchart LR
 > - **M3 발주·매입:** `DISCORD_WEBHOOK_ORDERS`, `BOT_QUERY_TOKEN_ORDERS` *(선택: `DISCORD_BOT_*_TOKEN`, `DISCORD_BOT_*_PUBLIC_KEY`)*
 > - **M4 경영·세무:** `DISCORD_WEBHOOK_TAX`, `GEMINI_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`
 
-### 4.2 GitHub Actions Secrets (7종)
+### 4.2 GitHub Actions Secrets (9종)
 
-GitHub Repository Settings에 등록합니다. 5종은 저장소 시크릿(**Secrets and variables → Actions**)이고, prod DB에 닿는 2종은 `prod` Environment 시크릿(**Environments → prod**)입니다.
+GitHub Repository Settings에 등록합니다. 7종은 저장소 시크릿(**Secrets and variables → Actions**)이고, prod DB에 닿는 2종은 `prod` Environment 시크릿(**Environments → prod**)입니다.
 
 | Secret 키 | 위치 | 사용 워크플로우 | 용도 |
 | :--- | :--- | :--- | :--- |
@@ -118,8 +118,10 @@ GitHub Repository Settings에 등록합니다. 5종은 저장소 시크릿(**Sec
 | `SUPABASE_DB_PASSWORD_DEV` | 저장소 | `deploy-dev.yml` | Supabase `dev` DB 비밀번호 (`link` / `db push`) |
 | `SUPABASE_PROJECT_ID_PROD` | **`prod` Environment** | `deploy-prod.yml` | Supabase `prod` 프로젝트 Ref |
 | `SUPABASE_DB_PASSWORD_PROD` | **`prod` Environment** | `deploy-prod.yml` | Supabase `prod` DB 비밀번호 (`link` / `db push`) |
-| `CRON_SECRET` | 저장소 | `daily-maintenance-sync.yml` | `POST /api/cron/daily-sync` 호출용 `X-Cron-Secret` 헤더 (`prod` Worker와 동일 값) |
+| `CRON_SECRET` | 저장소 | `daily-maintenance-sync.yml` | `prod` 앱 `POST /api/cron/daily-sync` 호출용 `X-Cron-Secret` 헤더 (`bulkuk-prod` Worker의 `CRON_SECRET`과 동일 값) |
 | `PROD_APP_URL` | 저장소 | `daily-maintenance-sync.yml` | 운영 앱 베이스 URL (후행 슬래시 유무 무관, 워크플로우에서 정규화) |
+| `DEV_CRON_SECRET` | 저장소 | `daily-maintenance-sync.yml` | `dev` 앱 `POST /api/cron/daily-sync` 호출용 `X-Cron-Secret` 헤더 (`bulkuk-dev` Worker의 `CRON_SECRET`과 동일 값. 바꿀 때는 두 곳을 같은 값으로 함께 바꿈) |
+| `DEV_APP_URL` | 저장소 | `daily-maintenance-sync.yml` | 개발 앱 베이스 URL (`bulkuk-dev` Worker 도메인, 후행 슬래시 유무 무관) |
 
 #### `prod` Environment (prod DB 배포 보호)
 

@@ -418,7 +418,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 - [ ] `DISCORD_DEVELOPER_USER_ID`가 긴급 문의 때 멘션받을 사람의 ID인지 확인합니다.
 - [ ] 카카오 디벨로퍼스 콘솔에서 동의 화면에 보이는 **앱 이름·앱 아이콘**을 확인합니다. 친구와 직원이 첫 로그인 때 보는 화면입니다. `prod` Supabase의 Callback URL이 Redirect URI에 등록돼 있는지도 함께 봅니다([`integrations.md` 2절](integrations.md#2-kakao-developers-oauth-인증)).
 - [ ] `prod` Supabase → Authentication의 Site URL과 Redirect URLs가 `prod` 앱 주소인지 확인합니다([`supabase.md` 4.1절](supabase.md#41-url-configuration)).
-- [ ] GitHub Secrets 7종이 등록돼 있는지 확인합니다. 저장소 시크릿 5종과 `prod` Environment 시크릿 2종입니다([`README.md` 4.2절](README.md#42-github-actions-secrets-7종)).
+- [ ] GitHub Secrets 9종이 등록돼 있는지 확인합니다. 저장소 시크릿 7종(`dev` Keep-Alive용 2종 포함)과 `prod` Environment 시크릿 2종입니다([`README.md` 4.2절](README.md#42-github-actions-secrets-9종)).
 - [x] GitHub `prod` Environment를 `main`만 허용하도록 만들고 `SUPABASE_PROJECT_ID_PROD`·`SUPABASE_DB_PASSWORD_PROD`를 그곳으로 옮겼습니다(2026-12-10 완료, GitHub Issue #64). 저장소 시크릿의 같은 이름 2개는 지웠고, 지운 뒤 `main`에서 수동 실행한 prod DB 배포가 성공했습니다(실행 48474941189). 머지 전에는 **Settings → Environments → prod**에 두 시크릿이 있고 저장소 시크릿에는 없는지만 봅니다([`README.md` 4.2절](README.md#prod-environment-prod-db-배포-보호)).
 - [ ] `main`에 없는 마이그레이션 목록을 확인합니다: `git diff --stat origin/main origin/dev -- backend/supabase/migrations`.
 - [ ] `[확인 2]`의 15·16 중 하나라도 1 이상이면 초기화를 중단하고 [4.5절](#45-급여-스냅샷-불변성-트리거)을 확인합니다.
@@ -430,7 +430,7 @@ SQL로 지우지 않고 대시보드에서 지웁니다.
 - [ ] Cloudflare → `bulkuk-prod` → Deployments에서 `main` 빌드가 성공했는지 확인합니다.
 - [ ] `[확인 1]`을 다시 실행해 `main`의 마이그레이션이 모두 들어갔는지 봅니다.
 - [ ] `prod` 앱의 `/auth`가 열리는지 확인합니다.
-- [ ] Actions에서 `Maintenance Keep-Alive (every 4h)`를 수동 실행해 `{"ok":true,"mode":"keep_alive"}`가 나오는지 확인합니다([`integrations.md` 1.2절](integrations.md#12-저장소-secrets-및-운영-수칙)).
+- [ ] Actions에서 `Maintenance Keep-Alive (every 4h)`를 수동 실행해 `Keep-Alive (prod)` 작업에서 `{"ok":true,"mode":"keep_alive"}`가 나오는지 확인합니다([`integrations.md` 1.2절](integrations.md#12-저장소-secrets-및-운영-수칙)).
 
 디스코드 웹훅과 문의 알림의 상세 링크는 실제 이벤트가 있어야 발송되므로, 인계 당일 첫 출근 체크·오픈에서 확인합니다([`docs/context.md` 8절](../context.md#선물-및-소유권-인계-시점) 5번).
 
